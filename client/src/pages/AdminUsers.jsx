@@ -17,13 +17,11 @@ const ago = (ms) => {
 const joined = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 const DEFAULT_SUBJECT = 'Are you up to date with your bets?';
-const DEFAULT_MESSAGE = `Hi {{name}},
+const DEFAULT_MESSAGE = `Falling behind on tracking your bets? A minute of catching up puts your profit, ROI and win rate back in one place.
 
-Are you up to date with tracking your bets? It only takes a minute to catch up, and it's the easiest way to see exactly how you're doing: your profit, ROI and win rate in one place.
+Don't let it slip.
 
-Don't let it slip. A quick catch-up now means you'll always know where you stand.
-
-Have you added Betbooks to your homepage yet? Saving it to your phone's home screen puts it one tap away, so logging a bet takes seconds. If it's already there, open it from the icon.`;
+Add Betbooks to your home screen and logging a bet is one tap away.`;
 
 // Owner-only: write one email and send it to everyone who hasn't unsubscribed.
 function EmailComposer() {
@@ -84,7 +82,7 @@ function EmailComposer() {
             <input value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={150} />
           </div>
           <div className="field">
-            <label>Message <span className="muted" style={{ fontWeight: 400 }}>(blank line = new paragraph · {'{{name}}'} becomes their first name)</span></label>
+            <label>Message <span className="muted" style={{ fontWeight: 400 }}>(blank line = new paragraph)</span></label>
             <textarea rows={9} value={message} onChange={(e) => setMessage(e.target.value)} />
           </div>
           {msg.text && <div className={msg.kind === 'err' ? 'error-banner' : 'success-banner'}>{msg.text}</div>}
