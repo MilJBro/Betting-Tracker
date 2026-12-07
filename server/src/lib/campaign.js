@@ -37,6 +37,7 @@ export function campaignEmail({ user, subject, message }) {
     ...paras.map((p) => p),
     '',
     `Open Betbooks: ${config.appUrl}`,
+    "Already on your home screen? Open it from there. Links in emails open in your browser.",
     '',
     '18+ only. Please gamble responsibly: begambleaware.org',
     `You're getting this because you have a Betbooks account. Unsubscribe from these emails: ${url}`,
@@ -46,6 +47,7 @@ export function campaignEmail({ user, subject, message }) {
     heading: subject,
     bodyHtml: paras.map((p) => `<p style="margin:0 0 12px;">${esc(p).replace(/\n/g, '<br>')}</p>`).join(''),
     button: { label: 'Open Betbooks', url: config.appUrl },
+    afterButtonHtml: `<p style="margin:0;font-size:13px;line-height:1.6;color:#6b7280;">Already added Betbooks to your home screen? Open it from the icon there. Links in emails open in your browser instead, so your phone can’t send you straight into the app.</p>`,
     footerNote: `You’re getting this because you have a Betbooks account. <a href="${esc(url)}" style="color:#6b7280;">Unsubscribe from these emails</a>.`,
   });
   return {
