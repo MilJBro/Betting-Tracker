@@ -15,10 +15,17 @@ export const billingEnabled = config.billingEnabled;
 export async function cancelAllSubscriptions(customerId, client = stripe) {
   if (!client || !customerId) return 0;
   let cancelled = 0;
-  for await (const sub of client.subscriptions.list({ customer: customerId, status: 'all', limit: 100 })) {
-    if (sub.status === 'canceled' || sub.status === 'incomplete_expired') continue;
-    await client.subscriptions.cancel(sub.id);
-    cancelled++;
+  try {
+    for await (const sub of client.subscriptions.list({ customer: customerId, status: 'all', limit: 100 })) {
+      if (sub.status === 'canceled' || sub.status === 'incomplete_expired') continue;
+      await client.subscriptions.cancel(sub.id);
+      cancelled++;
+    }
+  } catch (err) {
+    // A saved customer id can be stale (made under test keys before going live,
+    // or deleted in Stripe). Stripe then says "No such customer": there is
+    // nothing to cancel, so that must not block deleting the account.
+    if (err?.code !== 'resource_missing') throw err;
   }
   return cancelled;
 }
