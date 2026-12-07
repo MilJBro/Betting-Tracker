@@ -1380,3 +1380,16 @@ tr.row-selected > td { background: color-mix(in srgb, var(--primary) 10%, transp
   .slip-tools .sm-close-btn { width: 32px; padding: 0; }
   .betform h2, .modal h2 { font-size: 18px !important; }
 }
+
+/* Owner-only user list (Insights → Manage users). */
+.user-tools { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+.user-tools input[type=search] { flex: 1; min-width: 180px; }
+.user-filter { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.user-list { display: flex; flex-direction: column; gap: 10px; }
+.user-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 12px 13px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.user-main { min-width: 0; flex: 1 1 200px; }
+.user-name { font-weight: 800; font-size: 15px; display: flex; align-items: center; flex-wrap: wrap; }
+.user-email { font-size: 13px; color: var(--text); overflow-wrap: anywhere; margin-top: 2px; }
+.user-meta { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+.user-del { color: var(--loss); flex: none; }
+.user-confirm { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); }

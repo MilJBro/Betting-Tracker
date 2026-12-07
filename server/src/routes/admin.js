@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { db } from '../lib/db.js';
 import { requireAuth } from '../lib/auth.js';
-import { requireAdmin } from '../lib/admin.js';
+import { requireAdmin, isAdminEmail } from '../lib/admin.js';
+import { cancelAllSubscriptions } from '../lib/stripe.js';
 
 const router = Router();
 router.use(requireAuth, requireAdmin);
@@ -505,6 +506,62 @@ router.get('/detail', (req, res) => {
     console.error('admin detail failed', e);
     res.status(500).json({ error: 'Could not load that breakdown' });
   }
+});
+
+// ---- User management --------------------------------------------------------
+// The owner can see every account and delete the ones that are really just their
+// own test accounts. Owner accounts (ADMIN_EMAILS) can never be deleted here.
+router.get('/users', (req, res) => {
+  const rows = all(
+    `SELECT u.id, u.email, u.username, u.created_at, u.plan, u.sub_status, u.signup_source,
+            (SELECT COUNT(*) FROM bets b WHERE b.user_id = u.id) AS bets,
+            (SELECT MAX(e.ts) FROM analytics_events e WHERE e.user_id = u.id) AS last_seen
+       FROM users u ORDER BY u.created_at DESC`
+  );
+  res.json({
+    users: rows.map((u) => ({
+      id: u.id,
+      email: u.email,
+      username: u.username,
+      createdAt: u.created_at,
+      plan: u.plan || 'free',
+      paying: ['active', 'trialing', 'past_due'].includes(u.sub_status),
+      source: u.signup_source || null,
+      bets: u.bets,
+      lastSeen: u.last_seen || null,
+      owner: isAdminEmail(u.email),
+      you: u.id === req.userId,
+    })),
+  });
+});
+
+// Permanently delete one account: stops any Stripe subscription first, then removes
+// the account (its bets, trackers, settings and shares go with it) and the usage
+// history of the browsers it signed in on. The caller must retype the account's
+// email, so a mis-tap can't remove the wrong person.
+router.delete('/users/:id', async (req, res) => {
+  const user = one('SELECT id, email, username, stripe_customer_id FROM users WHERE id = ?', req.params.id);
+  if (!user) return res.status(404).json({ error: 'That account no longer exists.' });
+  if (user.id === req.userId || isAdminEmail(user.email)) {
+    return res.status(403).json({ error: 'Owner accounts can’t be deleted from here.' });
+  }
+  const typed = String(req.body?.email || '').trim().toLowerCase();
+  if (typed !== user.email.toLowerCase()) {
+    return res.status(400).json({ error: 'The email you typed doesn’t match this account.' });
+  }
+  try {
+    await cancelAllSubscriptions(user.stripe_customer_id);
+  } catch (e) {
+    console.error('[admin] could not cancel subscription for', user.email, e.message);
+    return res.status(502).json({ error: 'Couldn’t cancel this account’s subscription, so it has not been deleted. Try again in a minute.' });
+  }
+  db.prepare(
+    `DELETE FROM analytics_events WHERE session_id IN (
+       SELECT DISTINCT session_id FROM analytics_events WHERE user_id = ?)`
+  ).run(user.id);
+  db.prepare('DELETE FROM users WHERE id = ?').run(user.id); // cascades
+  console.log(`[admin] ${req.userId} deleted account ${user.email}`);
+  res.json({ ok: true });
 });
 
 export default router;

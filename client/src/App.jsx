@@ -17,6 +17,7 @@ import Analytics from './pages/Analytics.jsx';
 import Customise from './pages/Customise.jsx';
 import Account from './pages/Account.jsx';
 import AdminStats from './pages/AdminStats.jsx';
+import AdminUsers from './pages/AdminUsers.jsx';
 import Pricing from './pages/Pricing.jsx';
 import UsageTracker from './components/UsageTracker.jsx';
 import Share from './pages/Share.jsx';
@@ -140,6 +141,7 @@ function ShellInner() {
               <Route path="/pricing" element={<Pricing />} />
               <Route path="/account" element={<Account />} />
               <Route path="/admin" element={<AdminStats />} />
+              <Route path="/admin/users" element={<AdminUsers />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </div>
