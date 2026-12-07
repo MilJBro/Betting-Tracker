@@ -21,7 +21,9 @@ const DEFAULT_MESSAGE = `Hi {{name}},
 
 Are you up to date with tracking your bets? It only takes a minute to catch up, and it's the easiest way to see exactly how you're doing: your profit, ROI and win rate in one place.
 
-Don't let it slip. A quick catch-up now means you'll always know where you stand.`;
+Don't let it slip. A quick catch-up now means you'll always know where you stand.
+
+Have you added Betbooks to your homepage yet? Saving it to your phone's home screen puts it one tap away, so logging a bet takes seconds.`;
 
 // Owner-only: write one email and send it to everyone who hasn't unsubscribed.
 function EmailComposer() {
