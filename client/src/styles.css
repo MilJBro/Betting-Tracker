@@ -1135,8 +1135,11 @@ tr.row-selected > td { background: color-mix(in srgb, var(--primary) 10%, transp
      toolbar resizing the viewport (and the jump when returning to the app):
      the outer page is pinned to the visible viewport and never moves. Scoped to
      the signed-in app (body.app-view) so long public pages still scroll. */
-  body.app-view { height: 100%; overflow: hidden; }
-  .app-shell { height: 100vh; height: 100dvh; overflow: hidden; }
+  html:has(body.app-view) { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body.app-view { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  /* --app-h is the measured visible height (set on every resume, see
+     viewportFix.js); dvh is only the fallback before that runs. */
+  .app-shell { height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); overflow: hidden; }
   .content-col { height: 100%; min-height: 0; }
   .tracker-bar { position: static; flex: 0 0 auto; }
   .main {
