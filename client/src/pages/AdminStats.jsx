@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import {
   ResponsiveContainer, AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid,
@@ -217,7 +217,7 @@ export default function AdminStats() {
         </div>
       </div>
       <p className="muted" style={{ fontSize: 13, margin: '-4px 2px 16px' }}>
-        Live app usage · updates automatically · tap any tile for the detail
+        Live app usage · updates automatically · tap any tile for the detail · <Link to="/admin/users">Manage users</Link>
       </p>
 
       {/* Live + today */}
