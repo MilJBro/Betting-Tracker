@@ -85,6 +85,9 @@ test('deleting an account cancels every live Stripe subscription, and surfaces f
   assert.equal(await cancelAllSubscriptions('cus_1', null), 0, 'billing not configured');
   const failing = { subscriptions: { list: () => (async function* () { yield { id: 'sub_x', status: 'active' }; })(), cancel: async () => { throw new Error('stripe down'); } } };
   await assert.rejects(() => cancelAllSubscriptions('cus_1', failing), /stripe down/);
+  // A stale customer id (made under test keys, or deleted in Stripe) means nothing to cancel.
+  const stale = { subscriptions: { list: () => (async function* () { throw Object.assign(new Error('No such customer'), { code: 'resource_missing' }); })() } };
+  assert.equal(await cancelAllSubscriptions('cus_old', stale), 0);
 });
 
 test('subscription dates: trial end, cancel at period end, newer item-level period end', async () => {
