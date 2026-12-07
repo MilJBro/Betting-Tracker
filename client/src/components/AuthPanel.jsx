@@ -57,7 +57,7 @@ export default function AuthPanel({ initialMode = 'login', mode: modeProp, onMod
       )}
 
       {mode === 'forgot' && <h2 style={{ margin: '0 0 14px', fontSize: 19 }}>Reset your password</h2>}
-      {mode === 'register' && <p className="muted" style={{ margin: '0 0 14px', fontSize: 13 }}>Free to use. Your bets stay private until you choose to share.</p>}
+      {mode === 'register' && <p className="muted" style={{ margin: '0 0 14px', fontSize: 13 }}>Free to use. Your bets stay private until you choose to share. We may email you occasional tips and reminders. You can unsubscribe at any time.</p>}
 
       {error && <div className="error-banner">{error}</div>}
       {notice && <div className="success-banner">{notice}</div>}

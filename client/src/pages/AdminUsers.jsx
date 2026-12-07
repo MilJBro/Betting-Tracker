@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import Spinner from '../components/Spinner.jsx';
+import Icon from '../components/Icon.jsx';
 
 const ago = (ms) => {
   if (!ms) return 'never';
@@ -14,6 +15,106 @@ const ago = (ms) => {
   return `${Math.round(s / 86400)}d ago`;
 };
 const joined = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+const DEFAULT_SUBJECT = 'Are you up to date with your bets?';
+const DEFAULT_MESSAGE = `Hi {{name}},
+
+Are you up to date with tracking your bets? It only takes a minute to catch up, and it's the easiest way to see exactly how you're doing: your profit, ROI and win rate in one place.
+
+Don't let it slip. A quick catch-up now means you'll always know where you stand.`;
+
+// Owner-only: write one email and send it to everyone who hasn't unsubscribed.
+function EmailComposer() {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [aud, setAud] = useState(null);
+  const [subject, setSubject] = useState(DEFAULT_SUBJECT);
+  const [message, setMessage] = useState(DEFAULT_MESSAGE);
+  const [confirming, setConfirming] = useState(false);
+  const [word, setWord] = useState('');
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState({ kind: '', text: '' });
+
+  const load = () => api.get('/admin/email/audience').then(setAud).catch((e) => setMsg({ kind: 'err', text: e.message }));
+  useEffect(() => { if (open) load(); }, [open]);
+  // While a send is running, keep the progress fresh.
+  useEffect(() => {
+    if (!aud?.job?.running) return undefined;
+    const iv = setInterval(load, 1500);
+    return () => clearInterval(iv);
+  }, [aud?.job?.running]);
+
+  async function test() {
+    setBusy('test'); setMsg({ kind: '', text: '' });
+    try { const r = await api.post('/admin/email/test', { subject, message }); setMsg({ kind: 'ok', text: `Test sent to ${r.to}. Check your inbox and junk folder.` }); }
+    catch (e) { setMsg({ kind: 'err', text: e.message }); }
+    finally { setBusy(''); }
+  }
+  async function send() {
+    setBusy('send'); setMsg({ kind: '', text: '' });
+    try {
+      const r = await api.post('/admin/email/send', { subject, message, confirm: word });
+      setConfirming(false); setWord('');
+      toast(`Sending to ${r.total} ${r.total === 1 ? 'person' : 'people'}…`, 'success');
+      await load();
+    } catch (e) { setMsg({ kind: 'err', text: e.message }); }
+    finally { setBusy(''); }
+  }
+
+  const job = aud?.job;
+  return (
+    <div className="card perf-card" style={{ marginBottom: 14 }}>
+      <button type="button" className="perf-card-head" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <span className="pch-title"><Icon name="log" size={18} /> Email users</span>
+        <span className="muted" style={{ fontSize: 13 }}>{open ? 'Close' : 'Write an email'}</span>
+      </button>
+      {open && (
+        <div className="email-composer">
+          {aud && (
+            <p className="muted" style={{ fontSize: 13, margin: '0 0 10px' }}>
+              Goes to <strong>{aud.recipients}</strong> {aud.recipients === 1 ? 'person' : 'people'}
+              {aud.unsubscribed ? ` (${aud.unsubscribed} unsubscribed, left out)` : ''}. Each email has an unsubscribe link.
+              {!aud.configured && <span style={{ color: 'var(--loss)' }}> Email isn’t set up on the server.</span>}
+            </p>
+          )}
+          <div className="field">
+            <label>Subject</label>
+            <input value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={150} />
+          </div>
+          <div className="field">
+            <label>Message <span className="muted" style={{ fontWeight: 400 }}>(blank line = new paragraph · {'{{name}}'} becomes their first name)</span></label>
+            <textarea rows={9} value={message} onChange={(e) => setMessage(e.target.value)} />
+          </div>
+          {msg.text && <div className={msg.kind === 'err' ? 'error-banner' : 'success-banner'}>{msg.text}</div>}
+          {job && (
+            <div className="muted" style={{ fontSize: 13, margin: '4px 0 10px' }}>
+              {job.running ? `Sending… ${job.sent + job.failed} of ${job.total}` : `Last send finished: ${job.sent} sent, ${job.failed} failed.`}
+            </div>
+          )}
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="btn-ghost btn-sm" onClick={test} disabled={!!busy || job?.running}>{busy === 'test' ? 'Sending…' : 'Send me a test'}</button>
+            {!confirming ? (
+              <button type="button" className="btn-primary btn-sm" onClick={() => { setConfirming(true); setMsg({ kind: '', text: '' }); }} disabled={!!busy || job?.running || !aud?.recipients}>
+                Send to {aud?.recipients ?? '…'}
+              </button>
+            ) : (
+              <div className="user-confirm" style={{ flex: '1 1 100%' }}>
+                <div style={{ fontSize: 13, lineHeight: 1.45 }}>
+                  This emails <strong>{aud?.recipients}</strong> {aud?.recipients === 1 ? 'person' : 'people'} straight away and can’t be undone. Have you sent yourself a test? Type <strong>SEND</strong> to confirm.
+                </div>
+                <input value={word} onChange={(e) => setWord(e.target.value)} placeholder="SEND" aria-label="Type SEND to confirm" autoComplete="off" autoCapitalize="characters" />
+                <div className="row" style={{ gap: 8 }}>
+                  <button type="button" className="btn-primary btn-sm" onClick={send} disabled={!!busy || word.trim().toUpperCase() !== 'SEND'}>{busy === 'send' ? 'Starting…' : 'Send now'}</button>
+                  <button type="button" className="btn-ghost btn-sm" onClick={() => { setConfirming(false); setWord(''); }} disabled={!!busy}>Cancel</button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 // Private owner-only list of every account, with a safe way to delete the ones
 // that are really just your own test accounts.
@@ -64,6 +165,8 @@ export default function AdminUsers() {
       <p className="muted" style={{ fontSize: 13, margin: '-4px 2px 14px' }}>
         Every account on the site. Deleting one is permanent and removes its bets, settings and any subscription.
       </p>
+
+      <EmailComposer />
 
       {err && <div className="error-banner">{err}</div>}
       {!users && !err && <Spinner />}

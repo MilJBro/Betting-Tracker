@@ -2,7 +2,7 @@ import LegalLayout from '../components/LegalLayout.jsx';
 
 export default function Privacy() {
   return (
-    <LegalLayout title="Privacy Policy" updated="10 October 2026">
+    <LegalLayout title="Privacy Policy" updated="7 December 2026">
       <p>
         This policy explains what personal information Betbooks (“we”, “us”) collects, why, and
         what rights you have. Betbooks is a personal betting tracker at betbooks.co.uk. We aim to
@@ -22,7 +22,8 @@ export default function Privacy() {
       <ul>
         <li>to provide the service — to create your account, save your bets and calculate your stats;</li>
         <li>to keep the service secure and prevent abuse;</li>
-        <li>to contact you about your account, such as a password-reset email you request; and</li>
+        <li>to contact you about your account, such as a password-reset email you request;</li>
+        <li>to send you occasional tips and reminders about keeping your bets up to date. Every one has an unsubscribe link, and you can switch them off any time under You → Emails; and</li>
         <li>to fix problems and improve how Betbooks works.</li>
       </ul>
       <p>We do not use your betting data for advertising, and we do not sell it to anyone.</p>
@@ -31,7 +32,9 @@ export default function Privacy() {
       <p>
         Where UK/EU data protection law applies, we process your information to perform our contract
         with you (providing the service), on the basis of our legitimate interest in running and
-        securing Betbooks, and to comply with legal obligations.
+        securing Betbooks, and to comply with legal obligations. Tips and reminder emails are sent on
+        the basis of our legitimate interest in helping our users get value from the service, and you
+        can object to them at any time by unsubscribing.
       </p>
 
       <h2>4. Cookies and local storage</h2>

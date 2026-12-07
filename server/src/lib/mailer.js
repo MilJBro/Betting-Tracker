@@ -15,7 +15,7 @@ export const emailEnabled = !!transporter;
 
 // Sends an email if SMTP is configured; otherwise logs it so local
 // development still works. Never throws to the caller.
-export async function sendMail({ to, subject, text, html }) {
+export async function sendMail({ to, subject, text, html, headers }) {
   if (!transporter) {
     console.log(
       `\n[mailer] SMTP not configured — email not sent.\n  To: ${to}\n  Subject: ${subject}\n  ${text}\n`
@@ -24,7 +24,7 @@ export async function sendMail({ to, subject, text, html }) {
   }
   try {
     // Replies go to the support inbox rather than a dead no-reply address.
-    await transporter.sendMail({ from: config.smtp.from, replyTo: 'support@betbooks.co.uk', to, subject, text, html });
+    await transporter.sendMail({ from: config.smtp.from, replyTo: 'support@betbooks.co.uk', to, subject, text, html, headers });
     return { delivered: true };
   } catch (err) {
     console.error('[mailer] Failed to send email:', err.message);
