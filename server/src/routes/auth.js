@@ -67,6 +67,17 @@ router.post('/login', (req, res) => {
   res.json({ token: signToken(row), user: publicUser(row) });
 });
 
+// Tips/reminder emails on or off for the signed-in person (account emails such
+// as password resets are always sent).
+router.get('/email-prefs', requireAuth, (req, res) => {
+  const row = db.prepare('SELECT email_optout FROM users WHERE id = ?').get(req.userId);
+  res.json({ tips: !row?.email_optout });
+});
+router.put('/email-prefs', requireAuth, (req, res) => {
+  db.prepare('UPDATE users SET email_optout = ? WHERE id = ?').run(req.body?.tips === false ? 1 : 0, req.userId);
+  res.json({ tips: req.body?.tips !== false });
+});
+
 router.get('/me', requireAuth, (req, res) => {
   const row = db
     .prepare('SELECT id, email, username, created_at, plan FROM users WHERE id = ?')

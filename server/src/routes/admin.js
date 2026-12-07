@@ -3,6 +3,8 @@ import { db } from '../lib/db.js';
 import { requireAuth } from '../lib/auth.js';
 import { requireAdmin, isAdminEmail } from '../lib/admin.js';
 import { cancelAllSubscriptions } from '../lib/stripe.js';
+import { emailEnabled, sendMail } from '../lib/mailer.js';
+import { campaignEmail, recipients, optedOutCount, runCampaign, jobStatus } from '../lib/campaign.js';
 
 const router = Router();
 router.use(requireAuth, requireAdmin);
@@ -563,5 +565,44 @@ router.delete('/users/:id', async (req, res) => {
   console.log(`[admin] ${req.userId} deleted account ${user.email}`);
   res.json({ ok: true });
 });
+
+// ---- Email to users ---------------------------------------------------------
+// Tips/reminder emails to everyone who hasn't unsubscribed. Always send yourself
+// a test first. A daily cap keeps it inside the mail provider's free allowance.
+const DAILY_CAP = Number(process.env.MAIL_DAILY_CAP) || 90;
+const clean = (b) => ({ subject: String(b?.subject || '').trim().slice(0, 150), message: String(b?.message || '').trim().slice(0, 5000) });
+
+router.get('/email/audience', (_req, res) => {
+  res.json({ recipients: recipients().length, unsubscribed: optedOutCount(), cap: DAILY_CAP, configured: emailEnabled, job: jobStatus() });
+});
+
+router.post('/email/test', async (req, res) => {
+  const { subject, message } = clean(req.body);
+  if (!subject || !message) return res.status(400).json({ error: 'Add a subject and a message first.' });
+  if (!emailEnabled) return res.status(400).json({ error: 'Email isn’t set up on the server (no SMTP settings).' });
+  const me = one('SELECT id, email, username FROM users WHERE id = ?', req.userId);
+  const r = await sendMail({ to: me.email, ...campaignEmail({ user: me, subject, message }) });
+  if (!r.delivered) return res.status(502).json({ error: 'The test email couldn’t be sent. Check Render’s logs for “[mailer]”.' });
+  res.json({ ok: true, to: me.email });
+});
+
+router.post('/email/send', async (req, res) => {
+  const { subject, message } = clean(req.body);
+  if (!subject || !message) return res.status(400).json({ error: 'Add a subject and a message first.' });
+  if (!emailEnabled) return res.status(400).json({ error: 'Email isn’t set up on the server (no SMTP settings).' });
+  if (String(req.body?.confirm || '').trim().toUpperCase() !== 'SEND') return res.status(400).json({ error: 'Type SEND to confirm.' });
+  const to = recipients();
+  if (to.length === 0) return res.status(400).json({ error: 'Nobody to send to: everyone has unsubscribed.' });
+  if (to.length > DAILY_CAP) return res.status(400).json({ error: `That’s ${to.length} people, over the daily limit of ${DAILY_CAP} for the mail plan. Raise MAIL_DAILY_CAP only if your plan allows more.` });
+  try {
+    const r = await runCampaign({ subject, message, to });
+    console.log(`[admin] ${req.userId} started campaign ${r.campaign} to ${r.total} people`);
+    res.json({ ok: true, total: r.total });
+  } catch (e) {
+    res.status(409).json({ error: e.message });
+  }
+});
+
+router.get('/email/status', (_req, res) => res.json({ job: jobStatus() }));
 
 export default router;

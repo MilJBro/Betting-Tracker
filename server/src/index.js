@@ -20,6 +20,7 @@ import settingsRoutes from './routes/settings.js';
 import shareRoutes from './routes/share.js';
 import trackRoutes from './routes/track.js';
 import adminRoutes from './routes/admin.js';
+import unsubscribeRoutes from './routes/unsubscribe.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -112,6 +113,7 @@ app.use('/api/share', shareRoutes);
 const trackLimiter = makeLimiter({ max: 400, message: 'Too many requests.' });
 app.use('/api/track', trackLimiter, trackRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/unsubscribe', unsubscribeRoutes);
 
 // Serve the built client (production) with SPA fallback.
 const clientDist = join(__dirname, '..', '..', 'client', 'dist');

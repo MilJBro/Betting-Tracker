@@ -110,6 +110,12 @@ ensureColumn('users', 'sub_ends_at', 'INTEGER');
 ensureColumn('users', 'sub_cancelling', 'INTEGER NOT NULL DEFAULT 0');
 // The free trial is once per account: set the first time Stripe reports a subscription.
 ensureColumn('users', 'trial_used', 'INTEGER NOT NULL DEFAULT 0');
+// 1 once the person has unsubscribed from tips/reminder emails (never sent to them again).
+ensureColumn('users', 'email_optout', 'INTEGER NOT NULL DEFAULT 0');
+db.exec(`CREATE TABLE IF NOT EXISTS email_sends (
+  campaign TEXT NOT NULL, user_id TEXT NOT NULL, sent_at INTEGER NOT NULL,
+  PRIMARY KEY (campaign, user_id)
+)`);
 db.prepare('UPDATE users SET trial_used = 1 WHERE trial_used = 0 AND sub_status IS NOT NULL').run();
 // Multiple trackers: each bet belongs to a tracker; a share targets one.
 ensureColumn('bets', 'tracker_id', 'TEXT');

@@ -10,6 +10,7 @@ import { getCached, setCached } from '../dataCache.js';
 import { saveFile } from '../download.js';
 import { amountParts, currencySymbol, formatDate, formatStake, money, units } from '../format.js';
 import Icon from '../components/Icon.jsx';
+import Toggle from '../components/Toggle.jsx';
 import CheckoutModal from '../components/CheckoutModal.jsx';
 import InstallStatus from '../components/InstallStatus.jsx';
 import PasswordInput from '../components/PasswordInput.jsx';
@@ -101,6 +102,7 @@ export default function Account() {
   const [planBusy, setPlanBusy] = useState(false);
   const [showCheckout, setShowCheckout] = useState(false);
   const [expanded, setExpanded] = useState(null); // which settings row is open
+  const [tipsEmail, setTipsEmail] = useState(null); // tips & reminder emails on/off (null until loaded)
   const billing = ent?.billing;
   const isPro = ent ? !!ent.pro : user?.plan === 'pro';
   const email = user?.email || info?.email || '';
@@ -199,6 +201,15 @@ export default function Account() {
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [isPro, billing?.enabled, ent?.comped, refreshPlan]);
+
+  useEffect(() => {
+    api.get('/auth/email-prefs').then((d) => setTipsEmail(!!d.tips)).catch(() => {});
+  }, []);
+  async function setTips(on) {
+    setTipsEmail(on); // optimistic
+    try { await api.put('/auth/email-prefs', { tips: on }); }
+    catch { setTipsEmail(!on); toast('Could not save that. Please try again.', 'error'); }
+  }
 
   useEffect(() => {
     api.get('/auth/me').then((d) => { setInfo(d.user); setCached('accountInfo', d.user); }).catch(() => {});
@@ -522,6 +533,15 @@ export default function Account() {
           <div className="sr-txt"><strong>More customisation</strong><span className="muted">Dashboard cards, staking unit & sharing</span></div>
           <Icon name="chevron" size={16} className="sr-chev" style={{ transform: 'rotate(-90deg)' }} />
         </button>
+      </SetCard>
+
+      {/* Emails: account emails (password resets etc.) always send; tips/reminders can be switched off */}
+      <SetCard icon="account" title="Emails" desc="Choose which emails we send you." open={isOpen('emails')} onToggle={() => toggleSet('emails')}>
+        {tipsEmail === null ? (
+          <div className="muted" style={{ fontSize: 13 }}>Loading…</div>
+        ) : (
+          <Toggle label="Tips and reminders" description="An occasional nudge to keep your bets up to date. Account emails, like password resets, are always sent." checked={tipsEmail} onChange={setTips} />
+        )}
       </SetCard>
 
       {/* Plan & billing — kept a clear, standard route so cancelling stays
