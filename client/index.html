@@ -72,7 +72,9 @@
       (function () {
         try {
           var t = JSON.parse(localStorage.getItem('bt_theme') || 'null');
-          if (!t) return;
+          // Signed in but no saved theme yet (first launch after an update or a fresh install): the
+          // colour isn't known, so the splash stays neutral rather than showing green and jumping.
+          if (!t) { if (localStorage.getItem('bt_token')) document.documentElement.classList.add('theme-unknown'); return; }
           var d = t.mode !== 'light', r = document.documentElement, s = r.style;
           s.setProperty('--primary', t.primary); s.setProperty('--accent', t.accent || t.primary);
           s.setProperty('--bg', d ? (t.background || '#0b1120') : '#f4f6fb');
@@ -110,6 +112,11 @@
         content: ''; display: block; width: 38%; height: 100%; border-radius: 3px; background: var(--primary, #22c55e);
         animation: boot-slide 1.05s ease-in-out infinite;
       }
+      /* When the colour does change on screen, fade it instead of jumping. */
+      #boot .bmark, #boot .bword b { transition: color .45s ease; }
+      #boot .bbar::after { transition: background-color .45s ease; }
+      html.theme-unknown #boot .bmark, html.theme-unknown #boot .bword b { color: #8a97ab; }
+      html.theme-unknown #boot .bbar::after { background: #8a97ab; }
       @keyframes boot-slide { 0% { transform: translateX(-120%); } 100% { transform: translateX(360%); } }
     </style>
     <script type="application/ld+json">

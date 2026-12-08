@@ -31,6 +31,7 @@ export function applyTheme(theme) {
   root.style.setProperty('--muted', dark ? '#8a97ab' : '#5b6675');
   root.style.setProperty('--border', dark ? '#20304d' : '#dde3ec');
   root.setAttribute('data-mode', dark ? 'dark' : 'light');
+  root.classList.remove('theme-unknown'); // the real colours are in now (see the start-up script in index.html)
   // Tell the phone which appearance the page is, so the status bar blur, form controls and
   // scrollbars match the theme instead of following the phone's own light/dark setting.
   root.style.colorScheme = dark ? 'dark' : 'light';
