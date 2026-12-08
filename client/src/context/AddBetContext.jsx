@@ -10,6 +10,8 @@ import Spinner from '../components/Spinner.jsx';
 import { usePlan } from '../usePlan.js';
 import { scanBetSlip } from '../scan.js';
 import { getCached, invalidateData } from '../dataCache.js';
+import Icon from '../components/Icon.jsx';
+import { shouldShowScanTip, recordScanTipShown, hideScanTipForever, recordScanUsed } from '../scanTip.js';
 
 // A starter list so common sports (incl. horse racing) are always offered on
 // the Add-bet form, even on a fresh account. Kept in sync with Bets.jsx.
@@ -37,12 +39,17 @@ export function AddBetProvider({ children }) {
   const [bets, setBets] = useState([]);
   const [scanning, setScanning] = useState(false);
   const [initialBet, setInitialBet] = useState(null);
+  const [tip, setTip] = useState(false); // the "try scanning a slip" nudge
+  const tipTimer = useRef(null);
+  const scannedRef = useRef(false); // did the bet being entered come from a scan?
   const [formKey, setFormKey] = useState(0); // bump to remount the form with a new pre-fill
   const lastDateRef = useRef('');
   const scanInputRef = useRef(null);
 
   const openAddBet = () => {
     setInitialBet(null);
+    scannedRef.current = false;
+    setTip(false);
     // Seed autocomplete from cache instantly, then refresh from the server.
     setBets(getCached('bets:' + activeId)?.bets || []);
     if (activeId) api.get(`/bets?tracker=${activeId}`).then((d) => setBets(d.bets)).catch(() => {});
@@ -100,8 +107,35 @@ export function AddBetProvider({ children }) {
       if (isMulti) clean.bet_type = '';
     }
 
+    scannedRef.current = true;
     setInitialBet(clean);
     setFormKey((k) => k + 1);
+  };
+
+  // After a bet is typed in by hand, point out that a photo of the slip would have
+  // filled it in. Skipped for people who already scan (or can't: scans off, or a
+  // free account with none left, where it would only lead to the paywall).
+  const maybeSuggestScan = () => {
+    if (!aiEnabled) return;
+    const q = ent?.scans;
+    if (q && !q.unlimited && (q.used > 0 || q.remaining <= 0)) return;
+    if (!shouldShowScanTip()) return;
+    recordScanTipShown();
+    clearTimeout(tipTimer.current);
+    setTimeout(() => {
+      setTip(true);
+      tipTimer.current = setTimeout(() => setTip(false), 15000);
+    }, 2900); // after the "Bet added" toast has gone
+  };
+  const dismissTip = (forever) => {
+    clearTimeout(tipTimer.current);
+    setTip(false);
+    if (forever) hideScanTipForever();
+  };
+  const tryScanFromTip = () => {
+    dismissTip(false);
+    openAddBet();
+    triggerScan(); // still inside the tap, so the photo picker is allowed to open
   };
 
   // Scan a bet-slip screenshot/photo into a pre-filled slip.
@@ -134,6 +168,7 @@ export function AddBetProvider({ children }) {
         }
       }
       applyParsed(res.bet);
+      recordScanUsed();
       toast('Scan A Bet', 'success');
       refreshPlan(); // update the remaining-scans counter
     } catch (err) {
@@ -164,6 +199,8 @@ export function AddBetProvider({ children }) {
     toast('Bet added', 'success');
     if (form.placed_at) lastDateRef.current = form.placed_at; // next new bet keeps this date
     invalidateData(); // refresh whatever tab is on screen
+    if (!scannedRef.current) maybeSuggestScan();
+    scannedRef.current = false;
   }
 
   const bookmakers = useMemo(
@@ -188,7 +225,7 @@ export function AddBetProvider({ children }) {
   }, [settings, bets]);
 
   return (
-    <AddBetContext.Provider value={{ openAddBet }}>
+    <AddBetContext.Provider value={{ openAddBet, maybeSuggestScan }}>
       {children}
       {open && settings && (
         <BetForm
@@ -216,6 +253,21 @@ export function AddBetProvider({ children }) {
           Library (for saved tipster screenshots) as well as the camera.
           `multiple` lets a long slip be captured across several screenshots. */}
       <input ref={scanInputRef} type="file" accept="image/*" multiple onChange={onScanFile} hidden />
+      {tip && createPortal(
+        <div className="scan-tip" role="status">
+          <span className="st-ic"><Icon name="camera" size={20} /></span>
+          <div className="st-body">
+            <strong>Skip the typing next time</strong>
+            <span>Snap a photo or screenshot of your bet slip and Betbooks fills the bet in for you.</span>
+            <div className="st-actions">
+              <button type="button" className="btn-primary btn-sm" onClick={tryScanFromTip}>Try a scan</button>
+              <button type="button" className="btn-ghost btn-sm" onClick={() => dismissTip(false)}>Not now</button>
+              <button type="button" className="st-never" onClick={() => dismissTip(true)}>Don’t show again</button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
       {scanning && createPortal(
         <div className="modal-overlay" style={{ alignItems: 'center' }}>
           <div className="scan-loading"><Spinner /><span>Reading your bet slip…</span></div>

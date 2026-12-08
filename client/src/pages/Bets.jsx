@@ -6,6 +6,7 @@ import { useTracker } from '../context/TrackerContext.jsx';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import BetForm from '../components/BetForm.jsx';
+import { useAddBet } from '../context/AddBetContext.jsx';
 import BetPreview from '../components/BetPreview.jsx';
 import SettleControls from '../components/SettleControls.jsx';
 import PendingReminder from '../components/PendingReminder.jsx';
@@ -61,6 +62,7 @@ export default function Bets() {
   const { activeId, active } = useTracker();
   const { ent } = usePlan();
   const toast = useToast();
+  const { maybeSuggestScan } = useAddBet();
   const navigate = useNavigate();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
@@ -327,6 +329,7 @@ export default function Bets() {
     // The bet is saved. Everything below is best-effort — a failure here must
     // not throw back into the form and make a successful save look broken.
     toast(editingNow ? 'Bet updated' : 'Bet added', 'success');
+    if (!editingNow) maybeSuggestScan(); // this form has no scan, so it was typed in by hand
     if (form.placed_at) setLastDate(form.placed_at); // next new bet defaults to this date
     try { await load(); } catch (e) { /* list will refresh on next load */ }
     // Autocomplete for teams / runners / selections is derived per-sport from
