@@ -1135,7 +1135,11 @@ tr.row-selected > td { background: color-mix(in srgb, var(--primary) 10%, transp
      toolbar resizing the viewport (and the jump when returning to the app):
      the outer page is pinned to the visible viewport and never moves. Scoped to
      the signed-in app (body.app-view) so long public pages still scroll. */
-  html:has(body.app-view) { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  html:has(body.app-view) { height: 100%; overflow: hidden; overscroll-behavior: none;
+    /* The strip behind the status bar is the page's own background. Make it the header's colour so the
+       header runs seamlessly up to the top of the screen and the phone's soft edge blur has nothing
+       to show against. */
+    background: var(--surface); }
   body.app-view { height: 100%; overflow: hidden; overscroll-behavior: none; }
   /* --app-h is the measured visible height (set on every resume, see
      viewportFix.js); dvh is only the fallback before that runs. */
