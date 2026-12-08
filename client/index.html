@@ -72,9 +72,7 @@
       (function () {
         try {
           var t = JSON.parse(localStorage.getItem('bt_theme') || 'null');
-          // Signed in but no saved theme yet (first launch after an update or a fresh install): the
-          // colour isn't known, so the splash stays neutral rather than showing green and jumping.
-          if (!t) { if (localStorage.getItem('bt_token')) document.documentElement.classList.add('theme-unknown'); return; }
+          if (!t) return;
           var d = t.mode !== 'light', r = document.documentElement, s = r.style;
           s.setProperty('--primary', t.primary); s.setProperty('--accent', t.accent || t.primary);
           s.setProperty('--bg', d ? (t.background || '#0b1120') : '#f4f6fb');
@@ -86,7 +84,20 @@
           r.setAttribute('data-mode', d ? 'dark' : 'light');
           s.colorScheme = d ? 'dark' : 'light';
           var m = document.querySelector('meta[name="color-scheme"]'); if (m) m.setAttribute('content', d ? 'dark' : 'light');
-          var tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute('content', d ? (t.background || '#0b1120') : '#f4f6fb');
+        } catch (e) {}
+      })();
+    </script>
+    <script>
+      /* Installed iPhone: how far the page's top sits below the screen's top (the status bar), by device
+         size in points. The start-up logo is lifted by half of it to line up with the launch image. */
+      (function () {
+        try {
+          if (!navigator.standalone) return;
+          var w = Math.min(screen.width, screen.height), h = Math.max(screen.width, screen.height);
+          var bar = { '440x956': 62, '402x874': 62, '430x932': 59, '393x852': 59, '428x926': 47, '390x844': 47,
+                      '414x896': 48, '375x812': 44, '414x736': 20, '375x667': 20, '320x568': 20 }[w + 'x' + h];
+          if (bar == null) bar = h >= 812 ? 47 : 20;
+          document.documentElement.style.setProperty('--boot-shift', (bar / 2) + 'px');
         } catch (e) {}
       })();
     </script>
@@ -96,27 +107,28 @@
       /* Real, in-flow content under the status bar while the app starts. With only a fixed
          splash and an empty page, iOS finds nothing behind the status bar and tints it pale. */
       #root.boot-bg { min-height: 100vh; min-height: 100dvh; background: var(--bg, #0b1120); }
+      /* The start-up screen is always the brand one (dark, green logo), whatever theme the user has chosen:
+         it is the same picture as the phone's own launch image, so the two blend into each other. Only
+         the app itself, once it has loaded, takes the user's colours. */
       #boot {
         position: fixed; inset: 0; z-index: 9999;
         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
-        background: var(--bg, #0b1120);
+        background: #0b1120;
         font-family: 'Sora', system-ui, -apple-system, sans-serif;
         transition: opacity 0.4s ease;
       }
+      /* In the installed iPhone app the page starts below the status bar, so its middle sits half a
+         status bar lower than the launch image's. Lift the logo by that much (--boot-shift, set above). */
+      #boot > * { position: relative; top: calc(var(--boot-shift, 0px) * -1); }
       #boot.boot-hide { opacity: 0; pointer-events: none; }
-      #boot .bmark { color: var(--primary, #22c55e); display: flex; }
-      #boot .bword { font-weight: 800; font-size: 27px; letter-spacing: -0.02em; color: var(--text, #f8fafc); }
-      #boot .bword b { color: var(--primary, #22c55e); font-weight: 800; }
-      #boot .bbar { width: 116px; height: 3px; border-radius: 3px; overflow: hidden; background: var(--border, rgba(255,255,255,0.14)); }
+      #boot .bmark { color: #22c55e; display: flex; }
+      #boot .bword { font-weight: 800; font-size: 27px; letter-spacing: -0.02em; color: #f8fafc; }
+      #boot .bword b { color: #22c55e; font-weight: 800; }
+      #boot .bbar { width: 116px; height: 3px; border-radius: 3px; overflow: hidden; background: rgba(255,255,255,0.14); }
       #boot .bbar::after {
-        content: ''; display: block; width: 38%; height: 100%; border-radius: 3px; background: var(--primary, #22c55e);
+        content: ''; display: block; width: 38%; height: 100%; border-radius: 3px; background: #22c55e;
         animation: boot-slide 1.05s ease-in-out infinite;
       }
-      /* When the colour does change on screen, fade it instead of jumping. */
-      #boot .bmark, #boot .bword b { transition: color .45s ease; }
-      #boot .bbar::after { transition: background-color .45s ease; }
-      html.theme-unknown #boot .bmark, html.theme-unknown #boot .bword b { color: #8a97ab; }
-      html.theme-unknown #boot .bbar::after { background: #8a97ab; }
       @keyframes boot-slide { 0% { transform: translateX(-120%); } 100% { transform: translateX(360%); } }
     </style>
     <script type="application/ld+json">
