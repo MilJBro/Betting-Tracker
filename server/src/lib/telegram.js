@@ -88,6 +88,7 @@ export async function setupTelegram() {
     await tg('setMyCommands', {
       commands: [
         { command: 'missed', description: 'Tips you didn’t answer' },
+        { command: 'reminders', description: 'Turn settle reminders on or off' },
         { command: 'help', description: 'How this works' },
         { command: 'stop', description: 'Disconnect from Betbooks' },
       ],

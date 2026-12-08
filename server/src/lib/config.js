@@ -68,6 +68,12 @@ export const config = {
     // How long an unanswered "Track this bet?" waits before it's logged as not placed.
     tipTtlHours: Number(process.env.TELEGRAM_TIP_TTL_HOURS) || 6,
     sweepMs: Number(process.env.TELEGRAM_SWEEP_MS) || 60_000,
+    // Settle reminders: first ask this long after a tip was tracked, then again after the
+    // repeat gap if it's still open (at most 3 times). No messages during quiet hours.
+    remindFirstHours: Number(process.env.TELEGRAM_REMIND_FIRST_HOURS) || 6,
+    remindRepeatHours: Number(process.env.TELEGRAM_REMIND_REPEAT_HOURS) || 20,
+    quietHours: process.env.TELEGRAM_QUIET_HOURS || '22-8',
+    timezone: process.env.TELEGRAM_TZ || 'Europe/London',
   },
   // Bet-slip scanning (vision extraction). Optional — the feature is only
   // enabled when an Anthropic API key is configured.

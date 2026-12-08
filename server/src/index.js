@@ -21,7 +21,7 @@ import shareRoutes from './routes/share.js';
 import communityRoutes from './routes/community.js';
 import telegramRoutes from './routes/telegram.js';
 import { setupTelegram } from './lib/telegram.js';
-import { expireTips } from './lib/telegramBot.js';
+import { expireTips, remindSettle } from './lib/telegramBot.js';
 import trackRoutes from './routes/track.js';
 import adminRoutes from './routes/admin.js';
 import unsubscribeRoutes from './routes/unsubscribe.js';
@@ -141,7 +141,9 @@ app.listen(config.port, () => {
   // Telegram bot: register the webhook, then sweep for unanswered tips once a minute.
   if (config.telegram.token) {
     setupTelegram();
-    const sweep = () => expireTips().catch((e) => console.error('[telegram] sweep failed:', e.message));
+    const sweep = async () => {
+      try { await expireTips(); await remindSettle(); } catch (e) { console.error('[telegram] sweep failed:', e.message); }
+    };
     setTimeout(sweep, 5000).unref();
     setInterval(sweep, config.telegram.sweepMs).unref();
   }
