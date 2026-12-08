@@ -164,22 +164,34 @@ test('unanswered tips are logged as not placed, shown to the user, and cannot be
   assert.equal((await call('/api/telegram/missed', { token: u.token })).j.missed.length, 0);
 });
 
-test('missing odds or stake are asked for after Yes', async () => {
+test('a tip with no odds is still tracked (odds can be added in the app); a missing stake is asked for', async () => {
   const u = await linked('asker', 620); // no default stake
-  // The TTL is short in tests, so answer quickly.
   const from = calls.length;
   await hook(msg(620, { text: 'noodds Arsenal to win' }));
   const p = await lastPrompt(620, from);
   assert.match(p.text, /Odds: not given/); assert.match(p.text, /Stake: not set/);
   await hook(press(620, `y:${tipId(p)}`));
-  assert.ok(await waitFor(() => calls.find((c) => c.chat_id === '620' && /What odds/.test(c.text || ''))));
-  await hook(msg(620, { text: '5/2' }));
-  assert.ok(await waitFor(() => calls.find((c) => c.chat_id === '620' && /What stake/.test(c.text || ''))));
+  const q = await waitFor(() => calls.slice(from).find((c) => c.chat_id === '620' && /What stake/.test(c.text || '')));
+  assert.ok(q, 'asks for the stake');
+  assert.equal(calls.slice(from).some((c) => /What odds/.test(c.text || '')), false, 'never asks for odds');
   await hook(msg(620, { text: '£25' }));
   let bet;
   for (let i = 0; i < 60 && !bet; i++) { bet = (await call('/api/bets', { token: u.token })).j.bets[0]; await new Promise((r) => setTimeout(r, 40)); }
-  assert.ok(bet, 'tracked once both were given');
-  assert.equal(bet.odds, 3.5); assert.equal(bet.stake, 25);
+  assert.ok(bet, 'tracked once the stake was given');
+  assert.equal(bet.stake, 25); assert.equal(bet.odds, 0);
+  assert.ok(await waitFor(() => calls.find((c) => c.method === 'editMessageText' && /Add the odds in Betbooks/.test(c.text))));
+});
+
+test('with a default stake, a tip with no odds is added straight away on Yes', async () => {
+  const u = await linked('noodds', 625, { defaults: { stake: 10 } });
+  const from = calls.length;
+  await hook(msg(625, { text: 'noodds Arsenal to win' }));
+  const p = await lastPrompt(625, from);
+  await hook(press(625, `y:${tipId(p)}`));
+  let bet;
+  for (let i = 0; i < 60 && !bet; i++) { bet = (await call('/api/bets', { token: u.token })).j.bets[0]; await new Promise((r) => setTimeout(r, 40)); }
+  assert.equal(bet.stake, 10); assert.equal(bet.odds, 0); assert.equal(bet.status, 'pending');
+  assert.equal(calls.slice(from).some((c) => c.chat_id === '625' && /What (odds|stake)/.test(c.text || '')), false, 'no questions at all');
 });
 
 test('screenshots are read, non-tips are declined politely, strangers are told to connect, and other chats cannot press the buttons', async () => {
@@ -274,19 +286,35 @@ test('a post with several separate bets (a unit size each) becomes several bets,
   assert.equal(aiSeen.at(-1).text.includes('1.5u'), true, 'the caption was read with the image');
 
   for (const p of prompts) await hook(press(660, p.reply_markup.inline_keyboard[0][0].callback_data));
-  const questions = await waitFor(() => { const q = calls.slice(from).filter((c) => c.chat_id === '660' && /What odds did you take on/.test(c.text || '')); return q.length === 3 ? q : null; });
-  assert.ok(questions, 'asked for the odds of each');
-  assert.match(questions[1].text, /Brace/);
-
-  await hook(msg(660, { text: '3', reply_to_message: { message_id: questions[1].id } })); // a reply goes to ITS bet
-  await hook(msg(660, { text: '2' }));    // a plain number goes to the first one asked
-  await hook(msg(660, { text: '5/2' }));  // then the next
   let bets;
   for (let i = 0; i < 100; i++) { bets = (await call('/api/bets', { token: u.token })).j.bets; if (bets.length === 3) break; await new Promise((r) => setTimeout(r, 50)); }
-  assert.equal(bets.length, 3);
+  assert.equal(bets.length, 3, 'all three added, no odds questions');
+  assert.equal(calls.slice(from).some((c) => /What odds/.test(c.text || '')), false);
   const by = Object.fromEntries(bets.map((b) => [b.selection, b]));
-  assert.deepEqual([by['Haaland To Score in 90mins'].stake, by['Haaland To Score in 90mins'].odds], [15, 2]);
-  assert.deepEqual([by['Haaland To Score a Brace'].stake, by['Haaland To Score a Brace'].odds], [2.5, 3]);
-  assert.deepEqual([by['Haaland Hat Trick'].stake, by['Haaland Hat Trick'].odds], [1, 3.5]);
+  assert.deepEqual([by['Haaland To Score in 90mins'].stake, by['Haaland To Score in 90mins'].odds], [15, 0]);
+  assert.deepEqual([by['Haaland To Score a Brace'].stake, by['Haaland To Score a Brace'].odds], [2.5, 0]);
+  assert.deepEqual([by['Haaland Hat Trick'].stake, by['Haaland Hat Trick'].odds], [1, 0]);
   assert.ok(bets.every((b) => b.event === 'Barcelona v Man City' && b.status === 'pending'));
+});
+
+test('answers to stake questions go to the right bet: a reply to its own question, else the one asked first', async () => {
+  const u = await linked('replyer', 670); // no default stake
+  const from = calls.length;
+  await hook(msg(670, { text: 'Arsenal to win at 2.1 (first)' }));
+  const p1 = await lastPrompt(670, from);
+  await hook(msg(670, { text: 'Chelsea to win at 2.1 (second)' }));
+  const p2 = await waitFor(() => [...calls].reverse().find((c) => c.chat_id === '670' && c.reply_markup && c.id !== p1.id && /Track this bet/.test(c.text)));
+  await hook(press(670, p1.reply_markup.inline_keyboard[0][0].callback_data));
+  await hook(press(670, p2.reply_markup.inline_keyboard[0][0].callback_data));
+  const qs = await waitFor(() => { const q = calls.slice(from).filter((c) => c.chat_id === '670' && /What stake/.test(c.text || '')); return q.length === 2 ? q : null; });
+  assert.ok(qs);
+  await hook(msg(670, { text: '20', reply_to_message: { message_id: qs[1].id } })); // reply to the second question
+  await hook(msg(670, { text: '5' }));                                              // plain: the first one asked
+  let bets;
+  for (let i = 0; i < 100; i++) { bets = (await call('/api/bets', { token: u.token })).j.bets; if (bets.length === 2) break; await new Promise((r) => setTimeout(r, 50)); }
+  assert.equal(bets.length, 2);
+  assert.deepEqual(bets.map((b) => b.stake).sort((a, b) => a - b), [5, 20]);
+  const edit = (id) => calls.find((c) => c.method === 'editMessageText' && c.message_id === id && /Tracked/.test(c.text));
+  assert.match((await waitFor(() => edit(p1.id))).text, /Stake £5\.00/, 'the first tip got the plain number');
+  assert.match((await waitFor(() => edit(p2.id))).text, /Stake £20\.00/, 'the second tip got the reply');
 });

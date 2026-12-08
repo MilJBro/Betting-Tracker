@@ -48,17 +48,6 @@ export function stakeFor(settings, bet) {
   if (u > 0 && size > 0) return Math.round(u * size * 100) / 100;
   return defaultStake(settings);
 }
-// "2.5", "5/2", "evens", "+150" -> decimal odds, or 0 when it isn't a price.
-export function parseOddsText(t) {
-  const s = String(t || '').trim().toLowerCase();
-  if (/^(evens?|evs)$/.test(s)) return 2;
-  let m = s.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
-  if (m && Number(m[2]) > 0) return Math.round((Number(m[1]) / Number(m[2]) + 1) * 1000) / 1000;
-  m = s.match(/^[+-]\d+$/);
-  if (m) { const a = Number(s); return a > 0 ? 1 + a / 100 : 1 + 100 / -a; }
-  m = s.match(/^\d+(?:\.\d+)?$/);
-  return m && Number(s) > 1 ? Number(s) : 0;
-}
 const parseStakeText = (t) => {
   const m = String(t || '').trim().replace(/^[£$€]/, '').match(/^(\d+(?:\.\d+)?)\s*(?:u|units?)?$/i);
   return m && Number(m[1]) > 0 ? { value: Number(m[1]), units: /u/i.test(String(t)) } : null;
@@ -68,7 +57,7 @@ function describe(bet, stakeText) {
   const lines = [bet.selection];
   const meta = [bet.sport, bet.event].filter(Boolean).join(' · ');
   if (meta) lines.push(meta);
-  lines.push([bet.odds > 1 ? `Odds ${bet.odds}` : 'Odds: not given', stakeText].filter(Boolean).join(' · '));
+  lines.push([bet.odds > 1 ? `Odds ${bet.odds}` : 'Odds: not given (add them in the app)', stakeText].filter(Boolean).join(' · '));
   return lines.join('\n');
 }
 function stakeLine(userId, bet) {
@@ -87,7 +76,7 @@ const tipById = (id) => db.prepare('SELECT * FROM telegram_tips WHERE id = ?').g
 function trackTip(tip, patch = {}) {
   const bet = { ...JSON.parse(tip.bet), ...patch };
   const settings = settingsOf(tip.user_id);
-  if (!(bet.odds > 1)) return { missing: 'odds', bet };
+  if (!(Number(bet.odds) > 1)) bet.odds = 0; // no price given: track it anyway, the odds can be added in the app
   if (!(Number(bet.stake) > 0)) {
     const d = stakeFor(settings, bet);
     if (d == null) return { missing: 'stake', bet };
@@ -111,7 +100,7 @@ async function finishOrAsk(tip, patch = {}) {
   const r = trackTip(tip, patch);
   const chat = tip.chat_id;
   if (r.done) {
-    await editText(chat, tip.prompt_message_id, `✅ Tracked\n\n${describe(r.bet, `Stake ${money(r.done.stake, r.settings.currency)}`)}`);
+    await editText(chat, tip.prompt_message_id, `✅ Tracked\n\n${describe(r.bet, `Stake ${money(r.done.stake, r.settings.currency)}`)}${r.bet.odds > 1 ? '' : '\n\nAdd the odds in Betbooks when you have them, so the bet can be settled.'}`);
     return;
   }
   if (r.error) {
@@ -120,9 +109,8 @@ async function finishOrAsk(tip, patch = {}) {
   }
   db.prepare('UPDATE telegram_tips SET awaiting = ?, bet = ?, asked_at = ? WHERE id = ?').run(r.missing, JSON.stringify(r.bet), Date.now(), tip.id);
   const what = r.bet.selection.length > 60 ? `${r.bet.selection.slice(0, 57)}…` : r.bet.selection;
-  const asked = await say(chat, r.missing === 'odds'
-    ? `What odds did you take on ${what}? Reply with a price, like 2.5 or 5/2.`
-    : `What stake are you putting on ${what}? Reply with an amount, like 10. You can set a default stake in the add-a-bet form (Edit fields) so I don’t need to ask.`);
+  const asked = await say(chat,
+    `What stake are you putting on ${what}? Reply with an amount, like 10. You can set a default stake in the add-a-bet form (Edit fields) so I don’t need to ask.`);
   if (asked?.message_id) db.prepare('UPDATE telegram_tips SET ask_message_id = ? WHERE id = ?').run(asked.message_id, tip.id);
 }
 
@@ -201,12 +189,6 @@ async function handleAnswer(link, msg) {
   if (!tip) tip = db.prepare(`SELECT * FROM telegram_tips WHERE chat_id = ? AND status = 'asking' AND awaiting IS NOT NULL ORDER BY asked_at ASC, rowid ASC LIMIT 1`).get(chat);
   if (!tip) return false;
   const text = (msg.text || '').trim();
-  if (tip.awaiting === 'odds') {
-    const odds = parseOddsText(text);
-    if (!odds) return false;
-    await finishOrAsk(tip, { odds });
-    return true;
-  }
   const s = parseStakeText(text);
   if (!s) return false;
   const st = settingsOf(tip.user_id);
@@ -376,7 +358,7 @@ export async function remindSettle(now = Date.now()) {
        FROM bets b
        JOIN telegram_links l ON l.user_id = b.user_id AND l.reminders = 1
   LEFT JOIN telegram_reminders r ON r.bet_id = b.id
-      WHERE b.status = 'pending' AND b.tags LIKE '%"telegram"%'
+      WHERE b.status = 'pending' AND b.tags LIKE '%"telegram"%' AND b.odds > 1
       ORDER BY b.created_at`
   ).all();
   const perChat = new Map();
@@ -423,6 +405,7 @@ async function settleCallback(q) {
   }
   const status = CODE[code];
   if (!status || (status === 'placed' && !bet.each_way)) { await ack(); return; }
+  if ((status === 'won' || status === 'placed') && !(bet.odds > 1)) { await ack('Add the odds in the app first.'); return; }
   const payout = settlePayout(bet, status);
   db.prepare('UPDATE bets SET status = ?, payout = ?, updated_at = ? WHERE id = ?').run(status, payout, new Date().toISOString(), bet.id);
   const profit = Math.round((payout - bet.stake) * 100) / 100;

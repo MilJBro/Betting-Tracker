@@ -150,3 +150,16 @@ test('/reminders off stops them; bets not tracked from Telegram are left alone',
   assert.equal(reminders(730).length, 0, 'only bets tracked from Telegram get reminders');
   void tg;
 });
+
+test('a bet tracked without odds is not sent for settling until the odds are added in the app', async () => {
+  const u = await linked('oddless', 740);
+  const bet = (await call('/api/bets', { method: 'POST', token: u.token, body: { selection: 'No price yet', odds: 0, stake: 5, tags: ['telegram'] } })).j.bet;
+  await new Promise((r) => setTimeout(r, 2500));
+  assert.equal(reminders(740).length, 0, 'nothing to settle without odds');
+  await call(`/api/bets/${bet.id}`, { method: 'PUT', token: u.token, body: { odds: 3 } });
+  const r = await waitFor(() => reminders(740)[0]);
+  assert.ok(r, 'once the odds are in, the reminder comes');
+  await hook(press(740, `s:w:${bet.id}`));
+  const won = await waitFor(async () => { const b = (await call('/api/bets', { token: u.token })).j.bets[0]; return b.status === 'won' ? b : null; });
+  assert.equal(won.payout, 15);
+});
