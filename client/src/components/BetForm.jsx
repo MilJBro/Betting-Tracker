@@ -106,6 +106,29 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
   // have changed their unit size since); a new bet uses the current size.
   // Frozen for the life of the form when editing, so changing the unit size here
   // (which only applies from today) never re-interprets this bet's stake.
+  // First time anyone opens Add a bet: point at the Scan button and say what it does.
+  // Shown once per browser (remembered as soon as it appears), never when editing.
+  const [scanIntro, setScanIntro] = useState(() => {
+    if (isEdit || !onScan) return false;
+    try { return !localStorage.getItem('bt_scan_intro'); } catch { return false; }
+  });
+  const scanBtnRef = useRef(null);
+  const introRef = useRef(null);
+  const [introArrow, setIntroArrow] = useState(null);
+  useEffect(() => {
+    if (!scanIntro) return;
+    try { localStorage.setItem('bt_scan_intro', '1'); } catch { /* storage blocked */ }
+    // Point the little arrow at the middle of the Scan button.
+    const place = () => {
+      const b = scanBtnRef.current?.getBoundingClientRect();
+      const c = introRef.current?.getBoundingClientRect();
+      if (b && c) setIntroArrow(Math.round(b.left + b.width / 2 - c.left));
+    };
+    place();
+    const t = setTimeout(place, 300); // the sheet slides in; measure again once it settles
+    return () => clearTimeout(t);
+  }, [scanIntro]);
+
   const [betUnitSize] = useState(() => (isEdit && initial?.placed_at ? unitSizeAt(staking, initial.placed_at) : 0));
   const unitSize = isEdit && betUnitSize > 0 ? betUnitSize : Number(staking?.unitSize) || 0;
   const [editUnit, setEditUnit] = useState(false);
@@ -459,7 +482,8 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
               <button
                 className="btn-ghost btn-sm scan-icon-btn"
                 type="button"
-                onClick={onScan}
+                ref={scanBtnRef}
+                onClick={() => { setScanIntro(false); onScan(); }}
                 aria-label="Scan a bet slip"
                 title="Scan a bet slip"
               >
@@ -479,6 +503,16 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
             <button className="btn-ghost btn-sm sm-close-btn" type="button" onClick={onClose} aria-label="Close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
           </div>
         </div>
+
+        {scanIntro && (
+          <div className="scan-intro" ref={introRef} role="note" style={introArrow != null ? { '--arrow-x': `${introArrow}px` } : undefined}>
+            <div className="si-text">
+              <strong>Tip: scan a bet slip</strong>
+              <span>Tap <b>Scan</b> and take a photo or screenshot of your slip. Betbooks reads it and fills the bet in for you.</span>
+            </div>
+            <button type="button" className="btn-ghost btn-sm" onClick={() => setScanIntro(false)}>Got it</button>
+          </div>
+        )}
 
         {/* AI scan quota for free accounts (Pro is unlimited, so no line). */}
         {!isEdit && onScan && scanQuota && !scanQuota.unlimited && (
