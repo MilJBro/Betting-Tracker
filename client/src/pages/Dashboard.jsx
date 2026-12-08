@@ -15,7 +15,7 @@ import InstallBanner from '../components/InstallBanner.jsx';
 import Spinner from '../components/Spinner.jsx';
 import Icon from '../components/Icon.jsx';
 import { settlePayout } from '../settle.js';
-import { getCached, setCached, subscribeInvalidate } from '../dataCache.js';
+import { getCached, setCached, subscribeInvalidate, invalidateData } from '../dataCache.js';
 import { markAppReady } from '../boot.js';
 import { useAddBet } from '../context/AddBetContext.jsx';
 import { usePlan } from '../usePlan.js';
@@ -162,6 +162,19 @@ export default function Dashboard() {
     load().finally(() => setLoading(false));
   }, [activeId, load]);
   useEffect(() => subscribeInvalidate(() => load()), [load]);
+
+  // Delete the bet opened in the details sheet (asks first, same as the My bets page).
+  async function removeBet(bet) {
+    if (!confirm('Delete this bet?')) return;
+    try {
+      await api.del(`/bets/${bet.id}`);
+      setPreview(null);
+      invalidateData(); // refresh this page and any cached lists
+      toast('Bet deleted');
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
 
   // Straight after onboarding ("Add my first bet"), open the Add-bet slip once.
   useEffect(() => {
@@ -562,6 +575,7 @@ export default function Dashboard() {
           oddsFormat={settings.oddsFormat || 'decimal'}
           profit={SETTLED.includes(preview.status) ? betProfit(preview) : null}
           onEdit={() => { setPreview(null); navigate('/bets'); }}
+          onDelete={() => removeBet(preview)}
           onClose={() => setPreview(null)}
         />
       )}
