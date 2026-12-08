@@ -60,6 +60,7 @@ export function AuthProvider({ children }) {
   }
 
   function logout() {
+    try { localStorage.removeItem('bt_theme'); } catch { /* ignore */ }
     setToken(null);
     setUser(null);
     clearCache();
