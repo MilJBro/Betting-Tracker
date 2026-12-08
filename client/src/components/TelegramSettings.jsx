@@ -63,6 +63,9 @@ export default function TelegramSettings({ onChange }) {
         </div>
         <button type="button" className="btn-ghost btn-sm" onClick={disconnect}>Disconnect</button>
       </div>
+      <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, margin: '0 0 8px' }}>
+        In a group chat? Add the bot to the group (if the group allows it) and reply to any tip with <b>/track</b>. The question comes to you privately.
+      </p>
       <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, margin: '0 0 14px' }}>
         Tap <b>Yes</b> to track a tip or <b>No</b> to skip it. Tips you don’t answer within {st.ttlHours} hour{st.ttlHours === 1 ? '' : 's'} are logged as not placed and show up below.
       </p>

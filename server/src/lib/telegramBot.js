@@ -1,7 +1,7 @@
 import { nanoid } from 'nanoid';
 import { db } from './db.js';
 import { config } from './config.js';
-import { say, editText, tg, downloadFile } from './telegram.js';
+import { say, editText, tg, downloadFile, react, botUsername } from './telegram.js';
 import { readBet } from '../routes/scan.js';
 import { insertBet } from '../routes/bets.js';
 import { canScan, recordScan } from './plan.js';
@@ -122,13 +122,13 @@ function limited(chatId) {
   return false;
 }
 
-async function handleTip(link, msg) {
+async function handleTip(link, msg, source = null) {
   const chat = String(msg.chat.id);
-  if (!config.anthropic.apiKey) { await say(chat, 'Reading tips isn’t switched on yet. Sorry!'); return; }
-  if (limited(chat)) { await say(chat, 'That’s a lot of tips at once. Give it a few minutes and send the rest.'); return; }
+  if (!config.anthropic.apiKey) { await say(chat, 'Reading tips isn’t switched on yet. Sorry!'); return false; }
+  if (limited(chat)) { await say(chat, 'That’s a lot of tips at once. Give it a few minutes and send the rest.'); return false; }
   if (!canScan(link.user_id)) {
     await say(chat, 'You’ve used all your free tip reads this month. Upgrade to Pro on Betbooks for unlimited.');
-    return;
+    return false;
   }
   const text = msg.text || msg.caption || '';
   const images = [];
@@ -140,31 +140,33 @@ async function handleTip(link, msg) {
       images.push({ data: f.data, media: f.media });
     } catch {
       await say(chat, 'I couldn’t open that image. Try sending it again, or paste the tip as text.');
-      return;
+      return false;
     }
   }
   if (!images.length && text.trim().length < 3) {
     await say(chat, 'Send me a tip as text, or a screenshot of the bet.');
-    return;
+    return false;
   }
   let out;
   try {
     out = await readBet({ images, text });
   } catch (e) {
     await say(chat, e.message || 'I couldn’t read that. Try again in a moment.');
-    return;
+    return false;
   }
   if (!out.bet?.selection) {
     await say(chat, 'I couldn’t find a bet in that. Send a tip as text, or a screenshot of a bet slip.');
-    return;
+    return false;
   }
   recordScan(link.user_id);
   const bet = { ...out.bet, stake: 0 }; // the tipster's stake isn't yours
   const id = nanoid(12);
-  db.prepare(`INSERT INTO telegram_tips (id, user_id, chat_id, bet, status, created_at) VALUES (?, ?, ?, ?, 'asking', ?)`)
-    .run(id, link.user_id, chat, JSON.stringify(bet), Date.now());
+  db.prepare(`INSERT INTO telegram_tips (id, user_id, chat_id, bet, status, created_at, source) VALUES (?, ?, ?, ?, 'asking', ?, ?)`)
+    .run(id, link.user_id, chat, JSON.stringify(bet), Date.now(), source);
   const sent = await say(chat, `Track this bet?\n\n${describe(bet, stakeLine(link.user_id))}`, { reply_markup: KB(id) });
   if (sent?.message_id) db.prepare('UPDATE telegram_tips SET prompt_message_id = ? WHERE id = ?').run(sent.message_id, id);
+  else db.prepare(`DELETE FROM telegram_tips WHERE id = ?`).run(id); // couldn't reach them: nothing to answer
+  return sent?.message_id ? true : null; // null: couldn't reach them
 }
 
 // A plain number after "Yes" is the odds or stake we asked for.
@@ -189,7 +191,7 @@ async function handleAnswer(link, msg) {
 }
 
 // ---- commands -----------------------------------------------------------------------------
-const HELP = 'Send me a tip as text, or a screenshot of a bet slip, and I’ll ask if you want to track it. Tap Yes to add it to Betbooks as a pending bet, or No to skip it.\n\nTips you don’t answer in time are logged as not placed. See them with /missed.\n\n/stop disconnects this chat.';
+const HELP = 'Send me a tip as text, or a screenshot of a bet slip, and I’ll ask if you want to track it. Tap Yes to add it to Betbooks as a pending bet, or No to skip it.\n\nIn a group you’re allowed to add me to, reply to a tip with /track and I’ll ask you privately.\n\nTips you don’t answer in time are logged as not placed. See them with /missed.\n\n/stop disconnects this chat.';
 
 export function missedFor(userId, limit = 50) {
   return db.prepare(`SELECT id, bet, created_at FROM telegram_tips WHERE user_id = ? AND status = 'missed' ORDER BY created_at DESC LIMIT ?`)
@@ -220,6 +222,7 @@ async function command(cmd, arg, msg, link) {
     await say(chat, `Tips you didn’t answer (not placed):\n\n${list.map((t) => `• ${t.selection}${t.odds > 1 ? ` @ ${t.odds}` : ''} (${dayLabel(t.at)})`).join('\n')}`);
     return;
   }
+  if (cmd === '/track') { await say(chat, 'Use /track in a group: reply to a tip there with /track. Here in this chat, just send me the tip.'); return; }
   if (cmd === '/stop') {
     db.prepare('DELETE FROM telegram_links WHERE chat_id = ?').run(chat);
     await say(chat, 'Disconnected. You can reconnect any time from Betbooks → You → Telegram.');
@@ -252,6 +255,31 @@ async function callback(q) {
   }
 }
 
+// ---- /track in a group -----------------------------------------------------------------------
+// In a group, reply to a tip with /track. The question goes to the person's private chat
+// with the bot (so nothing about their tracking appears in the group); the group only
+// gets a 👀 reaction. People are matched by their Telegram user id, which is also the id of
+// their private chat with the bot.
+async function trackFromGroup(msg) {
+  const group = msg.chat.id;
+  const userId = msg.from?.id;
+  const hint = (text) => say(group, text, { reply_to_message_id: msg.message_id });
+  const orig = msg.reply_to_message;
+  if (!userId || msg.from?.is_bot) return;
+  const link = linkOf(userId);
+  if (!link) { await hint(`To track tips, connect first: open @${botUsername() || 'the bot'} privately and follow the steps in Betbooks → You → Telegram.`); return; }
+  if (!orig) { await hint('Reply to the tip you want to track with /track.'); return; }
+  const source = `${group}:${orig.message_id}`;
+  const dup = db.prepare(`SELECT 1 x FROM telegram_tips WHERE user_id = ? AND source = ? AND status IN ('asking','tracked')`).get(link.user_id, source);
+  if (dup) { await say(String(userId), 'You’ve already sent that tip to me.'); return; }
+  const sent = await handleTip(link, {
+    chat: { id: userId },
+    text: orig.text, caption: orig.caption, photo: orig.photo, document: orig.document,
+  }, source);
+  if (sent === true) await react(group, msg.message_id, '👀');
+  else if (sent === null) await hint(`I couldn’t message you. Open @${botUsername() || 'the bot'} and tap Start, then try again.`);
+}
+
 // ---- entry point -----------------------------------------------------------------------------
 const seen = new Set();
 export async function handleUpdate(update) {
@@ -262,11 +290,20 @@ export async function handleUpdate(update) {
   }
   if (update.callback_query) { await callback(update.callback_query); return; }
   const msg = update.message;
-  if (!msg || msg.chat?.type !== 'private') return; // only private chats
-  const link = linkOf(msg.chat.id);
+  if (!msg) return;
   const text = (msg.text || '').trim();
-  const m = text.match(/^(\/\w+)(?:@\w+)?(?:\s+(.*))?$/);
-  if (m) { await command(m[1].toLowerCase(), (m[2] || '').trim(), msg, link); return; }
+  const m = text.match(/^(\/\w+)(?:@(\w+))?(?:\s+(.*))?$/);
+  // A command meant for a different bot isn't ours to answer.
+  if (m?.[2] && botUsername() && m[2].toLowerCase() !== botUsername().toLowerCase()) return;
+
+  if (msg.chat?.type === 'group' || msg.chat?.type === 'supergroup') {
+    if (m && m[1].toLowerCase() === '/track') await trackFromGroup(msg);
+    return; // anything else said in a group is none of our business
+  }
+  if (msg.chat?.type !== 'private') return;
+
+  const link = linkOf(msg.chat.id);
+  if (m) { await command(m[1].toLowerCase(), (m[3] || '').trim(), msg, link); return; }
   if (!link) { await command('/help', '', msg, null); return; }
   if (text && await handleAnswer(link, msg)) return;
   await handleTip(link, msg);
