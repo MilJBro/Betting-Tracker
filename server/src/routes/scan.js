@@ -280,6 +280,77 @@ export function extractJson(text) {
   }
 }
 
+// Read a bet from slip images and/or a tipster's message text. Shared by the
+// scan endpoint and the Telegram bot. Resolves to { bet, confidence, currency } or
+// { bet: null } when there is no bet in the input; throws an Error carrying an HTTP-style
+// `status` and a user-safe message when the model call fails.
+const fail = (status, message) => Object.assign(new Error(message), { status, ours: true });
+
+export async function readBet({ images = [], text = '' }) {
+  if (!config.anthropic.apiKey) {
+    throw fail(503, 'Bet scanning isn’t enabled on this server. Set ANTHROPIC_API_KEY to turn it on.');
+  }
+  const cleanText = String(text || '').trim().slice(0, 4000);
+  try {
+    // Bound the upstream call so a slow/overloaded model returns a clean error
+    // instead of leaving the request hanging until the platform drops it (which
+    // the browser surfaces as an opaque "Load failed"). Allow a little longer
+    // when several images have to be read together.
+    const client = new Anthropic({
+      apiKey: config.anthropic.apiKey,
+      timeout: images.length > 1 ? 45000 : 30000,
+      maxRetries: 0,
+    });
+    const imageBlocks = images.map((im) => ({
+      type: 'image',
+      source: { type: 'base64', media_type: im.media, data: im.data },
+    }));
+    let instruction;
+    if (images.length > 1) {
+      instruction = `These ${images.length} images are screenshots of the SAME bet slip, captured in parts because it was too long to fit one screen (roughly top to bottom, possibly overlapping). Combine them into ONE bet: merge every selection/leg across all the images, in order, and do NOT duplicate a leg that appears in more than one image. Return a single JSON object as instructed.`;
+    } else if (images.length === 1) {
+      instruction = 'Extract the bet from this slip.';
+    } else {
+      instruction = '';
+    }
+    if (cleanText) {
+      instruction += (instruction ? '\n\n' : '') +
+        (images.length
+          ? `The sender added this message with the image:\n"""${cleanText}"""`
+          : `This is a message from a tipster, not a slip. Extract the ONE bet it recommends, if there is one:\n"""${cleanText}"""\nTipsters rarely give the stake the reader should use, so use 0 unless a stake is clearly the bet's own. If the message contains no bet (chat, results, adverts), return {"selection":"","parts":[],"odds":0,"confidence":0}. Use 0 for the odds if no price is given.`);
+    }
+    const message = await client.messages.create({
+      model: config.anthropic.model,
+      max_tokens: 3000,
+      ...modelOptions(),
+      system: SYSTEM_PROMPT,
+      messages: [{ role: 'user', content: [...imageBlocks, { type: 'text', text: instruction }] }],
+    });
+
+    if (message.stop_reason === 'refusal') throw fail(422, 'Couldn’t read that image. Try a clearer screenshot.');
+
+    const out = message.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n');
+    const parsed = extractJson(out);
+    if (!parsed) throw fail(422, 'Couldn’t read a bet from that image. Try a clearer screenshot.');
+
+    const bet = normalizeBet(parsed);
+    const confidence = typeof parsed.confidence === 'number' ? Math.max(0, Math.min(1, parsed.confidence)) : null;
+    return { bet, confidence, currency: parsed.currency || null };
+  } catch (err) {
+    if (err?.ours) throw err;
+    console.error('[scan] extraction failed:', err?.status || '', err?.message || err);
+    let msg = 'Bet scanning is temporarily unavailable — please try again in a moment.';
+    if (err?.status === 401 || err?.status === 403) {
+      msg = 'Bet scanning is misconfigured on the server (invalid API key).';
+    } else if (err?.status === 429) {
+      msg = 'Bet scanning is busy right now — wait a few seconds and try again.';
+    } else if (err?.status === 400 && /credit|balance|billing/i.test(err?.message || '')) {
+      msg = 'Bet scanning is unavailable (the AI account is out of credit).';
+    }
+    throw fail(502, msg);
+  }
+}
+
 // POST /api/bets/scan  { image: <base64>, mediaType: 'image/jpeg' }
 router.post('/', async (req, res) => {
   if (!config.anthropic.apiKey) {
@@ -322,68 +393,12 @@ router.post('/', async (req, res) => {
   }
 
   try {
-    // Bound the upstream call so a slow/overloaded model returns a clean error
-    // instead of leaving the request hanging until the platform drops it (which
-    // the browser surfaces as an opaque "Load failed"). Allow a little longer
-    // when several images have to be read together.
-    const client = new Anthropic({
-      apiKey: config.anthropic.apiKey,
-      timeout: images.length > 1 ? 45000 : 30000,
-      maxRetries: 0,
-    });
-    const imageBlocks = images.map((im) => ({
-      type: 'image',
-      source: { type: 'base64', media_type: im.media, data: im.data },
-    }));
-    const instruction = images.length > 1
-      ? `These ${images.length} images are screenshots of the SAME bet slip, captured in parts because it was too long to fit one screen (roughly top to bottom, possibly overlapping). Combine them into ONE bet: merge every selection/leg across all the images, in order, and do NOT duplicate a leg that appears in more than one image. Return a single JSON object as instructed.`
-      : 'Extract the bet from this slip.';
-    const message = await client.messages.create({
-      model: config.anthropic.model,
-      max_tokens: 3000,
-      ...modelOptions(),
-      system: SYSTEM_PROMPT,
-      messages: [
-        {
-          role: 'user',
-          content: [...imageBlocks, { type: 'text', text: instruction }],
-        },
-      ],
-    });
-
-    if (message.stop_reason === 'refusal') {
-      return res.status(422).json({ error: 'Couldn’t read that image. Try a clearer screenshot.' });
-    }
-
-    const text = message.content
-      .filter((b) => b.type === 'text')
-      .map((b) => b.text)
-      .join('\n');
-    const parsed = extractJson(text);
-    if (!parsed) {
-      return res.status(422).json({ error: 'Couldn’t read a bet from that image. Try a clearer screenshot.' });
-    }
-
-    const bet = normalizeBet(parsed);
-
-    const confidence =
-      typeof parsed.confidence === 'number' ? Math.max(0, Math.min(1, parsed.confidence)) : null;
-
+    const { bet, confidence, currency } = await readBet({ images });
     // Count this scan against the monthly quota (only on success).
     recordScan(req.userId);
-
-    res.json({ bet, confidence, currency: parsed.currency || null, scans: entitlements(req.userId).scans });
+    res.json({ bet, confidence, currency, scans: entitlements(req.userId).scans });
   } catch (err) {
-    console.error('[scan] extraction failed:', err?.status || '', err?.message || err);
-    let msg = 'Bet scanning is temporarily unavailable — please try again in a moment.';
-    if (err?.status === 401 || err?.status === 403) {
-      msg = 'Bet scanning is misconfigured on the server (invalid API key).';
-    } else if (err?.status === 429) {
-      msg = 'Bet scanning is busy right now — wait a few seconds and try again.';
-    } else if (err?.status === 400 && /credit|balance|billing/i.test(err?.message || '')) {
-      msg = 'Bet scanning is unavailable (the AI account is out of credit).';
-    }
-    res.status(502).json({ error: msg });
+    res.status(err?.status || 502).json({ error: err?.message || 'Bet scanning is temporarily unavailable — please try again in a moment.' });
   }
 });
 

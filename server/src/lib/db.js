@@ -187,3 +187,35 @@ CREATE TABLE IF NOT EXISTS follows (
 );
 CREATE INDEX IF NOT EXISTS idx_follows_followed ON follows(followed_id);
 `);
+
+// ---- Telegram bot --------------------------------------------------------------
+// A user links one Telegram chat. Tips they send the bot become "asking" rows until
+// they answer Yes (tracked) or No (declined); unanswered ones expire to "missed".
+// Only the parsed bet is kept, never the original text or image.
+db.exec(`
+CREATE TABLE IF NOT EXISTS telegram_links (
+  user_id   TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  chat_id   TEXT NOT NULL UNIQUE,
+  name      TEXT,
+  linked_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS telegram_link_tokens (
+  token      TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS telegram_tips (
+  id                TEXT PRIMARY KEY,
+  user_id           TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  chat_id           TEXT NOT NULL,
+  prompt_message_id INTEGER,
+  bet               TEXT NOT NULL,
+  status            TEXT NOT NULL,
+  awaiting          TEXT,
+  created_at        INTEGER NOT NULL,
+  answered_at       INTEGER,
+  bet_id            TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_tg_tips_user ON telegram_tips(user_id, status, created_at);
+CREATE INDEX IF NOT EXISTS idx_tg_tips_status ON telegram_tips(status, created_at);
+`);

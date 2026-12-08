@@ -19,6 +19,9 @@ import trackerRoutes from './routes/trackers.js';
 import settingsRoutes from './routes/settings.js';
 import shareRoutes from './routes/share.js';
 import communityRoutes from './routes/community.js';
+import telegramRoutes from './routes/telegram.js';
+import { setupTelegram } from './lib/telegram.js';
+import { expireTips } from './lib/telegramBot.js';
 import trackRoutes from './routes/track.js';
 import adminRoutes from './routes/admin.js';
 import unsubscribeRoutes from './routes/unsubscribe.js';
@@ -109,6 +112,7 @@ app.use('/api/billing', billingRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/share', shareRoutes);
 app.use('/api/community', communityRoutes);
+app.use('/api/telegram', telegramRoutes);
 
 // Usage tracking beacon — high-frequency (a heartbeat per open tab), so give it
 // a generous but bounded rate limit to blunt abuse.
@@ -134,4 +138,11 @@ app.use((err, _req, res, _next) => {
 
 app.listen(config.port, () => {
   console.log(`Betbooks API running on http://localhost:${config.port}`);
+  // Telegram bot: register the webhook, then sweep for unanswered tips once a minute.
+  if (config.telegram.token) {
+    setupTelegram();
+    const sweep = () => expireTips().catch((e) => console.error('[telegram] sweep failed:', e.message));
+    setTimeout(sweep, 5000).unref();
+    setInterval(sweep, config.telegram.sweepMs).unref();
+  }
 });
