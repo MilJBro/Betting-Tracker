@@ -44,6 +44,7 @@ export function AuthProvider({ children }) {
 
   async function login(email, password) {
     const d = await api.post('/auth/login', { email, password });
+    try { localStorage.removeItem('bt_install_gate'); } catch { /* ignore */ }
     setToken(d.token);
     setUser(d.user);
     return d.user;
@@ -51,6 +52,8 @@ export function AuthProvider({ children }) {
 
   async function register(email, username, password) {
     const d = await api.post('/auth/register', { email, username, password, acq: acquisition() });
+    // A brand-new account gets the "add to your home screen" step once (see InstallGate).
+    try { localStorage.setItem('bt_install_gate', '1'); } catch { /* storage blocked: skip the step */ }
     setToken(d.token);
     setUser(d.user);
     return d.user;

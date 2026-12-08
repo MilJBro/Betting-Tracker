@@ -4,7 +4,7 @@ import { isIOS, androidBrowser } from '../pwa.js';
 // Step lists per environment. The menu wording differs between Android
 // browsers, so each gets its own steps; anything unrecognised gets the generic
 // ones.
-const STEPS = {
+export const STEPS = {
   ios: [
     <>Tap the <strong>Share</strong> button at the bottom of Safari (the square with an arrow pointing up).</>,
     <>Scroll down and tap <strong>Add to Home Screen</strong>.</>,
@@ -34,6 +34,8 @@ const STEPS = {
 
 // Shared "how to add to home screen" steps, shown on iOS (no install API) or
 // any browser that can't trigger the native prompt programmatically.
+export const installKey = () => (isIOS() ? 'ios' : (androidBrowser() || 'generic'));
+
 export default function InstallHowTo({ onClose }) {
   const key = isIOS() ? 'ios' : (androidBrowser() || 'generic');
   const steps = STEPS[key] || STEPS.generic;

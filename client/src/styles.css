@@ -1467,3 +1467,16 @@ html.ios-standalone .app-shell { min-height: 0; height: var(--app-h, 100dvh); }
 .si-text strong { color: var(--text); font-size: 14px; }
 .si-text b { color: var(--primary); }
 @media (prefers-reduced-motion: reduce) { .modal:has(.scan-intro) .scan-icon-btn { animation: none; } }
+
+/* ---- After sign-up on a phone: add to home screen ---- */
+.install-gate { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: calc(24px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom)); background: var(--bg); }
+.ig-card { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; }
+.ig-logo { margin-bottom: 4px; }
+.ig-icon { border-radius: 18px; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.ig-card h1 { margin: 4px 0 0; font-size: 26px; font-weight: 800; }
+.ig-lead { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.ig-main { width: 100%; padding: 14px; font-size: 16px; }
+.ig-steps { align-self: stretch; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 16px 16px 36px; margin: 4px 0 0; }
+.ig-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.ig-note strong { color: var(--text); }
+.ig-skip { background: transparent; border: 0; color: var(--muted); font-size: 13.5px; text-decoration: underline; padding: 10px; }

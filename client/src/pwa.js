@@ -122,3 +122,8 @@ export function androidBrowser() {
   if (/Chrome/i.test(ua)) return 'chrome';
   return 'other';
 }
+
+// Social apps (X, Instagram, Facebook...) open links in their own mini-browser, which
+// has no "Add to Home Screen". People arriving from there need to open it in Safari/Chrome first.
+export const inAppBrowser = () =>
+  typeof navigator !== 'undefined' && /Twitter|FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|Snapchat|TikTok|musical_ly/i.test(navigator.userAgent);
