@@ -11,6 +11,9 @@
          delay) emails/phone numbers/addresses in the UI, e.g. the account email. -->
     <meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />
     <meta name="description" content="Betbooks is a free betting tracker and bet tracker app. Log your bets in seconds and see your profit, ROI and win rate — no spreadsheets, no guesswork." />
+    <!-- Betbooks starts dark (the splash is dark). Declaring it stops the phone treating the page as light and
+         painting a pale blur under the status bar while the app loads; applyTheme() flips it for the light theme. -->
+    <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0b1120" />
     <link rel="canonical" href="https://betbooks.co.uk/" />
     <!-- Favicons (Google search uses these). .ico first for broad support. -->
@@ -62,6 +65,7 @@
          takes over seamlessly once the app mounts. -->
     <style>
       html, body { margin: 0; background: #0b1120; }
+      html { color-scheme: dark; }
       #boot {
         position: fixed; inset: 0; z-index: 9999;
         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
