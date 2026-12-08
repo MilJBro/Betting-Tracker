@@ -19,6 +19,8 @@ import Account from './pages/Account.jsx';
 import AdminStats from './pages/AdminStats.jsx';
 import AdminUsers from './pages/AdminUsers.jsx';
 import Pricing from './pages/Pricing.jsx';
+import Community from './pages/Community.jsx';
+import { useCommunityUnread } from './communityUnread.js';
 import UsageTracker from './components/UsageTracker.jsx';
 import Share from './pages/Share.jsx';
 import ResetPassword from './pages/ResetPassword.jsx';
@@ -31,6 +33,7 @@ const NAV = [
   { to: '/', end: true, icon: 'house', label: 'Dashboard', short: 'Home' },
   { to: '/bets', icon: 'bets', label: 'My bets', short: 'Bets' },
   { to: '/analytics', icon: 'analytics', label: 'Analytics', short: 'Stats' },
+  { to: '/community', icon: 'users', label: 'Community', short: 'Community' },
   { to: '/customise', icon: 'sliders', label: 'Customise', short: 'Style' },
   { to: '/pricing', icon: 'zap', label: 'Plans', short: 'Plans' },
   { to: '/account', icon: 'account', label: 'Account', short: 'You' },
@@ -49,6 +52,7 @@ function Sidebar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const link = ({ isActive }) => 'nav-link' + (isActive ? ' active' : '');
+  const unread = useCommunityUnread();
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -57,6 +61,7 @@ function Sidebar() {
       {NAV.map((n) => (
         <NavLink key={n.to} to={n.to} end={n.end} className={link}>
           <Icon name={n.icon} size={18} /> {n.label}
+          {n.to === '/community' && unread > 0 && <span className="nav-dot">{unread > 99 ? '99+' : unread}</span>}
         </NavLink>
       ))}
       {user?.isAdmin && (
@@ -138,6 +143,7 @@ function ShellInner() {
               <Route path="/bets" element={<Bets />} />
               <Route path="/analytics" element={<Analytics />} />
               <Route path="/customise" element={<Customise />} />
+              <Route path="/community" element={<Community />} />
               <Route path="/pricing" element={<Pricing />} />
               <Route path="/account" element={<Account />} />
               <Route path="/admin" element={<AdminStats />} />
@@ -172,8 +178,16 @@ function OnboardingReady() {
   return <Onboarding />;
 }
 
+// Public pages have no app data to wait for, so drop the boot splash as soon as they mount
+// (otherwise a direct visit to a share link, the blog or the legal pages sits behind it).
+const PUBLIC_PREFIXES = ['/share/', '/reset-password', '/terms', '/privacy', '/blog'];
+
 export default function App() {
   const { user, loading } = useAuth();
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(p))) markAppReady();
+  }, [pathname]);
 
   return (
     <>

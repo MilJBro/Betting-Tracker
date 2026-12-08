@@ -1,16 +1,24 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../api.js';
+import { useAuth } from '../context/AuthContext.jsx';
 import { applyTheme } from '../context/SettingsContext.jsx';
 import { DEFAULT_THEME } from '../themes.js';
 import ProfitChart from '../components/ProfitChart.jsx';
 import Icon from '../components/Icon.jsx';
 import { formatStake, formatOdds, formatDate } from '../format.js';
 
+// Anchors styled as buttons need the padding/shape a <button> gets for free.
+const LINK_BTN = { display: 'inline-block', padding: '10px 16px', borderRadius: 'var(--radius-sm)', fontWeight: 700, fontSize: 14, textDecoration: 'none' };
+
 export default function Share() {
   const { publicId } = useParams();
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState('');
+  const { user } = useAuth();
+  const [follow, setFollow] = useState(null); // { following, you } when signed in
+  const [followers, setFollowers] = useState(0);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     api
@@ -21,6 +29,22 @@ export default function Share() {
       })
       .catch((e) => setError(e.message));
   }, [publicId]);
+
+  useEffect(() => {
+    if (!user) { setFollow(null); return; }
+    api.get(`/community/state/${publicId}`).then((d) => setFollow(d.available ? d : null)).catch(() => setFollow(null));
+  }, [publicId, user]);
+  useEffect(() => { if (profile) setFollowers(profile.followers || 0); }, [profile]);
+
+  async function toggleFollow() {
+    setBusy(true);
+    try {
+      const d = follow.following ? await api.del(`/community/follow/${publicId}`) : await api.post(`/community/follow/${publicId}`);
+      setFollow((f) => ({ ...f, following: d.following }));
+      setFollowers(d.followers);
+    } catch { /* leave the button as it was */ }
+    setBusy(false);
+  }
 
   if (error) {
     return (
@@ -43,9 +67,17 @@ export default function Share() {
       <div className="page-head">
         <div>
           <h1>{profile.displayName}</h1>
-          <p>Betting performance · shared publicly</p>
+          <p>Betting performance · shared publicly · {followers} follower{followers === 1 ? '' : 's'}</p>
         </div>
-        <a href="/" className="btn-ghost" style={{ display: 'inline-block' }}>Track your own →</a>
+        <div className="follow-row">
+          {follow && !follow.you && (
+            <button type="button" disabled={busy} className={follow.following ? 'btn-ghost' : 'btn-primary'} onClick={toggleFollow}>
+              {follow.following ? 'Following' : 'Follow'}
+            </button>
+          )}
+          {!user && <a href="/" className="btn-primary" style={LINK_BTN}>Sign up to follow</a>}
+          <a href="/" className="btn-ghost" style={LINK_BTN}>{user ? 'Back to Betbooks' : 'Track your own →'}</a>
+        </div>
       </div>
 
       <div className="stat-grid">

@@ -171,3 +171,19 @@ for (const o of orphans) {
 }
 
 export default db;
+
+// ---- Community: following + the public directory ------------------------------
+// Appearing in the directory is a separate opt-in on top of having a share page,
+// and the owner can hide an account from it (blocked).
+ensureColumn('shares', 'listed', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('shares', 'blocked', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'feed_seen_at', 'TEXT');
+db.exec(`
+CREATE TABLE IF NOT EXISTS follows (
+  follower_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  followed_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at  TEXT NOT NULL,
+  PRIMARY KEY (follower_id, followed_id)
+);
+CREATE INDEX IF NOT EXISTS idx_follows_followed ON follows(followed_id);
+`);

@@ -9,6 +9,7 @@ import { usePlan } from '../usePlan.js';
 import { amountParts } from '../format.js';
 import Icon from './Icon.jsx';
 import Logo from './Logo.jsx';
+import { useCommunityUnread } from '../communityUnread.js';
 
 // 'MilesBrown' / 'Miles Brown' -> 'MB', otherwise the first two letters.
 function initialsOf(name) {
@@ -42,6 +43,7 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker }) {
     return () => { off = true; };
   }, [activeId]);
 
+  const unread = useCommunityUnread();
   const go = (path) => () => { onClose(); navigate(path); };
   const signOut = () => { onClose(); logout(); navigate('/'); };
 
@@ -94,6 +96,16 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker }) {
           <span className="di-ic di-ic-add"><Icon name="plus" size={17} /></span>
           <span className="di-main"><span className="di-name">New tracker</span></span>
           {!pro && <span className="pro-pill">Pro</span>}
+        </button>
+      </div>
+
+      {/* Community: follow other punters */}
+      <div className="drawer-list" style={{ marginTop: 10 }}>
+        <button type="button" className="drawer-item" onClick={go('/community')}>
+          <span className="di-ic"><Icon name="users" size={18} /></span>
+          <span className="di-main"><span className="di-name">Community</span><span className="di-sub">Follow other punters</span></span>
+          {unread > 0 && <span className="nav-dot" style={{ marginLeft: 0 }}>{unread > 99 ? '99+' : unread}</span>}
+          <Icon name="chevron" size={16} className="sm-chev" />
         </button>
       </div>
 
