@@ -230,3 +230,4 @@ CREATE TABLE IF NOT EXISTS telegram_reminders (
 `);
 ensureColumn('telegram_tips', 'ask_message_id', 'INTEGER'); // the "what odds / stake?" question, so a reply can be matched to its bet
 ensureColumn('telegram_tips', 'asked_at', 'INTEGER');
+ensureColumn('telegram_links', 'auto_add', 'INTEGER NOT NULL DEFAULT 1'); // add tips straight away (1) or ask Track this bet? first (0)

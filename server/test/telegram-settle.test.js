@@ -61,6 +61,7 @@ async function linked(name, chat) {
   const link = (await call('/api/telegram/link', { method: 'POST', token: u.token })).j;
   await hook(msg(chat, { text: `/start ${link.url.split('start=')[1]}` }));
   assert.ok(await waitFor(() => calls.find((c) => c.chat_id === String(chat) && /Connected/.test(c.text || ''))));
+  await call('/api/telegram/auto', { method: 'POST', token: u.token, body: { on: false } }); // these tests use the ask-first flow
   return u;
 }
 const trackedBet = async (u, chat) => {

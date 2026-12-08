@@ -17,6 +17,8 @@ const KB = (id) => ({
   ]],
 });
 
+const UNDO = (id) => ({ inline_keyboard: [[{ text: '↩️ Undo', callback_data: `u:${id}` }]] });
+
 const ttlMs = () => config.telegram.tipTtlHours * 3600 * 1000;
 const dayLabel = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
@@ -100,7 +102,16 @@ async function finishOrAsk(tip, patch = {}) {
   const r = trackTip(tip, patch);
   const chat = tip.chat_id;
   if (r.done) {
-    await editText(chat, tip.prompt_message_id, `✅ Tracked\n\n${describe(r.bet, `Stake ${money(r.done.stake, r.settings.currency)}`)}${r.bet.odds > 1 ? '' : '\n\nAdd the odds in Betbooks when you have them, so the bet can be settled.'}`);
+    const note = r.bet.odds > 1 ? '' : '\n\nAdd the odds in Betbooks when you have them, so the bet can be settled.';
+    const body = describe(r.bet, `Stake ${money(r.done.stake, r.settings.currency)}`);
+    if (tip.prompt_message_id) {
+      // They tapped Yes on a question: close that message off.
+      await editText(chat, tip.prompt_message_id, `✅ Tracked\n\n${body}${note}`);
+    } else {
+      // Added automatically: say so, with a way back if it was read wrongly.
+      const sent = await say(chat, `✅ Added to Betbooks\n\n${body}${note}`, { reply_markup: UNDO(tip.id) });
+      if (sent?.message_id) db.prepare('UPDATE telegram_tips SET prompt_message_id = ? WHERE id = ?').run(sent.message_id, tip.id);
+    }
     return;
   }
   if (r.error) {
@@ -162,12 +173,20 @@ async function handleTip(link, msg, source = null) {
     return false;
   }
   recordScan(link.user_id); // one read, however many bets are in the post
-  if (bets.length > 1) await say(chat, `I found ${bets.length} separate bets in that. I'll ask about each one.`);
+  const auto = !!db.prepare('SELECT auto_add FROM telegram_links WHERE user_id = ?').get(link.user_id)?.auto_add;
+  if (bets.length > 1) await say(chat, auto
+    ? `I found ${bets.length} separate bets in that.`
+    : `I found ${bets.length} separate bets in that. I'll ask about each one.`);
   for (let i = 0; i < bets.length; i++) {
     const bet = { ...bets[i], stake: 0 }; // the tipster's money stake isn't yours (their units are kept)
     const id = nanoid(12);
     db.prepare(`INSERT INTO telegram_tips (id, user_id, chat_id, bet, status, created_at, source) VALUES (?, ?, ?, ?, 'asking', ?, ?)`)
       .run(id, link.user_id, chat, JSON.stringify(bet), Date.now(), source);
+    if (auto) {
+      // Straight in; a stake question only if there's nothing to size it by.
+      await finishOrAsk(tipById(id));
+      continue;
+    }
     const head = bets.length > 1 ? `Track this bet? (${i + 1} of ${bets.length})` : 'Track this bet?';
     const sent = await say(chat, `${head}\n\n${describe(bet, stakeLine(link.user_id, bet))}`, { reply_markup: KB(id) });
     if (sent?.message_id) db.prepare('UPDATE telegram_tips SET prompt_message_id = ? WHERE id = ?').run(sent.message_id, id);
@@ -199,7 +218,7 @@ async function handleAnswer(link, msg) {
 }
 
 // ---- commands -----------------------------------------------------------------------------
-const HELP = 'Send me a tip as text, or a screenshot of a bet slip, and I’ll ask if you want to track it. Tap Yes to add it to Betbooks as a pending bet, or No to skip it. If a post has several bets with their own unit sizes (like 1.5u and 0.25u), I’ll ask about each one and use that many of your units.\n\nIn a group you’re allowed to add me to, reply to a tip with /track and I’ll ask you privately.\n\nTips you don’t answer in time are logged as not placed. See them with /missed.\n\nOnce a tip is tracked I’ll ask you to settle it later (Won, Lost or Void). Turn that on or off with /reminders.\n\n/stop disconnects this chat.';
+const HELP = 'Send me a tip as text, or a screenshot of a bet slip, and I’ll add it to Betbooks as a pending bet. Tap Undo if I read it wrongly. If you’d rather be asked “Track this bet?” first, send /auto off.\n\nIf a post has several bets with their own unit sizes (like 1.5u and 0.25u), I’ll add each one and use that many of your units.\n\nIn a group you’re allowed to add me to, reply to a tip with /track and I’ll add it for you privately.\n\nOnce a tip is tracked I’ll ask you to settle it later (Won, Lost or Void). Turn that on or off with /reminders.\n\n/stop disconnects this chat.';
 
 export function missedFor(userId, limit = 50) {
   return db.prepare(`SELECT id, bet, created_at FROM telegram_tips WHERE user_id = ? AND status = 'missed' ORDER BY created_at DESC LIMIT ?`)
@@ -230,6 +249,13 @@ async function command(cmd, arg, msg, link) {
     await say(chat, `Tips you didn’t answer (not placed):\n\n${list.map((t) => `• ${t.selection}${t.odds > 1 ? ` @ ${t.odds}` : ''} (${dayLabel(t.at)})`).join('\n')}`);
     return;
   }
+  if (cmd === '/auto') {
+    const row = db.prepare('SELECT auto_add FROM telegram_links WHERE chat_id = ?').get(chat);
+    const want = /^(on|yes)$/i.test(arg) ? 1 : /^(off|no)$/i.test(arg) ? 0 : row.auto_add ? 0 : 1;
+    db.prepare('UPDATE telegram_links SET auto_add = ? WHERE chat_id = ?').run(want, chat);
+    await say(chat, want ? 'Tips are now added straight away. Tap Undo on any that I read wrongly.' : 'I’ll ask “Track this bet?” before adding a tip.');
+    return;
+  }
   if (cmd === '/reminders') {
     const row = db.prepare('SELECT reminders FROM telegram_links WHERE chat_id = ?').get(chat);
     const want = /^(on|yes)$/i.test(arg) ? 1 : /^(off|no)$/i.test(arg) ? 0 : row.reminders ? 0 : 1; // no argument: flip it
@@ -254,6 +280,16 @@ async function callback(q) {
   const tip = id ? tipById(id) : null;
   const ack = (text) => tg('answerCallbackQuery', { callback_query_id: q.id, ...(text ? { text } : {}) }).catch(() => {});
   if (!tip || tip.chat_id !== chat) { await ack('That tip is no longer available.'); return; }
+  if (act === 'u') {
+    const bet = tip.bet_id ? db.prepare('SELECT * FROM bets WHERE id = ? AND user_id = ?').get(tip.bet_id, tip.user_id) : null;
+    if (tip.status !== 'tracked' || !bet) { await ack('Already removed.'); return; }
+    if (bet.status !== 'pending') { await ack('That bet is already settled. Delete it in the app if you need to.'); return; }
+    db.prepare('DELETE FROM bets WHERE id = ?').run(bet.id);
+    db.prepare(`UPDATE telegram_tips SET status = 'undone', bet_id = NULL WHERE id = ?`).run(tip.id);
+    await ack('Removed');
+    await editText(chat, tip.prompt_message_id, `↩️ Removed\n\n${describe(JSON.parse(tip.bet), '')}`);
+    return;
+  }
   if (tip.status !== 'asking') {
     await ack(tip.status === 'missed' ? 'Too late: it was logged as not placed.' : 'Already answered.');
     return;
