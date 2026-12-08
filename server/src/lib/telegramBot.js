@@ -39,6 +39,15 @@ export function defaultStake(settings) {
   if (inUnits && size > 0) return Math.round(Number(v) * size * 100) / 100;
   return Number(v);
 }
+// The stake for a particular tip. Tipsters often size bets in units ("1.5u"); when they
+// do, that many of YOUR units is used, so different sized bets keep their proportions.
+// Otherwise the default stake applies. null when neither is available.
+export function stakeFor(settings, bet) {
+  const size = Number(settings.staking?.unitSize) || 0;
+  const u = Number(bet?.stake_units) || 0;
+  if (u > 0 && size > 0) return Math.round(u * size * 100) / 100;
+  return defaultStake(settings);
+}
 // "2.5", "5/2", "evens", "+150" -> decimal odds, or 0 when it isn't a price.
 export function parseOddsText(t) {
   const s = String(t || '').trim().toLowerCase();
@@ -62,10 +71,12 @@ function describe(bet, stakeText) {
   lines.push([bet.odds > 1 ? `Odds ${bet.odds}` : 'Odds: not given', stakeText].filter(Boolean).join(' · '));
   return lines.join('\n');
 }
-function stakeLine(userId) {
+function stakeLine(userId, bet) {
   const st = settingsOf(userId);
-  const s = defaultStake(st);
-  return s == null ? 'Stake: not set' : `Stake ${money(s, st.currency)}`;
+  const s = stakeFor(st, bet);
+  if (s == null) return 'Stake: not set';
+  const u = Number(bet?.stake_units) || 0;
+  return u > 0 ? `Stake ${u}u (${money(s, st.currency)})` : `Stake ${money(s, st.currency)}`;
 }
 
 const linkOf = (chatId) => db.prepare('SELECT user_id, name FROM telegram_links WHERE chat_id = ?').get(String(chatId));
@@ -78,7 +89,7 @@ function trackTip(tip, patch = {}) {
   const settings = settingsOf(tip.user_id);
   if (!(bet.odds > 1)) return { missing: 'odds', bet };
   if (!(Number(bet.stake) > 0)) {
-    const d = defaultStake(settings);
+    const d = stakeFor(settings, bet);
     if (d == null) return { missing: 'stake', bet };
     bet.stake = d;
   }
@@ -107,10 +118,12 @@ async function finishOrAsk(tip, patch = {}) {
     await say(chat, `Couldn’t track that: ${r.error}`);
     return;
   }
-  db.prepare('UPDATE telegram_tips SET awaiting = ?, bet = ? WHERE id = ?').run(r.missing, JSON.stringify(r.bet), tip.id);
-  await say(chat, r.missing === 'odds'
-    ? 'What odds did you take? Reply with a price, like 2.5 or 5/2.'
-    : 'What stake are you putting on? Reply with an amount, like 10. You can set a default stake in the add-a-bet form (Edit fields) so I don’t need to ask.');
+  db.prepare('UPDATE telegram_tips SET awaiting = ?, bet = ?, asked_at = ? WHERE id = ?').run(r.missing, JSON.stringify(r.bet), Date.now(), tip.id);
+  const what = r.bet.selection.length > 60 ? `${r.bet.selection.slice(0, 57)}…` : r.bet.selection;
+  const asked = await say(chat, r.missing === 'odds'
+    ? `What odds did you take on ${what}? Reply with a price, like 2.5 or 5/2.`
+    : `What stake are you putting on ${what}? Reply with an amount, like 10. You can set a default stake in the add-a-bet form (Edit fields) so I don’t need to ask.`);
+  if (asked?.message_id) db.prepare('UPDATE telegram_tips SET ask_message_id = ? WHERE id = ?').run(asked.message_id, tip.id);
 }
 
 // ---- incoming tips -----------------------------------------------------------------------
@@ -150,30 +163,42 @@ async function handleTip(link, msg, source = null) {
   }
   let out;
   try {
-    out = await readBet({ images, text });
+    out = await readBet({ images, text, many: true });
   } catch (e) {
     await say(chat, e.message || 'I couldn’t read that. Try again in a moment.');
     return false;
   }
-  if (!out.bet?.selection) {
+  const bets = out.bets || [];
+  if (!bets.length) {
     await say(chat, 'I couldn’t find a bet in that. Send a tip as text, or a screenshot of a bet slip.');
     return false;
   }
-  recordScan(link.user_id);
-  const bet = { ...out.bet, stake: 0 }; // the tipster's stake isn't yours
-  const id = nanoid(12);
-  db.prepare(`INSERT INTO telegram_tips (id, user_id, chat_id, bet, status, created_at, source) VALUES (?, ?, ?, ?, 'asking', ?, ?)`)
-    .run(id, link.user_id, chat, JSON.stringify(bet), Date.now(), source);
-  const sent = await say(chat, `Track this bet?\n\n${describe(bet, stakeLine(link.user_id))}`, { reply_markup: KB(id) });
-  if (sent?.message_id) db.prepare('UPDATE telegram_tips SET prompt_message_id = ? WHERE id = ?').run(sent.message_id, id);
-  else db.prepare(`DELETE FROM telegram_tips WHERE id = ?`).run(id); // couldn't reach them: nothing to answer
-  return sent?.message_id ? true : null; // null: couldn't reach them
+  recordScan(link.user_id); // one read, however many bets are in the post
+  if (bets.length > 1) await say(chat, `I found ${bets.length} separate bets in that. I'll ask about each one.`);
+  for (let i = 0; i < bets.length; i++) {
+    const bet = { ...bets[i], stake: 0 }; // the tipster's money stake isn't yours (their units are kept)
+    const id = nanoid(12);
+    db.prepare(`INSERT INTO telegram_tips (id, user_id, chat_id, bet, status, created_at, source) VALUES (?, ?, ?, ?, 'asking', ?, ?)`)
+      .run(id, link.user_id, chat, JSON.stringify(bet), Date.now(), source);
+    const head = bets.length > 1 ? `Track this bet? (${i + 1} of ${bets.length})` : 'Track this bet?';
+    const sent = await say(chat, `${head}\n\n${describe(bet, stakeLine(link.user_id, bet))}`, { reply_markup: KB(id) });
+    if (sent?.message_id) db.prepare('UPDATE telegram_tips SET prompt_message_id = ? WHERE id = ?').run(sent.message_id, id);
+    else db.prepare(`DELETE FROM telegram_tips WHERE id = ?`).run(id); // couldn't reach them: nothing to answer
+    if (i === 0 && !sent?.message_id) return null;
+  }
+  return true;
 }
 
 // A plain number after "Yes" is the odds or stake we asked for.
 async function handleAnswer(link, msg) {
   const chat = String(msg.chat.id);
-  const tip = db.prepare(`SELECT * FROM telegram_tips WHERE chat_id = ? AND status = 'asking' AND awaiting IS NOT NULL ORDER BY created_at DESC LIMIT 1`).get(chat);
+  // A reply to one of the bot's questions goes to that bet; a plain number goes to the one
+  // asked about first (answers usually come in the order the questions were asked).
+  const replyTo = msg.reply_to_message?.message_id;
+  let tip = replyTo
+    ? db.prepare(`SELECT * FROM telegram_tips WHERE chat_id = ? AND ask_message_id = ? AND status = 'asking' AND awaiting IS NOT NULL`).get(chat, replyTo)
+    : null;
+  if (!tip) tip = db.prepare(`SELECT * FROM telegram_tips WHERE chat_id = ? AND status = 'asking' AND awaiting IS NOT NULL ORDER BY asked_at ASC, rowid ASC LIMIT 1`).get(chat);
   if (!tip) return false;
   const text = (msg.text || '').trim();
   if (tip.awaiting === 'odds') {
@@ -192,7 +217,7 @@ async function handleAnswer(link, msg) {
 }
 
 // ---- commands -----------------------------------------------------------------------------
-const HELP = 'Send me a tip as text, or a screenshot of a bet slip, and I’ll ask if you want to track it. Tap Yes to add it to Betbooks as a pending bet, or No to skip it.\n\nIn a group you’re allowed to add me to, reply to a tip with /track and I’ll ask you privately.\n\nTips you don’t answer in time are logged as not placed. See them with /missed.\n\nOnce a tip is tracked I’ll ask you to settle it later (Won, Lost or Void). Turn that on or off with /reminders.\n\n/stop disconnects this chat.';
+const HELP = 'Send me a tip as text, or a screenshot of a bet slip, and I’ll ask if you want to track it. Tap Yes to add it to Betbooks as a pending bet, or No to skip it. If a post has several bets with their own unit sizes (like 1.5u and 0.25u), I’ll ask about each one and use that many of your units.\n\nIn a group you’re allowed to add me to, reply to a tip with /track and I’ll ask you privately.\n\nTips you don’t answer in time are logged as not placed. See them with /missed.\n\nOnce a tip is tracked I’ll ask you to settle it later (Won, Lost or Void). Turn that on or off with /reminders.\n\n/stop disconnects this chat.';
 
 export function missedFor(userId, limit = 50) {
   return db.prepare(`SELECT id, bet, created_at FROM telegram_tips WHERE user_id = ? AND status = 'missed' ORDER BY created_at DESC LIMIT ?`)

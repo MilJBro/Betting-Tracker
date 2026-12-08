@@ -73,7 +73,7 @@ export default function TelegramSettings({ onChange }) {
         In a group chat? Add the bot to the group (if the group allows it) and reply to any tip with <b>/track</b>. The question comes to you privately.
       </p>
       <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, margin: '0 0 14px' }}>
-        Tap <b>Yes</b> to track a tip or <b>No</b> to skip it. Tips you don’t answer within {st.ttlHours} hour{st.ttlHours === 1 ? '' : 's'} are logged as not placed and show up below.
+        Tap <b>Yes</b> to track a tip or <b>No</b> to skip it. If a post has several bets with their own unit sizes, each is asked about separately and sized in your units. Tips you don’t answer within {st.ttlHours} hour{st.ttlHours === 1 ? '' : 's'} are logged as not placed and show up below.
       </p>
 
       <Toggle
