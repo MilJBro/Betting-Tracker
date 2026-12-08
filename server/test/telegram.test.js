@@ -203,3 +203,55 @@ test('screenshots are read, non-tips are declined politely, strangers are told t
   assert.ok(await waitFor(() => calls.find((c) => c.chat_id === '630' && /Disconnected/.test(c.text || ''))));
   assert.equal((await call('/api/telegram/status', { token: u.token })).j.linked, false);
 });
+
+const group = (from, extra, chat = -1001, type = 'supergroup') => ({ message: { chat: { id: chat, type }, from: { id: from, first_name: 'Sam' }, message_id: ++msgId, ...extra } });
+
+test('/track as a reply in a group sends the question privately and only reacts in the group', async () => {
+  const u = await linked('grouper', 640, { defaults: { stake: 10 } });
+  const from = calls.length;
+  await hook(group(640, { text: '/track@BetbooksTestBot', reply_to_message: { message_id: 7, text: 'Arsenal to win at 2.1 (tip of the day)' } }));
+  const p = await lastPrompt(640, from);
+  assert.ok(p, 'the Track this bet? question arrives in the private chat');
+  assert.match(p.text, /Arsenal to win/);
+  assert.ok(await waitFor(() => calls.slice(from).find((c) => c.method === 'setMessageReaction' && c.chat_id === -1001)), 'a reaction on the group message');
+  assert.equal(calls.slice(from).filter((c) => c.method === 'sendMessage' && c.chat_id === -1001).length, 0, 'nothing is said in the group');
+  assert.equal(aiSeen.at(-1).text.includes('tip of the day'), true, 'the replied-to message is what was read');
+
+  await hook(press(640, `y:${tipId(p)}`));
+  let bet; for (let i = 0; i < 60 && !bet; i++) { bet = (await call('/api/bets', { token: u.token })).j.bets[0]; await new Promise((r) => setTimeout(r, 40)); }
+  assert.equal(bet.selection, 'Arsenal to win');
+
+  // The same group message can't be tracked twice
+  const f2 = calls.length;
+  await hook(group(640, { text: '/track', reply_to_message: { message_id: 7, text: 'Arsenal to win at 2.1 (tip of the day)' } }));
+  assert.ok(await waitFor(() => calls.slice(f2).find((c) => c.chat_id === '640' && /already sent/.test(c.text || ''))));
+  assert.equal((await call('/api/bets', { token: u.token })).j.bets.length, 1);
+});
+
+test('/track in a group handles photos, missing replies, strangers, other bots and ordinary chatter', async () => {
+  const u = await linked('grouper2', 650, { defaults: { stake: 10 } });
+  let from = calls.length;
+  await hook(group(650, { text: '/track', reply_to_message: { message_id: 9, photo: [{ file_id: 'p1' }, { file_id: 'p2' }], caption: 'slip' } }, -1002));
+  assert.ok(await lastPrompt(650, from));
+  assert.ok(calls.find((c) => c.method === 'getFile' && c.file_id === 'p2'), 'the screenshot in the replied-to message is read');
+
+  from = calls.length;
+  await hook(group(650, { text: '/track' }, -1002)); // no reply
+  assert.ok(await waitFor(() => calls.slice(from).find((c) => c.chat_id === -1002 && /Reply to the tip/.test(c.text || ''))));
+
+  from = calls.length;
+  await hook(group(888, { text: '/track', reply_to_message: { message_id: 3, text: 'Arsenal' } }, -1002)); // not connected
+  assert.ok(await waitFor(() => calls.slice(from).find((c) => c.chat_id === -1002 && /connect first/.test(c.text || ''))));
+
+  from = calls.length;
+  await hook(group(650, { text: '/track@SomeOtherBot', reply_to_message: { message_id: 4, text: 'Arsenal to win at 2.1' } }, -1002));
+  await hook(group(650, { text: 'Arsenal to win at 2.1, who is on this?' }, -1002)); // chatter
+  await hook(group(650, { text: '/help' }, -1002));
+  await new Promise((r) => setTimeout(r, 400));
+  assert.equal(calls.slice(from).filter((c) => c.method === 'sendMessage').length, 0, 'ignored: other bot, chatter, other commands');
+
+  from = calls.length;
+  await hook(msg(650, { text: '/track' })); // in the private chat
+  assert.ok(await waitFor(() => calls.slice(from).find((c) => c.chat_id === '650' && /Use \/track in a group/.test(c.text || ''))));
+  assert.equal((await call('/api/bets', { token: u.token })).j.bets.length, 0);
+});

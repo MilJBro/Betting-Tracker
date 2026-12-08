@@ -49,6 +49,16 @@ export async function editText(chatId, messageId, text) {
   }
 }
 
+// A small reaction on a message (👀 = "got it"). Quiet by design: no text in someone else's group.
+export async function react(chatId, messageId, emoji = '👀') {
+  try {
+    await tg('setMessageReaction', { chat_id: chatId, message_id: messageId, reaction: [{ type: 'emoji', emoji }] });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 // Download a file Telegram holds (a photo the user sent) as base64.
 export async function downloadFile(fileId, maxBytes = 6_000_000) {
   const info = await tg('getFile', { file_id: fileId });
@@ -81,6 +91,11 @@ export async function setupTelegram() {
         { command: 'help', description: 'How this works' },
         { command: 'stop', description: 'Disconnect from Betbooks' },
       ],
+    });
+    // In groups the only thing the bot does is /track, used as a reply to a tip.
+    await tg('setMyCommands', {
+      scope: { type: 'all_group_chats' },
+      commands: [{ command: 'track', description: 'Reply to a tip with this to track it' }],
     });
     console.log(`[telegram] bot @${botName} ready`);
   } catch (e) {
