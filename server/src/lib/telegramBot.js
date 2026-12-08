@@ -6,6 +6,7 @@ import { readBet } from '../routes/scan.js';
 import { insertBet } from '../routes/bets.js';
 import { canScan, recordScan } from './plan.js';
 import { mergeSettings } from './defaults.js';
+import { settlePayout } from './settle.js';
 
 // A tip arrives (text or screenshot), we ask "Track this bet?", and the answer decides:
 //   Yes -> saved as a pending bet     No -> dropped     no answer in time -> "missed".
@@ -191,7 +192,7 @@ async function handleAnswer(link, msg) {
 }
 
 // ---- commands -----------------------------------------------------------------------------
-const HELP = 'Send me a tip as text, or a screenshot of a bet slip, and I’ll ask if you want to track it. Tap Yes to add it to Betbooks as a pending bet, or No to skip it.\n\nIn a group you’re allowed to add me to, reply to a tip with /track and I’ll ask you privately.\n\nTips you don’t answer in time are logged as not placed. See them with /missed.\n\n/stop disconnects this chat.';
+const HELP = 'Send me a tip as text, or a screenshot of a bet slip, and I’ll ask if you want to track it. Tap Yes to add it to Betbooks as a pending bet, or No to skip it.\n\nIn a group you’re allowed to add me to, reply to a tip with /track and I’ll ask you privately.\n\nTips you don’t answer in time are logged as not placed. See them with /missed.\n\nOnce a tip is tracked I’ll ask you to settle it later (Won, Lost or Void). Turn that on or off with /reminders.\n\n/stop disconnects this chat.';
 
 export function missedFor(userId, limit = 50) {
   return db.prepare(`SELECT id, bet, created_at FROM telegram_tips WHERE user_id = ? AND status = 'missed' ORDER BY created_at DESC LIMIT ?`)
@@ -222,6 +223,13 @@ async function command(cmd, arg, msg, link) {
     await say(chat, `Tips you didn’t answer (not placed):\n\n${list.map((t) => `• ${t.selection}${t.odds > 1 ? ` @ ${t.odds}` : ''} (${dayLabel(t.at)})`).join('\n')}`);
     return;
   }
+  if (cmd === '/reminders') {
+    const row = db.prepare('SELECT reminders FROM telegram_links WHERE chat_id = ?').get(chat);
+    const want = /^(on|yes)$/i.test(arg) ? 1 : /^(off|no)$/i.test(arg) ? 0 : row.reminders ? 0 : 1; // no argument: flip it
+    db.prepare('UPDATE telegram_links SET reminders = ? WHERE chat_id = ?').run(want, chat);
+    await say(chat, want ? 'Settle reminders are on. I’ll ask you to settle tracked bets that are still open.' : 'Settle reminders are off. You can still settle bets in the app.');
+    return;
+  }
   if (cmd === '/track') { await say(chat, 'Use /track in a group: reply to a tip there with /track. Here in this chat, just send me the tip.'); return; }
   if (cmd === '/stop') {
     db.prepare('DELETE FROM telegram_links WHERE chat_id = ?').run(chat);
@@ -233,6 +241,7 @@ async function command(cmd, arg, msg, link) {
 
 // ---- button presses -------------------------------------------------------------------------
 async function callback(q) {
+  if (String(q.data || '').startsWith('s:')) return settleCallback(q);
   const chat = String(q.message?.chat?.id || '');
   const [act, id] = String(q.data || '').split(':');
   const tip = id ? tipById(id) : null;
@@ -307,6 +316,94 @@ export async function handleUpdate(update) {
   if (!link) { await command('/help', '', msg, null); return; }
   if (text && await handleAnswer(link, msg)) return;
   await handleTip(link, msg);
+}
+
+// ---- settle reminders ----------------------------------------------------------------------
+// A bet tracked from Telegram that is still open after a while gets a message with
+// Won / Lost / Void buttons. Settling here sets the same return the app would.
+const LABEL = { won: 'Won', lost: 'Lost', void: 'Void', placed: 'Placed' };
+const CODE = { w: 'won', l: 'lost', v: 'void', p: 'placed' };
+
+function settleKb(bet) {
+  const row1 = [{ text: '✅ Won', callback_data: `s:w:${bet.id}` }];
+  if (bet.each_way) row1.push({ text: '🟡 Placed', callback_data: `s:p:${bet.id}` });
+  row1.push({ text: '❌ Lost', callback_data: `s:l:${bet.id}` });
+  return { inline_keyboard: [row1, [
+    { text: '↩️ Void', callback_data: `s:v:${bet.id}` },
+    { text: '⏳ Not yet', callback_data: `s:n:${bet.id}` },
+  ]] };
+}
+
+// "22-8" means no messages from 22:00 to 08:00 in the configured time zone.
+export function quietNow(now) {
+  const [from, to] = String(config.telegram.quietHours).split('-').map(Number);
+  if (!Number.isFinite(from) || !Number.isFinite(to) || from === to) return false;
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: config.telegram.timezone }).format(new Date(now)));
+  return from < to ? hour >= from && hour < to : hour >= from || hour < to;
+}
+
+export async function remindSettle(now = Date.now()) {
+  if (quietNow(now)) return 0;
+  const first = config.telegram.remindFirstHours * 3600_000;
+  const repeat = config.telegram.remindRepeatHours * 3600_000;
+  const rows = db.prepare(
+    `SELECT b.*, l.chat_id AS chat, r.count AS rcount, r.last_at AS rlast
+       FROM bets b
+       JOIN telegram_links l ON l.user_id = b.user_id AND l.reminders = 1
+  LEFT JOIN telegram_reminders r ON r.bet_id = b.id
+      WHERE b.status = 'pending' AND b.tags LIKE '%"telegram"%'
+      ORDER BY b.created_at`
+  ).all();
+  const perChat = new Map();
+  let sent = 0;
+  for (const b of rows) {
+    const age = now - Date.parse(b.created_at);
+    if (age < first || age > 14 * 86400000) continue;
+    if (b.rcount != null && (b.rcount >= 3 || now - b.rlast < repeat)) continue;
+    const n = perChat.get(b.chat) || 0;
+    if (n >= 5) continue; // a few at a time; the rest follow on later sweeps
+    perChat.set(b.chat, n + 1);
+    const st = settingsOf(b.user_id);
+    const meta = [b.sport, b.event].filter(Boolean).join(' · ');
+    const text = `Settle this bet?\n\n${b.selection}${meta ? `\n${meta}` : ''}\nOdds ${b.odds} · Stake ${money(b.stake, st.currency)}\nTracked ${dayLabel(Date.parse(b.created_at))}`;
+    const res = await say(b.chat, text, { reply_markup: settleKb(b) });
+    if (!res) continue; // couldn't reach them: try again next time
+    db.prepare(`INSERT INTO telegram_reminders (bet_id, count, last_at) VALUES (?, 1, ?)
+                ON CONFLICT(bet_id) DO UPDATE SET count = count + 1, last_at = excluded.last_at`).run(b.id, now);
+    sent++;
+  }
+  return sent;
+}
+
+async function settleCallback(q) {
+  const chat = String(q.message?.chat?.id || '');
+  const messageId = q.message?.message_id;
+  const [, code, betId] = String(q.data).split(':');
+  const ack = (text) => tg('answerCallbackQuery', { callback_query_id: q.id, ...(text ? { text } : {}) }).catch(() => {});
+  const link = linkOf(chat);
+  const bet = betId ? db.prepare('SELECT * FROM bets WHERE id = ?').get(betId) : null;
+  if (!link || !bet || bet.user_id !== link.user_id) { await ack('That bet is no longer available.'); return; }
+  const st = settingsOf(bet.user_id);
+  if (bet.status !== 'pending') {
+    await ack('Already settled.');
+    await editText(chat, messageId, `Already settled in the app: ${bet.selection} (${bet.status})`);
+    return;
+  }
+  if (code === 'n') {
+    db.prepare(`INSERT INTO telegram_reminders (bet_id, count, last_at) VALUES (?, 1, ?)
+                ON CONFLICT(bet_id) DO UPDATE SET last_at = excluded.last_at`).run(bet.id, Date.now());
+    await ack('OK');
+    await editText(chat, messageId, `⏳ Still open: ${bet.selection}\nI’ll ask again later.`);
+    return;
+  }
+  const status = CODE[code];
+  if (!status || (status === 'placed' && !bet.each_way)) { await ack(); return; }
+  const payout = settlePayout(bet, status);
+  db.prepare('UPDATE bets SET status = ?, payout = ?, updated_at = ? WHERE id = ?').run(status, payout, new Date().toISOString(), bet.id);
+  const profit = Math.round((payout - bet.stake) * 100) / 100;
+  await ack(`Marked ${LABEL[status].toLowerCase()}`);
+  await editText(chat, messageId,
+    `${status === 'won' || status === 'placed' ? '✅' : status === 'lost' ? '❌' : '↩️'} Marked ${LABEL[status].toLowerCase()}\n\n${bet.selection}\nReturn ${money(payout, st.currency)} · ${profit >= 0 ? 'Profit' : 'Loss'} ${money(Math.abs(profit), st.currency)}`);
 }
 
 // ---- tips nobody answered ---------------------------------------------------------------------

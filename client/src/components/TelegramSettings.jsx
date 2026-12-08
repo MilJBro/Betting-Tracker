@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useToast } from '../context/ToastContext.jsx';
+import Toggle from './Toggle.jsx';
 
 const when = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
@@ -31,6 +32,11 @@ export default function TelegramSettings({ onChange }) {
   async function disconnect() {
     try { await api.post('/telegram/unlink'); await load(); toast('Telegram disconnected'); }
     catch (e) { toast(e.message, 'error'); }
+  }
+  async function setReminders(on) {
+    setSt((x) => ({ ...x, reminders: on }));
+    try { await api.post('/telegram/reminders', { on }); }
+    catch (e) { setSt((x) => ({ ...x, reminders: !on })); toast(e.message, 'error'); }
   }
   async function dismiss(id) {
     setMissed((l) => l.filter((m) => m.id !== id));
@@ -70,7 +76,14 @@ export default function TelegramSettings({ onChange }) {
         Tap <b>Yes</b> to track a tip or <b>No</b> to skip it. Tips you don’t answer within {st.ttlHours} hour{st.ttlHours === 1 ? '' : 's'} are logged as not placed and show up below.
       </p>
 
-      <div className="set-subhead">Missed tips<span className="muted">Not placed, so they aren’t in your stats</span></div>
+      <Toggle
+        label="Settle reminders"
+        description="Ask me in Telegram to settle bets I tracked from Telegram once they're still open, with Won, Lost and Void buttons."
+        checked={st.reminders}
+        onChange={setReminders}
+      />
+
+      <div className="set-subhead" style={{ marginTop: 14 }}>Missed tips<span className="muted">Not placed, so they aren’t in your stats</span></div>
       {missed.length === 0
         ? <p className="muted" style={{ fontSize: 13, margin: '6px 0 0' }}>Nothing missed. Nice work.</p>
         : (
