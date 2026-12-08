@@ -7,6 +7,7 @@ import App from './App.jsx';
 import { registerSW, reloadIfReturningFromStripe } from './pwa.js';
 import { markAppReady } from './boot.js';
 import { setupViewportFix } from './viewportFix.js';
+import { watchStatusBar } from './statusBar.js';
 import './styles.css';
 
 // If we're bouncing back from Stripe in the installed app, reload once before
@@ -15,6 +16,7 @@ import './styles.css';
 if (!reloadIfReturningFromStripe()) {
   registerSW();
   setupViewportFix();
+  watchStatusBar();
 
   // Safety net: never let the boot splash get stuck if a screen forgets to
   // signal ready (e.g. an unusual deep link or a slow first fetch).

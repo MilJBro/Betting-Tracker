@@ -84,6 +84,7 @@
           r.setAttribute('data-mode', d ? 'dark' : 'light');
           s.colorScheme = d ? 'dark' : 'light';
           var m = document.querySelector('meta[name="color-scheme"]'); if (m) m.setAttribute('content', d ? 'dark' : 'light');
+          var tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute('content', d ? (t.background || '#0b1120') : '#f4f6fb');
         } catch (e) {}
       })();
     </script>
