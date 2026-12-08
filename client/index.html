@@ -2,7 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover makes the installed app fill the whole screen (status bar to home bar) in a
+         fixed, predictable way; the CSS then pads for the notch/home bar with env(safe-area-inset-*).
+         Without it iOS sometimes lays the page out below the status bar but at full-screen height,
+         pushing the bottom tab bar off the screen. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!-- Stop iOS Safari's Data Detectors auto-linking (and underlining, after a
          delay) emails/phone numbers/addresses in the UI, e.g. the account email. -->
     <meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />
