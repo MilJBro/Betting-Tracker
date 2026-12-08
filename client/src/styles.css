@@ -1200,7 +1200,8 @@ tr.row-selected > td { background: color-mix(in srgb, var(--primary) 10%, transp
   }
 
   /* Modals dock to the bottom as sheets on mobile. */
-  .modal-overlay { padding: 0; }
+  /* Keep tall sheets (e.g. Add a bet with Edit fields open) from sliding under the status bar, so their header and Close button stay reachable. */
+  .modal-overlay { padding: env(safe-area-inset-top) 0 0; }
   /* Bottom sheet: margin-top:auto pins it to the bottom when it fits, and
      collapses to 0 when it's taller than the viewport so the overlay scrolls
      it from the top (reaching the Add button). */
