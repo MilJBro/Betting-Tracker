@@ -101,7 +101,7 @@ function Discover() {
         </div>
       </div>
       <PeopleList people={people} setPeople={setPeople} ranked={sort === 'roi' || sort === 'profit'}
-        empty={q ? 'Nobody matches that search.' : 'Nobody is listed yet. Turn on “List me in the community” under Customise → Sharing to be the first.'} />
+        empty={q ? 'Nobody matches that search.' : 'Nobody is listed yet. Turn on “List me in the community” under You → Sharing & community to be the first.'} />
     </>
   );
 }

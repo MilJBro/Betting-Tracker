@@ -262,8 +262,8 @@ export default function Dashboard() {
             <div className="gs-num">1</div>
             <div className="gs-content">
               <h4>Make it yours</h4>
-              <p>Pick your currency and odds format, then choose the stats you want front and centre on your dashboard.</p>
-              <Link to="/customise" className="btn-ghost btn-sm">Customise</Link>
+              <p>Pick your colour, currency and odds format. You can change which stats show on your dashboard any time with Edit tiles.</p>
+              <Link to="/account?open=display,app" className="btn-ghost btn-sm">Customise</Link>
             </div>
           </div>
           <div className="gs-card">
@@ -279,7 +279,7 @@ export default function Dashboard() {
             <div className="gs-content">
               <h4>Share your record</h4>
               <p>When you’re ready, publish a clean, read-only page of how you’re getting on.</p>
-              <Link to="/customise" className="btn-ghost btn-sm">Set up sharing</Link>
+              <Link to="/account?open=sharing" className="btn-ghost btn-sm">Set up sharing</Link>
             </div>
           </div>
         </div>

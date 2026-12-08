@@ -860,6 +860,7 @@ export default function Bets() {
           defaultDate={lastDate}
           onSetUnitSize={(v) => updateSettings({ staking: { ...settings.staking, unitSize: v } })}
           onToggleField={(k, v) => updateSettings({ fields: { ...settings.fields, [k]: v } })}
+          onSetDefault={(k, v) => updateSettings({ defaults: { ...settings.defaults, [k]: v } })}
           onSave={save}
           onClose={() => {
             setShowForm(false);

@@ -101,7 +101,7 @@ function autoReturn({ d, p, status, eachWay, ewFraction, boost }) {
   return Math.round((p + (p * d - p) * (1 + (Number(boost) || 0))) * 100) / 100;
 }
 
-export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, staking, currency, oddsFormat = 'decimal', defaults, bookmakers = [], sports = [], bets = [], defaultDate, onSetUnitSize, onToggleField, onSave, onClose }) {
+export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, staking, currency, oddsFormat = 'decimal', defaults, bookmakers = [], sports = [], bets = [], defaultDate, onSetUnitSize, onToggleField, onSetDefault, onSave, onClose }) {
   // An existing bet is shown in the unit size it was placed under (the user may
   // have changed their unit size since); a new bet uses the current size.
   // Frozen for the life of the form when editing, so changing the unit size here
@@ -544,6 +544,28 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
                 );
               })}
             </div>
+            {!isEdit && onSetDefault && (
+              <div className="field-defaults">
+                <div className="muted" style={{ fontSize: 12.5, margin: '14px 0 8px' }}>
+                  Pre-fill new bets with your usual values. Leave blank for none.
+                </div>
+                <div className="grid-2">
+                  <div className="field" style={{ marginBottom: 0 }}>
+                    <label>Default stake{usesUnits ? ' (units)' : ''}</label>
+                    <input
+                      type="number" min="0" step="0.01" inputMode="decimal"
+                      value={defaults?.stake ?? ''}
+                      placeholder={usesUnits ? '2' : '10.00'}
+                      onChange={(e) => onSetDefault('stake', e.target.value)}
+                    />
+                  </div>
+                  <div className="field" style={{ marginBottom: 0 }}>
+                    <label>Default bookmaker</label>
+                    <input value={defaults?.bookmaker ?? ''} placeholder="e.g. Bet365" onChange={(e) => onSetDefault('bookmaker', e.target.value)} />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
