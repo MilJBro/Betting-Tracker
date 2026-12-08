@@ -20,6 +20,11 @@ export function applyTheme(theme) {
   root.style.setProperty('--muted', dark ? '#8a97ab' : '#5b6675');
   root.style.setProperty('--border', dark ? '#20304d' : '#dde3ec');
   root.setAttribute('data-mode', dark ? 'dark' : 'light');
+  // Tell the phone which appearance the page is, so the status bar blur, form controls and
+  // scrollbars match the theme instead of following the phone's own light/dark setting.
+  root.style.colorScheme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', dark ? 'dark' : 'light');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? (theme.background || '#0b1120') : '#f4f6fb');
   const fonts = {
     system: '"Manrope", system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
     rounded: '"Nunito", "Segoe UI", system-ui, sans-serif',
