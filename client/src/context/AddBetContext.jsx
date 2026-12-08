@@ -125,7 +125,7 @@ export function AddBetProvider({ children }) {
     setTimeout(() => {
       setTip(true);
       tipTimer.current = setTimeout(() => setTip(false), 15000);
-    }, 2900); // after the "Bet added" toast has gone
+    }, 1000); // shortly after "Bet added"; the tip sits above that toast so they don't overlap
   };
   const dismissTip = (forever) => {
     clearTimeout(tipTimer.current);
