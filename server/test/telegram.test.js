@@ -36,6 +36,10 @@ before(async () => {
         const parts = j.messages?.[0]?.content || [];
         const text = parts.filter((p) => p.type === 'text').map((p) => p.text).join(' ');
         aiSeen.push({ text, images: parts.filter((p) => p.type === 'image').length });
+        if (/multi/i.test(text)) {
+          const one = (sel, units) => ({ selection: sel, event: 'Barcelona v Man City', sport: 'Football', bet_type: 'Single', parts: [{ type: 'single', odds: 0, event: 'Barcelona v Man City', sport: 'Football', selections: [sel] }], odds: 0, stake: 0, stake_units: units });
+          return send({ id: 'msg_m', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'text', text: JSON.stringify({ bets: [one('Haaland To Score in 90mins', 1.5), one('Haaland To Score a Brace', 0.25), one('Haaland Hat Trick', 0.1)], confidence: 0.9 }) }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } });
+        }
         const out = /no bet here/i.test(text) ? JSON.stringify({ selection: '', parts: [], odds: 0, confidence: 0 })
           : /noodds/i.test(text) ? tipJson(0) : tipJson(2.1);
         return send({ id: 'msg_1', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'text', text: out }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } });
@@ -45,7 +49,7 @@ before(async () => {
       const payload = body ? JSON.parse(body) : {};
       calls.push({ method, ...payload });
       if (method === 'getMe') return send({ ok: true, result: { username: 'BetbooksTestBot' } });
-      if (method === 'sendMessage') return send({ ok: true, result: { message_id: ++msgId } });
+      if (method === 'sendMessage') { const id = ++msgId; calls[calls.length - 1].id = id; return send({ ok: true, result: { message_id: id } }); }
       if (method === 'getFile') return send({ ok: true, result: { file_path: 'photos/a.jpg', file_size: 8 } });
       send({ ok: true, result: true });
     });
@@ -254,4 +258,35 @@ test('/track in a group handles photos, missing replies, strangers, other bots a
   await hook(msg(650, { text: '/track' })); // in the private chat
   assert.ok(await waitFor(() => calls.slice(from).find((c) => c.chat_id === '650' && /Use \/track in a group/.test(c.text || ''))));
   assert.equal((await call('/api/bets', { token: u.token })).j.bets.length, 0);
+});
+
+test('a post with several separate bets (a unit size each) becomes several bets, sized in the tipster\'s units', async () => {
+  const u = await linked('multi', 660);
+  const from = calls.length;
+  const aiBefore = aiSeen.length;
+  await hook(msg(660, { photo: [{ file_id: 'a' }, { file_id: 'b' }], caption: 'multi\n1.5u\n0.25u\n0.1u' }));
+  assert.ok(await waitFor(() => calls.slice(from).find((c) => c.chat_id === '660' && /found 3 separate bets/.test(c.text || ''))));
+  const prompts = await waitFor(() => { const p = calls.slice(from).filter((c) => c.chat_id === '660' && c.reply_markup && /Track this bet/.test(c.text || '')); return p.length === 3 ? p : null; });
+  assert.ok(prompts, 'three separate questions');
+  assert.equal(aiSeen.length - aiBefore, 1, 'read once');
+  assert.match(prompts[0].text, /\(1 of 3\)/); assert.match(prompts[0].text, /To Score in 90mins/); assert.match(prompts[0].text, /Stake 1\.5u \(£15\.00\)/);
+  assert.match(prompts[1].text, /Stake 0\.25u \(£2\.50\)/); assert.match(prompts[2].text, /Stake 0\.1u \(£1\.00\)/);
+  assert.equal(aiSeen.at(-1).text.includes('1.5u'), true, 'the caption was read with the image');
+
+  for (const p of prompts) await hook(press(660, p.reply_markup.inline_keyboard[0][0].callback_data));
+  const questions = await waitFor(() => { const q = calls.slice(from).filter((c) => c.chat_id === '660' && /What odds did you take on/.test(c.text || '')); return q.length === 3 ? q : null; });
+  assert.ok(questions, 'asked for the odds of each');
+  assert.match(questions[1].text, /Brace/);
+
+  await hook(msg(660, { text: '3', reply_to_message: { message_id: questions[1].id } })); // a reply goes to ITS bet
+  await hook(msg(660, { text: '2' }));    // a plain number goes to the first one asked
+  await hook(msg(660, { text: '5/2' }));  // then the next
+  let bets;
+  for (let i = 0; i < 100; i++) { bets = (await call('/api/bets', { token: u.token })).j.bets; if (bets.length === 3) break; await new Promise((r) => setTimeout(r, 50)); }
+  assert.equal(bets.length, 3);
+  const by = Object.fromEntries(bets.map((b) => [b.selection, b]));
+  assert.deepEqual([by['Haaland To Score in 90mins'].stake, by['Haaland To Score in 90mins'].odds], [15, 2]);
+  assert.deepEqual([by['Haaland To Score a Brace'].stake, by['Haaland To Score a Brace'].odds], [2.5, 3]);
+  assert.deepEqual([by['Haaland Hat Trick'].stake, by['Haaland Hat Trick'].odds], [1, 3.5]);
+  assert.ok(bets.every((b) => b.event === 'Barcelona v Man City' && b.status === 'pending'));
 });

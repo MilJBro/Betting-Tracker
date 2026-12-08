@@ -280,13 +280,30 @@ export function extractJson(text) {
   }
 }
 
+// Tipster posts (Telegram) can hold several separate bets. This asks the model for a list.
+const MANY_ADDENDUM = `
+
+THIS IS A TIPSTER POST and it may contain ONE bet or SEVERAL SEPARATE bets. Decide:
+- Several separate bets: when the post lists multiple selections that each have their OWN stake or
+  unit size (for example three selections on a slip with "1.5u", "0.25u" and "0.1u" listed beside or
+  under them), or when it shows several different slips or bets, each one is its OWN bet. Pair the
+  stakes with the selections in the order given. A slip that only says it is "one selection short"
+  or has no combined price does not make its selections one bet if they have separate stakes.
+- One bet: selections that share ONE combined price and ONE stake (an accumulator, a priced bet
+  builder) are a single bet, as described above.
+Return ONLY a JSON object of the form {"bets": [ <one bet object as described above>, ... ]}, with
+exactly one entry when there is a single bet and {"bets": []} when there is no bet at all. In every
+entry add "stake_units": the tipster's stake for THAT bet in units as a plain number (1.5 for
+"1.5u"), or 0 if no unit stake is given for it. Leave "stake" as 0 unless a money amount is stated
+for that bet. Never invent a stake.`;
+
 // Read a bet from slip images and/or a tipster's message text. Shared by the
 // scan endpoint and the Telegram bot. Resolves to { bet, confidence, currency } or
 // { bet: null } when there is no bet in the input; throws an Error carrying an HTTP-style
 // `status` and a user-safe message when the model call fails.
 const fail = (status, message) => Object.assign(new Error(message), { status, ours: true });
 
-export async function readBet({ images = [], text = '' }) {
+export async function readBet({ images = [], text = '', many = false }) {
   if (!config.anthropic.apiKey) {
     throw fail(503, 'Bet scanning isn’t enabled on this server. Set ANTHROPIC_API_KEY to turn it on.');
   }
@@ -323,7 +340,7 @@ export async function readBet({ images = [], text = '' }) {
       model: config.anthropic.model,
       max_tokens: 3000,
       ...modelOptions(),
-      system: SYSTEM_PROMPT,
+      system: many ? SYSTEM_PROMPT + MANY_ADDENDUM : SYSTEM_PROMPT,
       messages: [{ role: 'user', content: [...imageBlocks, { type: 'text', text: instruction }] }],
     });
 
@@ -333,8 +350,18 @@ export async function readBet({ images = [], text = '' }) {
     const parsed = extractJson(out);
     if (!parsed) throw fail(422, 'Couldn’t read a bet from that image. Try a clearer screenshot.');
 
-    const bet = normalizeBet(parsed);
     const confidence = typeof parsed.confidence === 'number' ? Math.max(0, Math.min(1, parsed.confidence)) : null;
+    if (many) {
+      // A list of bets (or, if the model ignored the format, the one object it gave).
+      const list = Array.isArray(parsed.bets) ? parsed.bets : [parsed];
+      const bets = list
+        .filter((x) => x && typeof x === 'object')
+        .slice(0, 8)
+        .map((x) => ({ ...normalizeBet(x), stake_units: Math.max(0, coerceNumber(x.stake_units)) }))
+        .filter((b) => b.selection);
+      return { bets, bet: bets[0] || null, confidence, currency: parsed.currency || null };
+    }
+    const bet = normalizeBet(parsed);
     return { bet, confidence, currency: parsed.currency || null };
   } catch (err) {
     if (err?.ours) throw err;
