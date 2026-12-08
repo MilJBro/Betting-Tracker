@@ -14,6 +14,7 @@ import Toggle from '../components/Toggle.jsx';
 import CheckoutModal from '../components/CheckoutModal.jsx';
 import InstallStatus from '../components/InstallStatus.jsx';
 import PasswordInput from '../components/PasswordInput.jsx';
+import SharingSettings from '../components/SharingSettings.jsx';
 
 const PRO_FEATURE_LABELS = [
   'Full stats & analytics — breakdowns, filters & streaks',
@@ -72,9 +73,9 @@ function initialsOf(name) {
 }
 
 // A settings card that stays closed until its header is tapped.
-function SetCard({ icon, title, desc, badge, open, onToggle, children }) {
+function SetCard({ id, icon, title, desc, badge, open, onToggle, children }) {
   return (
-    <div className={`card set-card collapsible${open ? ' open' : ''}`}>
+    <div id={id ? 'set-' + id : undefined} className={`card set-card collapsible${open ? ' open' : ''}`} style={{ scrollMarginTop: 80 }}>
       <button type="button" className="set-head set-head-btn" onClick={onToggle} aria-expanded={open}>
         <span className="set-ic"><Icon name={icon} size={18} /></span>
         <div className="set-head-txt"><strong>{title}</strong><span className="muted">{desc}</span></div>
@@ -156,7 +157,19 @@ export default function Account() {
   const toggle = (key) => setExpanded((e) => (e === key ? null : key));
   // Settings cards start closed and open when tapped. A plan message (e.g. coming
   // back from checkout) opens the Plan card so it isn't hidden.
-  const [openSets, setOpenSets] = useState({});
+  // `?open=display,sharing` (from the side menu and Home) opens those cards and scrolls to the first.
+  const [openSets, setOpenSets] = useState(() => {
+    const want = (new URLSearchParams(window.location.search).get('open') || '').split(',').filter(Boolean);
+    return Object.fromEntries(want.map((k) => [k, true]));
+  });
+  useEffect(() => {
+    const want = (params.get('open') || '').split(',').filter(Boolean);
+    const first = want[0];
+    if (!first) return;
+    setOpenSets((o) => ({ ...o, ...Object.fromEntries(want.map((k) => [k, true])) }));
+    const t = setTimeout(() => document.getElementById('set-' + first)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120);
+    return () => clearTimeout(t);
+  }, [params]);
   const toggleSet = (key) => setOpenSets((o) => ({ ...o, [key]: !o[key] }));
   const isOpen = (key) => !!openSets[key] || (key === 'plan' && !!planMsg);
   // Compact joined date so it fits the stat tile (e.g. "13 Sep 26"). Force a
@@ -364,7 +377,7 @@ export default function Account() {
       </div>
 
       {/* Account settings */}
-      <SetCard icon="account" title="Account settings" desc="Update your personal details and preferences." open={isOpen('account')} onToggle={() => toggleSet('account')}>
+      <SetCard id="account" icon="account" title="Account settings" desc="Update your personal details and preferences." open={isOpen('account')} onToggle={() => toggleSet('account')}>
 
         <button type="button" className="set-row" onClick={() => toggle('personal')}>
           <span className="sr-ic"><Icon name="account" size={17} /></span>
@@ -409,7 +422,7 @@ export default function Account() {
       </SetCard>
 
       {/* Display preferences */}
-      <SetCard icon="monitor" title="Display preferences" desc="Choose what you want to see in your app." open={isOpen('display')} onToggle={() => toggleSet('display')}>
+      <SetCard id="display" icon="monitor" title="Display preferences" desc="Choose what you want to see in your app." open={isOpen('display')} onToggle={() => toggleSet('display')}>
 
         <div className="set-subhead">Appearance<span className="muted">Light or dark theme</span></div>
         <div className="seg-group" style={{ marginBottom: 6, maxWidth: 260 }}>
@@ -438,7 +451,7 @@ export default function Account() {
       </SetCard>
 
       {/* Units */}
-      <SetCard icon="coins" title="Units" desc="Choose what 1 unit is worth and how amounts are shown." open={isOpen('units')} onToggle={() => toggleSet('units')}>
+      <SetCard id="units" icon="coins" title="Units" desc="Choose what 1 unit is worth and how amounts are shown." open={isOpen('units')} onToggle={() => toggleSet('units')}>
 
         <div className="set-subhead">Show stakes &amp; profit as<span className="muted">Applies everywhere in the app</span></div>
         <div className="seg-group" style={{ marginBottom: 6 }}>
@@ -505,7 +518,7 @@ export default function Account() {
       </SetCard>
 
       {/* App preferences */}
-      <SetCard icon="gear" title="App preferences" desc="Fine tune your experience." open={isOpen('app')} onToggle={() => toggleSet('app')}>
+      <SetCard id="app" icon="gear" title="App preferences" desc="Fine tune your experience." open={isOpen('app')} onToggle={() => toggleSet('app')}>
 
         <div className="pref-row">
           <span className="sr-ic"><Icon name="calendar" size={17} /></span>
@@ -528,15 +541,15 @@ export default function Account() {
             {ODDS_OPTS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
           </select>
         </div>
-        <button type="button" className="set-row" onClick={() => navigate('/customise')}>
-          <span className="sr-ic"><Icon name="sliders" size={17} /></span>
-          <div className="sr-txt"><strong>More customisation</strong><span className="muted">Dashboard cards, staking unit & sharing</span></div>
-          <Icon name="chevron" size={16} className="sr-chev" style={{ transform: 'rotate(-90deg)' }} />
-        </button>
+      </SetCard>
+
+      {/* Sharing & community: public page, and the community directory */}
+      <SetCard id="sharing" icon="share" title="Sharing &amp; community" desc="Your public page, and who can find you." open={isOpen('sharing')} onToggle={() => toggleSet('sharing')}>
+        <SharingSettings />
       </SetCard>
 
       {/* Emails: account emails (password resets etc.) always send; tips/reminders can be switched off */}
-      <SetCard icon="account" title="Emails" desc="Choose which emails we send you." open={isOpen('emails')} onToggle={() => toggleSet('emails')}>
+      <SetCard id="emails" icon="account" title="Emails" desc="Choose which emails we send you." open={isOpen('emails')} onToggle={() => toggleSet('emails')}>
         {tipsEmail === null ? (
           <div className="muted" style={{ fontSize: 13 }}>Loading…</div>
         ) : (
@@ -547,7 +560,7 @@ export default function Account() {
       {/* Plan & billing — kept a clear, standard route so cancelling stays
           easy to find (as the law and Stripe require), just not the most
           prominent thing on the page. */}
-      <SetCard icon="trophy" title="Plan &amp; billing" desc={isPro ? (ent?.comped ? 'Pro (owner account)' : sub?.cancelling && subDate ? `Pro until ${subDate}` : 'Manage or cancel your subscription.') : 'Upgrade to unlock everything.'} badge={<span className={`badge ${isPro ? 'won' : ''}`} style={{ textTransform: 'none' }}>{isPro ? 'Pro' : 'Free'}</span>} open={isOpen('plan')} onToggle={() => toggleSet('plan')}>
+      <SetCard id="plan" icon="trophy" title="Plan &amp; billing" desc={isPro ? (ent?.comped ? 'Pro (owner account)' : sub?.cancelling && subDate ? `Pro until ${subDate}` : 'Manage or cancel your subscription.') : 'Upgrade to unlock everything.'} badge={<span className={`badge ${isPro ? 'won' : ''}`} style={{ textTransform: 'none' }}>{isPro ? 'Pro' : 'Free'}</span>} open={isOpen('plan')} onToggle={() => toggleSet('plan')}>
         {planMsg && <div className="muted" style={{ fontSize: 13, margin: '4px 2px 8px' }}>{planMsg}</div>}
         {!isPro ? (
           <div style={{ padding: '4px 2px 2px' }}>
@@ -580,7 +593,7 @@ export default function Account() {
       </SetCard>
 
       {/* Data & security */}
-      <SetCard icon="lock" title="Data &amp; security" desc="Your data and where you’re signed in." open={isOpen('data')} onToggle={() => toggleSet('data')}>
+      <SetCard id="data" icon="lock" title="Data &amp; security" desc="Your data and where you’re signed in." open={isOpen('data')} onToggle={() => toggleSet('data')}>
         <div className="tog-row"><span className="sr-ic"><Icon name="log" size={17} /></span>
           <div className="sr-txt"><strong>Export my data</strong><span className="muted">All your bets and settings as JSON</span></div>
           <button className="btn-ghost btn-sm" onClick={exportData}>Export</button>
@@ -592,7 +605,7 @@ export default function Account() {
       </SetCard>
 
       {/* Responsible gambling */}
-      <SetCard icon="target" title="Responsible gambling" desc="Betting should be fun and within your means." open={isOpen('rg')} onToggle={() => toggleSet('rg')}>
+      <SetCard id="rg" icon="target" title="Responsible gambling" desc="Betting should be fun and within your means." open={isOpen('rg')} onToggle={() => toggleSet('rg')}>
         <div className="stack" style={{ gap: 8, marginTop: 4 }}>
           <a className="row spread" href="https://www.begambleaware.org/" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none', color: 'inherit' }}>
             <span style={{ fontWeight: 600 }}>BeGambleAware</span><span className="muted" style={{ fontSize: 13 }}>Advice & support →</span>
