@@ -66,6 +66,9 @@
     <style>
       html, body { margin: 0; background: #0b1120; }
       html { color-scheme: dark; }
+      /* Real, in-flow dark content under the status bar while the app starts. With only a fixed
+         splash and an empty page, iOS finds nothing behind the status bar and tints it pale. */
+      #root.boot-bg { min-height: 100vh; min-height: 100dvh; background: #0b1120; }
       #boot {
         position: fixed; inset: 0; z-index: 9999;
         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
@@ -98,7 +101,7 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root" class="boot-bg"></div>
     <!-- Boot splash lives OUTSIDE #root so mounting React never removes it; it
          stays on top until the first screen is ready, then fades out (boot.js). -->
     <div id="boot">

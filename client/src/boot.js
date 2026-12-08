@@ -9,6 +9,9 @@ export function markAppReady() {
   if (done) return;
   done = true;
   const el = typeof document !== 'undefined' && document.getElementById('boot');
+  // The app is up: its own screens now provide the background, so drop the start-up one
+  // (it would otherwise stay dark behind a light theme).
+  if (typeof document !== 'undefined') setTimeout(() => document.getElementById('root')?.classList.remove('boot-bg'), 450);
   if (!el) return;
   // Fade out, then remove so it doesn't intercept taps.
   requestAnimationFrame(() => {
