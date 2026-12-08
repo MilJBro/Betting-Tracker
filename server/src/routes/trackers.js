@@ -38,16 +38,18 @@ router.put('/:id', (req, res) => {
   res.json({ tracker: getTracker(req.userId, t.id) });
 });
 
-// Delete a tracker and its bets. Refuse to remove the last one.
+// Delete a tracker and its bets. Deleting your only tracker is allowed: the app always
+// needs one to log into, so a fresh empty "My bets" tracker takes its place.
 router.delete('/:id', (req, res) => {
   const t = getTracker(req.userId, req.params.id);
   if (!t) return res.status(404).json({ error: 'Tracker not found' });
-  if (countTrackers(req.userId) <= 1) {
-    return res.status(400).json({ error: 'You need at least one tracker.' });
-  }
   db.prepare('DELETE FROM bets WHERE tracker_id = ? AND user_id = ?').run(t.id, req.userId);
   db.prepare('DELETE FROM trackers WHERE id = ? AND user_id = ?').run(t.id, req.userId);
-  res.json({ ok: true });
+  // A share page that pointed at it falls back to the default tracker.
+  db.prepare('UPDATE shares SET tracker_id = NULL WHERE user_id = ? AND tracker_id = ?').run(req.userId, t.id);
+  const replaced = countTrackers(req.userId) === 0;
+  if (replaced) ensureDefaultTracker(req.userId);
+  res.json({ ok: true, replaced });
 });
 
 export default router;

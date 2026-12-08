@@ -103,3 +103,18 @@ test('owner can hide an account from the community', async () => {
   const row = (await call('/api/admin/users', { token: boss.token })).j.users.find((u) => u.username === 'badname');
   assert.equal(row.blocked, true);
 });
+
+test('deleting your only tracker works: its bets go and a fresh empty one takes its place', async () => {
+  const u = await reg('solo');
+  const t1 = (await call('/api/trackers', { token: u.token })).j.trackers;
+  assert.equal(t1.length, 1);
+  await bet(u.token, { selection: 'Gone soon' });
+  const del = await call(`/api/trackers/${t1[0].id}`, { method: 'DELETE', token: u.token });
+  assert.equal(del.s, 200);
+  assert.equal(del.j.replaced, true);
+  const t2 = (await call('/api/trackers', { token: u.token })).j.trackers;
+  assert.equal(t2.length, 1, 'still has one to log into');
+  assert.notEqual(t2[0].id, t1[0].id, 'and it is a new one');
+  assert.equal((await call(`/api/bets?tracker=${t2[0].id}`, { token: u.token })).j.bets.length, 0, 'empty');
+  assert.equal((await call(`/api/trackers/${t1[0].id}`, { method: 'DELETE', token: u.token })).s, 404, 'already gone');
+});

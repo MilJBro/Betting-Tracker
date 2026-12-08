@@ -118,18 +118,12 @@ export default function TrackerBar() {
         <button
           className="btn-danger btn-sm"
           onClick={() => setDelTarget(active)}
-          disabled={busy || trackers.length <= 1}
-          title={trackers.length <= 1 ? 'You need at least one tracker' : ''}
+          disabled={busy}
           style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
         >
           <Icon name="trash" size={15} /> Delete
         </button>
       </div>
-      {trackers.length <= 1 && (
-        <p className="muted" style={{ fontSize: 12, margin: '8px 0 0' }}>
-          You always keep at least one tracker — create another before deleting this one.
-        </p>
-      )}
     </>
   );
 
@@ -231,6 +225,7 @@ export default function TrackerBar() {
             <h2 style={{ margin: '0 0 6px', fontSize: 20 }}>Delete “{delTarget.name}”?</h2>
             <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
               This permanently deletes this tracker and every bet in it. You can’t get it back.
+              {trackers.length <= 1 && ' It’s your only tracker, so you’ll start again with a fresh, empty one.'}
             </p>
             <div className="row" style={{ gap: 10, marginTop: 20 }}>
               <button className="btn-ghost" style={{ flex: 1 }} onClick={() => setDelTarget(null)} disabled={busy}>Cancel</button>
