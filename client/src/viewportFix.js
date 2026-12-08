@@ -1,27 +1,23 @@
 import { isIOS, isStandalone } from './pwa.js';
 
-// The installed iPhone app sometimes gets a layout viewport (what `bottom: 0`,
-// `100vh` and `innerHeight` measure) that doesn't match the real screen: too
-// tall, so the bottom tab bar falls off the screen, or too short, leaving a gap
-// under it. There the real visible height is simply the screen's height, so we
-// use that and publish two numbers for the CSS:
+// The installed iPhone app sometimes gets a layout viewport (what `bottom: 0`, `100vh` and
+// `innerHeight` measure) that doesn't match the real screen. That only happens when the app
+// runs with a see-through status bar (content under it, so the top safe-area inset is > 0):
+// then the real visible height is the screen's height, not what the page reports. We publish
 //   --app-h   the true visible height of the app
 //   --vp-gap  how far the layout viewport's bottom is from the true bottom
-// Bottom-pinned things (tab bar, sheets, toasts) add --vp-gap to their offset.
-// Everywhere else (browsers, desktop) --app-h is just innerHeight and the gap is 0.
+// and bottom-pinned things (tab bar, sheets, toasts) add --vp-gap to their offset.
+// With a solid status bar (the top inset is 0) the page reports the right height, and
+// everywhere else (browsers, desktop) --app-h is just innerHeight and the gap is 0.
 export function setupViewportFix() {
   if (typeof window === 'undefined') return;
   const root = document.documentElement;
-  const pinned = isIOS() && isStandalone();
-  if (pinned) root.classList.add('ios-standalone');
 
-  const trueHeight = () => {
-    if (!pinned) return window.innerHeight;
-    const portrait = window.matchMedia('(orientation: portrait)').matches;
-    const long = Math.max(screen.width, screen.height);
-    const short = Math.min(screen.width, screen.height);
-    return portrait ? long : short;
-  };
+  // How far content extends under the status bar, in px (0 for a solid status bar / browsers).
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;padding-top:env(safe-area-inset-top)';
+  document.body.appendChild(probe);
+  const topInset = () => parseFloat(getComputedStyle(probe).paddingTop) || 0;
 
   const fix = () => {
     try {
@@ -32,7 +28,15 @@ export function setupViewportFix() {
         root.scrollTop = 0;
         document.body.scrollTop = 0;
       }
-      const h = trueHeight();
+      const pinned = isIOS() && isStandalone() && topInset() > 0;
+      root.classList.toggle('ios-standalone', pinned);
+      let h = window.innerHeight;
+      if (pinned) {
+        const portrait = window.matchMedia('(orientation: portrait)').matches;
+        const long = Math.max(screen.width, screen.height);
+        const short = Math.min(screen.width, screen.height);
+        h = portrait ? long : short;
+      }
       if (h > 200) {
         root.style.setProperty('--app-h', `${h}px`);
         root.style.setProperty('--vp-gap', pinned ? `${window.innerHeight - h}px` : '0px');

@@ -309,7 +309,7 @@ html.kb-room body { padding-bottom: 60vh; }
      very top of the screen under the status bar, which was lightly fading the
      top of the logo. A little extra room keeps the logo clear of it. */
   @media (display-mode: standalone) {
-    .tracker-bar { padding-top: calc(20px + env(safe-area-inset-top)); }
+    .tracker-bar { padding-top: calc(10px + env(safe-area-inset-top)); }
   }
   .tb-menu { display: inline-flex; }
   .tb-spacer { display: block; }
