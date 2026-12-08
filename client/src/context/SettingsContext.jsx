@@ -35,7 +35,7 @@ export function applyTheme(theme) {
   // scrollbars match the theme instead of following the phone's own light/dark setting.
   root.style.colorScheme = dark ? 'dark' : 'light';
   document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', dark ? 'dark' : 'light');
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? (theme.background || '#0b1120') : '#f4f6fb');
+  // (the status bar tint follows along: see statusBar.js)
   const fonts = {
     system: '"Manrope", system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
     rounded: '"Nunito", "Segoe UI", system-ui, sans-serif',
