@@ -1451,3 +1451,19 @@ html.ios-standalone .modal-overlay, html.ios-standalone .drawer-overlay { bottom
 html.ios-standalone .toast-host { bottom: calc(100px + env(safe-area-inset-bottom) + var(--vp-gap, 0px)); }
 html.ios-standalone .scan-tip { bottom: calc(160px + env(safe-area-inset-bottom) + var(--vp-gap, 0px)); }
 html.ios-standalone .app-shell { min-height: 0; height: var(--app-h, 100dvh); }
+
+/* First-time pointer at the Scan button on Add a bet. */
+.scan-icon-btn.pulse, .modal:has(.scan-intro) .scan-icon-btn { animation: scanpulse 1.6s ease-out infinite; border-color: var(--primary); color: var(--primary); }
+@keyframes scanpulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 55%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+.scan-intro {
+  position: relative; display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; padding: 12px 13px;
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface-2)); border: 1px solid color-mix(in srgb, var(--primary) 45%, var(--border)); border-radius: 12px;
+}
+.scan-intro::before {
+  content: ''; position: absolute; top: -7px; left: clamp(14px, var(--arrow-x, 60%), calc(100% - 14px)); width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg);
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface-2)); border-left: 1px solid color-mix(in srgb, var(--primary) 45%, var(--border)); border-top: 1px solid color-mix(in srgb, var(--primary) 45%, var(--border));
+}
+.si-text { display: flex; flex-direction: column; gap: 3px; font-size: 13px; line-height: 1.45; color: var(--muted); min-width: 0; flex: 1; }
+.si-text strong { color: var(--text); font-size: 14px; }
+.si-text b { color: var(--primary); }
+@media (prefers-reduced-motion: reduce) { .modal:has(.scan-intro) .scan-icon-btn { animation: none; } }
