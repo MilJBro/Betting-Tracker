@@ -25,9 +25,13 @@ export function setupViewportFix() {
 
   const fix = () => {
     try {
-      window.scrollTo(0, 0);
-      root.scrollTop = 0;
-      document.body.scrollTop = 0;
+      // Only the signed-in app (a pinned, non-scrolling shell) is nudged back to the top.
+      // Long pages (landing, sign-up, blog) scroll normally and must never be yanked.
+      if (document.body.classList.contains('app-view')) {
+        window.scrollTo(0, 0);
+        root.scrollTop = 0;
+        document.body.scrollTop = 0;
+      }
       const h = trueHeight();
       if (h > 200) {
         root.style.setProperty('--app-h', `${h}px`);
