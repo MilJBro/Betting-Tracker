@@ -17,8 +17,9 @@ export function syncStatusBar() {
   if (!meta || typeof document === 'undefined') return;
   const cs = getComputedStyle(document.documentElement);
   const v = (name) => cs.getPropertyValue(name).trim();
-  const showingApp = document.body.classList.contains('app-view') && !document.getElementById('boot');
-  const base = (showingApp ? v('--surface') : v('--bg')) || '#0b1120';
+  const splash = !!document.getElementById('boot'); // the start-up screen is always the dark brand one
+  const showingApp = document.body.classList.contains('app-view') && !splash;
+  const base = splash ? '#0b1120' : (showingApp ? v('--surface') : v('--bg')) || '#0b1120';
   const dim = document.querySelector('.drawer-overlay') ? 0.5 : document.querySelector('.modal-overlay') ? 0.6 : 0;
   const rgb = parseHex(base);
   meta.setAttribute('content', dim && rgb ? toHex(rgb.map((c, i) => c * (1 - dim) + DIM[i] * dim)) : base);
