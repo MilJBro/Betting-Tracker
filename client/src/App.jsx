@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Routes, Route, NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import Logo from './components/Logo.jsx';
 import { markAppReady } from './boot.js';
@@ -20,6 +20,8 @@ import AdminUsers from './pages/AdminUsers.jsx';
 import Pricing from './pages/Pricing.jsx';
 import Community from './pages/Community.jsx';
 import { useCommunityUnread } from './communityUnread.js';
+import InstallGate from './components/InstallGate.jsx';
+import { isStandalone, isIOS, isAndroid, inAppBrowser } from './pwa.js';
 import UsageTracker from './components/UsageTracker.jsx';
 import Share from './pages/Share.jsx';
 import ResetPassword from './pages/ResetPassword.jsx';
@@ -157,7 +159,20 @@ function ShellInner() {
   );
 }
 
+// Show the "add to home screen" step once, right after sign-up, on phones that can do it
+// (not on desktop, not when already installed, not inside X/Instagram's mini-browser).
+function wantsInstallGate() {
+  try {
+    if (localStorage.getItem('bt_install_gate') !== '1') return false;
+  } catch { return false; }
+  return (isIOS() || isAndroid()) && !isStandalone() && !inAppBrowser();
+}
+
 function AppShell() {
+  const [gate, setGate] = useState(wantsInstallGate);
+  if (gate) {
+    return <InstallGate onDone={() => { try { localStorage.removeItem('bt_install_gate'); } catch {} setGate(false); }} />;
+  }
   return (
     <SettingsProvider>
       <ShellInner />
