@@ -21,7 +21,7 @@ router.use(requireAuth);
 
 router.get('/status', (req, res) => {
   if (!telegramEnabled) return res.json({ enabled: false });
-  const link = db.prepare('SELECT name, linked_at, reminders FROM telegram_links WHERE user_id = ?').get(req.userId);
+  const link = db.prepare('SELECT name, linked_at, reminders, auto_add FROM telegram_links WHERE user_id = ?').get(req.userId);
   const since = Date.now() - 30 * 86400000;
   const missed = db.prepare(`SELECT COUNT(*) n FROM telegram_tips WHERE user_id = ? AND status = 'missed' AND created_at > ?`).get(req.userId, since).n;
   res.json({
@@ -30,6 +30,7 @@ router.get('/status', (req, res) => {
     linked: !!link,
     name: link?.name || '',
     reminders: !!link?.reminders,
+    autoAdd: !!link?.auto_add,
     missed,
     ttlHours: config.telegram.tipTtlHours,
   });
@@ -53,6 +54,12 @@ router.post('/reminders', (req, res) => {
   const on = req.body?.on ? 1 : 0;
   db.prepare('UPDATE telegram_links SET reminders = ? WHERE user_id = ?').run(on, req.userId);
   res.json({ reminders: !!on });
+});
+
+router.post('/auto', (req, res) => {
+  const on = req.body?.on ? 1 : 0;
+  db.prepare('UPDATE telegram_links SET auto_add = ? WHERE user_id = ?').run(on, req.userId);
+  res.json({ autoAdd: !!on });
 });
 
 router.get('/missed', (req, res) => {

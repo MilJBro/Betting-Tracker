@@ -81,7 +81,7 @@ const lastPrompt = async (chat, from = 0) => waitFor(() => [...calls].slice(from
 const tipId = (c) => c.reply_markup.inline_keyboard[0][0].callback_data.split(':')[1];
 const reg = async (n) => (await call('/api/auth/register', { method: 'POST', body: { email: `${n}@example.com`, username: n, password: 'correct-horse-9' } })).j;
 
-async function linked(name, chat, settings) {
+async function linked(name, chat, settings, auto = false) {
   const u = await reg(name);
   if (settings) await call('/api/settings', { method: 'PUT', token: u.token, body: settings });
   const link = await call('/api/telegram/link', { method: 'POST', token: u.token });
@@ -90,6 +90,8 @@ async function linked(name, chat, settings) {
   await hook(msg(chat, { text: `/start ${link.j.url.split('start=')[1]}` }));
   await waitFor(async () => true);
   assert.ok(await waitFor(() => calls.find((c) => c.method === 'sendMessage' && c.chat_id === String(chat) && /Connected/.test(c.text))), 'bot confirms the link');
+  assert.equal((await call('/api/telegram/status', { token: u.token })).j.autoAdd, true, 'adding straight away is the default');
+  if (!auto) await call('/api/telegram/auto', { method: 'POST', token: u.token, body: { on: false } }); // most tests below cover the ask-first flow
   return u;
 }
 
@@ -317,4 +319,70 @@ test('answers to stake questions go to the right bet: a reply to its own questio
   const edit = (id) => calls.find((c) => c.method === 'editMessageText' && c.message_id === id && /Tracked/.test(c.text));
   assert.match((await waitFor(() => edit(p1.id))).text, /Stake £5\.00/, 'the first tip got the plain number');
   assert.match((await waitFor(() => edit(p2.id))).text, /Stake £20\.00/, 'the second tip got the reply');
+});
+
+test('by default a tip is added straight away with an Undo button, and Undo removes it', async () => {
+  const u = await linked('autoadd', 680, { defaults: { stake: 10 } }, true);
+  const from = calls.length;
+  await hook(msg(680, { text: 'Arsenal to win at 2.1' }));
+  const added = await waitFor(() => calls.slice(from).find((c) => c.method === 'sendMessage' && c.chat_id === '680' && /Added to Betbooks/.test(c.text || '')));
+  assert.ok(added, 'told it was added');
+  assert.equal(calls.slice(from).some((c) => /Track this bet\?/.test(c.text || '')), false, 'no question');
+  assert.match(added.text, /Arsenal to win/); assert.match(added.text, /Stake £10\.00/);
+  const undo = added.reply_markup.inline_keyboard[0][0];
+  assert.equal(undo.text, '↩️ Undo');
+  let bets;
+  for (let i = 0; i < 50 && !bets?.length; i++) { bets = (await call('/api/bets', { token: u.token })).j.bets; await new Promise((r) => setTimeout(r, 40)); }
+  assert.equal(bets.length, 1); assert.equal(bets[0].status, 'pending'); assert.deepEqual(bets[0].tags, ['telegram']);
+
+  await hook(press(680, undo.callback_data));
+  assert.ok(await waitFor(() => calls.find((c) => c.method === 'editMessageText' && /Removed/.test(c.text))));
+  assert.equal((await call('/api/bets', { token: u.token })).j.bets.length, 0);
+  await hook(press(680, undo.callback_data)); // pressing again is harmless
+  await new Promise((r) => setTimeout(r, 300));
+  assert.ok(calls.find((c) => c.method === 'answerCallbackQuery' && /Already removed/.test(c.text || '')));
+  assert.equal((await call('/api/telegram/missed', { token: u.token })).j.missed.length, 0);
+});
+
+test('automatic adding: several bets are all added, a missing stake is asked once, settled bets cannot be undone, /auto flips the mode', async () => {
+  const u = await linked('autoadd2', 690, { defaults: { stake: 10 } }, true);
+  let from = calls.length;
+  await hook(msg(690, { photo: [{ file_id: 'a' }], caption: 'multi 1.5u 0.25u 0.1u' }));
+  assert.ok(await waitFor(() => calls.slice(from).find((c) => /found 3 separate bets/.test(c.text || '') && !/ask/.test(c.text))));
+  let bets;
+  for (let i = 0; i < 100; i++) { bets = (await call('/api/bets', { token: u.token })).j.bets; if (bets.length === 3) break; await new Promise((r) => setTimeout(r, 50)); }
+  assert.deepEqual(bets.map((b) => b.stake).sort((a, b) => a - b), [1, 2.5, 15]);
+
+  // Settled in the app: Undo must not delete it
+  const added = calls.slice(from).filter((c) => /Added to Betbooks/.test(c.text || ''));
+  assert.equal(added.length, 3);
+  const firstUndo = added[0].reply_markup.inline_keyboard[0][0].callback_data;
+  const target = bets.find((b) => added[0].text.includes(b.selection));
+  await call(`/api/bets/${target.id}`, { method: 'PUT', token: u.token, body: { status: 'lost', payout: 0 } });
+  await hook(press(690, firstUndo));
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal((await call('/api/bets', { token: u.token })).j.bets.length, 3);
+  assert.ok(calls.find((c) => c.method === 'answerCallbackQuery' && /already settled/.test(c.text || '')));
+
+  // /auto off -> asks first; /auto on -> straight in
+  await hook(msg(690, { text: '/auto off' }));
+  assert.ok(await waitFor(() => calls.find((c) => c.chat_id === '690' && /ask “Track this bet/.test(c.text || ''))));
+  assert.equal((await call('/api/telegram/status', { token: u.token })).j.autoAdd, false);
+  from = calls.length;
+  await hook(msg(690, { text: 'Arsenal to win at 2.1' }));
+  assert.ok(await lastPrompt(690, from), 'asks again when switched off');
+  await hook(msg(690, { text: '/auto on' }));
+  assert.equal((await call('/api/telegram/auto', { method: 'POST', token: u.token, body: { on: true } })).j.autoAdd, true);
+});
+
+test('automatic adding with nothing to size the stake by asks for it, then adds with an Undo', async () => {
+  const u = await linked('autostake', 695, null, true); // no default stake
+  const from = calls.length;
+  await hook(msg(695, { text: 'Arsenal to win at 2.1' }));
+  assert.ok(await waitFor(() => calls.slice(from).find((c) => c.chat_id === '695' && /What stake/.test(c.text || ''))));
+  assert.equal((await call('/api/bets', { token: u.token })).j.bets.length, 0, 'not added until it has a stake');
+  await hook(msg(695, { text: '12' }));
+  const added = await waitFor(() => calls.slice(from).find((c) => c.chat_id === '695' && /Added to Betbooks/.test(c.text || '') && /£12\.00/.test(c.text)));
+  assert.ok(added); assert.ok(added.reply_markup.inline_keyboard[0][0].callback_data.startsWith('u:'));
+  assert.equal((await call('/api/bets', { token: u.token })).j.bets[0].stake, 12);
 });

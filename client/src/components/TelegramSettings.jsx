@@ -38,6 +38,11 @@ export default function TelegramSettings({ onChange }) {
     try { await api.post('/telegram/reminders', { on }); }
     catch (e) { setSt((x) => ({ ...x, reminders: !on })); toast(e.message, 'error'); }
   }
+  async function setAuto(on) {
+    setSt((x) => ({ ...x, autoAdd: on }));
+    try { await api.post('/telegram/auto', { on }); }
+    catch (e) { setSt((x) => ({ ...x, autoAdd: !on })); toast(e.message, 'error'); }
+  }
   async function dismiss(id) {
     setMissed((l) => l.filter((m) => m.id !== id));
     api.del(`/telegram/missed/${id}`).then(load).catch(() => {});
@@ -50,7 +55,7 @@ export default function TelegramSettings({ onChange }) {
     return (
       <>
         <p className="muted" style={{ marginTop: 0, fontSize: 13, lineHeight: 1.5 }}>
-          Forward a tip, or a screenshot of a bet, to the Betbooks bot on Telegram. It asks “Track this bet?” and one tap on Yes adds it here as a pending bet.
+          Forward a tip, or a screenshot of a bet, to the Betbooks bot on Telegram. The bot adds it here as a pending bet, with an Undo button if it read it wrongly.
         </p>
         {url
           ? <a className="btn-primary" href={url} target="_blank" rel="noreferrer" style={{ display: 'inline-block', padding: '11px 18px', borderRadius: 'var(--radius-sm)', fontWeight: 800, textDecoration: 'none' }}>Open Telegram to connect</a>
@@ -73,9 +78,18 @@ export default function TelegramSettings({ onChange }) {
         In a group chat? Add the bot to the group (if the group allows it) and reply to any tip with <b>/track</b>. The question comes to you privately.
       </p>
       <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, margin: '0 0 14px' }}>
-        Tap <b>Yes</b> to track a tip or <b>No</b> to skip it. If a post has several bets with their own unit sizes, each is asked about separately and sized in your units. Tips you don’t answer within {st.ttlHours} hour{st.ttlHours === 1 ? '' : 's'} are logged as not placed and show up below.
+        {st.autoAdd
+          ? <>Tips you send are added straight away. Tap <b>Undo</b> on any the bot read wrongly.</>
+          : <>Tap <b>Yes</b> to track a tip or <b>No</b> to skip it. Tips you don’t answer within {st.ttlHours} hour{st.ttlHours === 1 ? '' : 's'} are logged as not placed and show up below.</>}
+        {' '}If a post has several bets with their own unit sizes, each is added separately and sized in your units.
       </p>
 
+      <Toggle
+        label="Add tips automatically"
+        description="On: bets go straight in, with an Undo button. Off: the bot asks “Track this bet?” first."
+        checked={st.autoAdd}
+        onChange={setAuto}
+      />
       <Toggle
         label="Settle reminders"
         description="Ask me in Telegram to settle bets I tracked from Telegram once they're still open, with Won, Lost and Void buttons."
@@ -83,9 +97,9 @@ export default function TelegramSettings({ onChange }) {
         onChange={setReminders}
       />
 
-      <div className="set-subhead" style={{ marginTop: 14 }}>Missed tips<span className="muted">Not placed, so they aren’t in your stats</span></div>
+      {(missed.length > 0 || !st.autoAdd) && <div className="set-subhead" style={{ marginTop: 14 }}>Missed tips<span className="muted">Not placed, so they aren’t in your stats</span></div>}
       {missed.length === 0
-        ? <p className="muted" style={{ fontSize: 13, margin: '6px 0 0' }}>Nothing missed. Nice work.</p>
+        ? (st.autoAdd ? null : <p className="muted" style={{ fontSize: 13, margin: '6px 0 0' }}>Nothing missed. Nice work.</p>)
         : (
           <div className="tg-missed">
             {missed.map((m) => (
