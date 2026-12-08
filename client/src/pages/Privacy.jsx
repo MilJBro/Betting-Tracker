@@ -59,6 +59,12 @@ export default function Privacy() {
         If you turn on a public share page, only the information you choose to reveal is made
         visible via a link you control. You can disable it at any time in your settings.
       </p>
+      <p>
+        If you also choose “List me in the community”, your display name and the stats you chose to
+        share appear in the Community directory for other signed-in users, who can follow you and see
+        your recent bets if you have that switched on. This is off unless you turn it on, and
+        stopping sharing or switching it off removes you straight away. We never show your email address.
+      </p>
 
       <h2>7. Keeping your data</h2>
       <p>

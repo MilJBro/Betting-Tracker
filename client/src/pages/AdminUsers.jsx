@@ -143,6 +143,14 @@ export default function AdminUsers() {
 
   if (user && !user.isAdmin) return <Navigate to="/" replace />;
 
+  async function toggleBlock(u) {
+    try {
+      const d = await api.post(`/admin/users/${u.id}/community-block`, { blocked: !u.blocked });
+      setUsers((list) => list.map((x) => (x.id === u.id ? { ...x, blocked: d.blocked, listed: d.blocked ? false : x.listed } : x)));
+      toast(d.blocked ? `Hid ${u.username} from the community` : `${u.username} can use the community again`);
+    } catch (e) { toast(e.message || 'Could not update', 'error'); }
+  }
+
   const begin = (id) => { setOpen(id); setTyped(''); setRowErr(''); };
   async function remove(u) {
     setBusy(true); setRowErr('');
@@ -197,7 +205,13 @@ export default function AdminUsers() {
                   <div className="user-meta">
                     Joined {joined(u.createdAt)} · {u.bets} bet{u.bets === 1 ? '' : 's'} · {u.paying ? 'Paying (Pro)' : u.plan === 'pro' ? 'Pro' : 'Free'}
                     {u.source ? ` · from ${u.source}` : ''} · last seen {ago(u.lastSeen)}
+                    {u.blocked ? ' · hidden from community' : u.listed ? ` · in community (${u.followers} follower${u.followers === 1 ? '' : 's'})` : u.shared ? ' · share page on' : ''}
                   </div>
+                  {(u.shared || u.blocked) && !u.owner && (
+                    <button type="button" className="btn-ghost btn-sm" style={{ marginTop: 8 }} onClick={() => toggleBlock(u)}>
+                      {u.blocked ? 'Allow in community' : 'Hide from community'}
+                    </button>
+                  )}
                 </div>
                 {!u.owner && !u.you && open !== u.id && (
                   <button type="button" className="btn-ghost btn-sm user-del" onClick={() => begin(u.id)}>Delete</button>

@@ -517,7 +517,11 @@ router.get('/users', (req, res) => {
   const rows = all(
     `SELECT u.id, u.email, u.username, u.created_at, u.plan, u.sub_status, u.signup_source,
             (SELECT COUNT(*) FROM bets b WHERE b.user_id = u.id) AS bets,
-            (SELECT MAX(e.ts) FROM analytics_events e WHERE e.user_id = u.id) AS last_seen
+            (SELECT MAX(e.ts) FROM analytics_events e WHERE e.user_id = u.id) AS last_seen,
+            (SELECT COUNT(*) FROM shares s WHERE s.user_id = u.id AND s.enabled = 1) AS shared,
+            (SELECT s.listed FROM shares s WHERE s.user_id = u.id) AS listed,
+            (SELECT s.blocked FROM shares s WHERE s.user_id = u.id) AS blocked,
+            (SELECT COUNT(*) FROM follows f WHERE f.followed_id = u.id) AS followers
        FROM users u ORDER BY u.created_at DESC`
   );
   res.json({
@@ -533,8 +537,23 @@ router.get('/users', (req, res) => {
       lastSeen: u.last_seen || null,
       owner: isAdminEmail(u.email),
       you: u.id === req.userId,
+      shared: !!u.shared,
+      listed: !!u.listed,
+      blocked: !!u.blocked,
+      followers: u.followers,
     })),
   });
+});
+
+// Moderation: hide an account from the community (directory, follow, feed) if its
+// public name or page is unsuitable. Its share link stops working too.
+router.post('/users/:id/community-block', (req, res) => {
+  const share = one('SELECT public_id FROM shares WHERE user_id = ?', req.params.id);
+  if (!share) return res.status(404).json({ error: 'That account has no share page.' });
+  const blocked = req.body?.blocked ? 1 : 0;
+  db.prepare('UPDATE shares SET blocked = ?, listed = CASE WHEN ? = 1 THEN 0 ELSE listed END WHERE user_id = ?')
+    .run(blocked, blocked, req.params.id);
+  res.json({ blocked: !!blocked });
 });
 
 // Permanently delete one account: stops any Stripe subscription first, then removes

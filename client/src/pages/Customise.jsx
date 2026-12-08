@@ -54,6 +54,13 @@ export default function Customise() {
       toast('Sharing turned off');
     } catch (e) { toast(e.message, 'error'); }
   }
+  async function setListed(v) {
+    try {
+      const d = await api.post('/share/listing', { listed: v });
+      setShare((s) => ({ ...s, listed: d.listed }));
+      toast(d.listed ? 'You’re listed in the community' : 'Removed from the community list');
+    } catch (e) { toast(e.message, 'error'); }
+  }
   const shareUrl = share?.publicId ? `${window.location.origin}/share/${share.publicId}` : '';
   function copyLink() {
     navigator.clipboard?.writeText(shareUrl);
@@ -217,6 +224,14 @@ export default function Customise() {
                 <button className="btn-primary btn-sm" onClick={copyLink}>{copied ? 'Copied!' : 'Copy'}</button>
                 <a className="btn-ghost btn-sm" href={shareUrl} target="_blank" rel="noreferrer" style={{ display: 'inline-block' }}>Open</a>
                 <button className="btn-danger btn-sm" onClick={disableShare}>Stop sharing</button>
+              </div>
+              <div style={{ marginTop: 14 }}>
+                <Toggle
+                  label="List me in the community"
+                  description="Appear in the Community directory so other users can find and follow you. Followers see your recent bets if “Show recent bets” is on."
+                  checked={!!share.listed}
+                  onChange={setListed}
+                />
               </div>
             </>
           ) : (

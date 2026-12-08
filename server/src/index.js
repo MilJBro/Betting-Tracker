@@ -18,6 +18,7 @@ import { stripeWebhook } from './routes/stripeWebhook.js';
 import trackerRoutes from './routes/trackers.js';
 import settingsRoutes from './routes/settings.js';
 import shareRoutes from './routes/share.js';
+import communityRoutes from './routes/community.js';
 import trackRoutes from './routes/track.js';
 import adminRoutes from './routes/admin.js';
 import unsubscribeRoutes from './routes/unsubscribe.js';
@@ -107,6 +108,7 @@ app.use('/api/plan', planRoutes);
 app.use('/api/billing', billingRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/share', shareRoutes);
+app.use('/api/community', communityRoutes);
 
 // Usage tracking beacon — high-frequency (a heartbeat per open tab), so give it
 // a generous but bounded rate limit to blunt abuse.
