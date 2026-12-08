@@ -65,26 +65,48 @@
     <!-- Instant branded splash: shown before any JS/CSS parses so the app never
          flashes a blank white screen. Styled to match the React .splash, which
          takes over seamlessly once the app mounts. -->
+    <!-- Apply the user's saved theme before anything paints, so a light-theme user never sees the dark
+         start-up colours flash first. applyTheme() (src/context/SettingsContext.jsx) keeps 'bt_theme' up to
+         date; the values here mirror it. Without a saved theme everything stays dark. -->
+    <script>
+      (function () {
+        try {
+          var t = JSON.parse(localStorage.getItem('bt_theme') || 'null');
+          if (!t) return;
+          var d = t.mode !== 'light', r = document.documentElement, s = r.style;
+          s.setProperty('--primary', t.primary); s.setProperty('--accent', t.accent || t.primary);
+          s.setProperty('--bg', d ? (t.background || '#0b1120') : '#f4f6fb');
+          s.setProperty('--surface', d ? (t.surface || '#111a2e') : '#ffffff');
+          s.setProperty('--surface-2', d ? '#0d1626' : '#eef1f7');
+          s.setProperty('--text', d ? '#e6edf7' : '#131722');
+          s.setProperty('--muted', d ? '#8a97ab' : '#5b6675');
+          s.setProperty('--border', d ? '#20304d' : '#dde3ec');
+          r.setAttribute('data-mode', d ? 'dark' : 'light');
+          s.colorScheme = d ? 'dark' : 'light';
+          var m = document.querySelector('meta[name="color-scheme"]'); if (m) m.setAttribute('content', d ? 'dark' : 'light');
+        } catch (e) {}
+      })();
+    </script>
     <style>
-      html, body { margin: 0; background: #0b1120; }
+      html, body { margin: 0; background: var(--bg, #0b1120); }
       html { color-scheme: dark; }
-      /* Real, in-flow dark content under the status bar while the app starts. With only a fixed
+      /* Real, in-flow content under the status bar while the app starts. With only a fixed
          splash and an empty page, iOS finds nothing behind the status bar and tints it pale. */
-      #root.boot-bg { min-height: 100vh; min-height: 100dvh; background: #0b1120; }
+      #root.boot-bg { min-height: 100vh; min-height: 100dvh; background: var(--bg, #0b1120); }
       #boot {
         position: fixed; inset: 0; z-index: 9999;
         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
-        background: #0b1120;
+        background: var(--bg, #0b1120);
         font-family: 'Sora', system-ui, -apple-system, sans-serif;
         transition: opacity 0.4s ease;
       }
       #boot.boot-hide { opacity: 0; pointer-events: none; }
-      #boot .bmark { color: #22c55e; display: flex; }
-      #boot .bword { font-weight: 800; font-size: 27px; letter-spacing: -0.02em; color: #f8fafc; }
-      #boot .bword b { color: #22c55e; font-weight: 800; }
-      #boot .bbar { width: 116px; height: 3px; border-radius: 3px; overflow: hidden; background: rgba(255,255,255,0.14); }
+      #boot .bmark { color: var(--primary, #22c55e); display: flex; }
+      #boot .bword { font-weight: 800; font-size: 27px; letter-spacing: -0.02em; color: var(--text, #f8fafc); }
+      #boot .bword b { color: var(--primary, #22c55e); font-weight: 800; }
+      #boot .bbar { width: 116px; height: 3px; border-radius: 3px; overflow: hidden; background: var(--border, rgba(255,255,255,0.14)); }
       #boot .bbar::after {
-        content: ''; display: block; width: 38%; height: 100%; border-radius: 3px; background: #22c55e;
+        content: ''; display: block; width: 38%; height: 100%; border-radius: 3px; background: var(--primary, #22c55e);
         animation: boot-slide 1.05s ease-in-out infinite;
       }
       @keyframes boot-slide { 0% { transform: translateX(-120%); } 100% { transform: translateX(360%); } }

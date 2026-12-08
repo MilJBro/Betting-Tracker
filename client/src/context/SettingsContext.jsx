@@ -7,6 +7,17 @@ const SettingsContext = createContext(null);
 
 // Push the active theme into CSS custom properties so the whole UI recolours
 // live as the user tweaks their dashboard.
+// Remember the user's theme so the next launch can paint it before the app has loaded (see the
+// inline script in index.html). Only the signed-in user's own settings go through here, never
+// the fixed theme a public share page uses.
+function rememberTheme(theme) {
+  try {
+    localStorage.setItem('bt_theme', JSON.stringify({
+      mode: theme.mode, primary: theme.primary, accent: theme.accent, background: theme.background, surface: theme.surface,
+    }));
+  } catch { /* storage blocked: the next launch just starts dark */ }
+}
+
 export function applyTheme(theme) {
   if (!theme) return;
   const root = document.documentElement;
@@ -79,6 +90,7 @@ export function SettingsProvider({ children }) {
           const theme = resolveTheme(d.settings);
           setSettings({ ...d.settings, theme });
           applyTheme(theme);
+          rememberTheme(theme);
           return;
         } catch {
           if (cancelled) return;
@@ -96,6 +108,7 @@ export function SettingsProvider({ children }) {
     const stored = { ...next, theme };
     setSettings(stored);
     applyTheme(theme);
+    rememberTheme(theme);
     const d = await api.put('/settings', { settings: stored });
     const t2 = resolveTheme(d.settings);
     setSettings({ ...d.settings, theme: t2 });
