@@ -1201,11 +1201,13 @@ tr.row-selected > td { background: color-mix(in srgb, var(--primary) 10%, transp
 
   /* Modals dock to the bottom as sheets on mobile. */
   /* Keep tall sheets (e.g. Add a bet with Edit fields open) from sliding under the status bar, so their header and Close button stay reachable. */
-  .modal-overlay { padding: env(safe-area-inset-top) 0 0; }
-  /* Bottom sheet: margin-top:auto pins it to the bottom when it fits, and
-     collapses to 0 when it's taller than the viewport so the overlay scrolls
-     it from the top (reaching the Add button). */
-  .modal { max-width: 100%; border-radius: 20px 20px 0 0; margin: auto auto 0; animation: sheetup 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); }
+  .modal-overlay { padding: env(safe-area-inset-top) 0 0; overflow: hidden; align-items: flex-end; }
+  /* The sheet scrolls inside itself instead of the whole overlay sliding around, so
+     the dimmed app behind never shows through above or below it when you scroll or bounce. */
+  .modal:not(.checkout-modal) { max-height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  /* Bottom sheet: pinned to the bottom of the screen; when taller than the screen it
+     scrolls inside itself (see above), so the Add button is always reachable. */
+  .modal { max-width: 100%; border-radius: 20px 20px 0 0; margin: 0 auto; animation: sheetup 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); }
   @keyframes sheetup { from { transform: translateY(100%); } to { transform: none; } }
   /* Installed app: the sheets' bottom buttons (Clear / Cancel / Add bet) sat
      right on top of the iPhone home bar, so give them a little more room. */
