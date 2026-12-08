@@ -1,0 +1,205 @@
+// The Telegram bot: link an account, send a tip, answer Track this bet?, and what
+// happens to tips nobody answers. Telegram and the AI are both faked by one local server.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const PORT = 7100 + Math.floor(Math.random() * 200);
+const FAKE = PORT + 300;
+const BASE = `http://127.0.0.1:${PORT}`;
+const dir = mkdtempSync(join(tmpdir(), 'betbooks-tg-'));
+const SECRET = 'test-webhook-secret';
+const calls = []; // every Telegram API call the app made
+const aiSeen = []; // what the AI was asked
+let msgId = 100;
+let fake, server;
+
+const tipJson = (odds) => JSON.stringify({
+  selection: 'Arsenal to win', event: 'Arsenal v Chelsea', sport: 'Football', bet_type: 'Single',
+  parts: [{ type: 'single', odds, event: 'Arsenal v Chelsea', sport: 'Football', selections: ['Arsenal to win'] }],
+  stake: 0, odds, status: 'pending', confidence: 0.9,
+});
+
+before(async () => {
+  fake = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => (body += c));
+    req.on('end', () => {
+      const send = (o) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(o)); };
+      if (req.url.startsWith('/file/')) { res.setHeader('content-type', 'image/jpeg'); return res.end(Buffer.from('fakejpeg')); }
+      if (req.url.startsWith('/v1/messages')) {
+        const j = JSON.parse(body || '{}');
+        const parts = j.messages?.[0]?.content || [];
+        const text = parts.filter((p) => p.type === 'text').map((p) => p.text).join(' ');
+        aiSeen.push({ text, images: parts.filter((p) => p.type === 'image').length });
+        const out = /no bet here/i.test(text) ? JSON.stringify({ selection: '', parts: [], odds: 0, confidence: 0 })
+          : /noodds/i.test(text) ? tipJson(0) : tipJson(2.1);
+        return send({ id: 'msg_1', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'text', text: out }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } });
+      }
+      const m = req.url.match(/^\/bottok\/(\w+)/);
+      const method = m?.[1];
+      const payload = body ? JSON.parse(body) : {};
+      calls.push({ method, ...payload });
+      if (method === 'getMe') return send({ ok: true, result: { username: 'BetbooksTestBot' } });
+      if (method === 'sendMessage') return send({ ok: true, result: { message_id: ++msgId } });
+      if (method === 'getFile') return send({ ok: true, result: { file_path: 'photos/a.jpg', file_size: 8 } });
+      send({ ok: true, result: true });
+    });
+  });
+  await new Promise((r) => fake.listen(FAKE, '127.0.0.1', r));
+  server = spawn(process.execPath, ['src/index.js'], {
+    env: {
+      ...process.env, PORT: String(PORT), DB_PATH: join(dir, 't.db'), JWT_SECRET: 'test-secret-not-real-0123456789', NODE_ENV: 'development',
+      TELEGRAM_BOT_TOKEN: 'tok', TELEGRAM_API_BASE: `http://127.0.0.1:${FAKE}`, TELEGRAM_WEBHOOK_SECRET: SECRET,
+      TELEGRAM_TIP_TTL_HOURS: '0.001', TELEGRAM_SWEEP_MS: '400',
+      ANTHROPIC_API_KEY: 'k', ANTHROPIC_BASE_URL: `http://127.0.0.1:${FAKE}`,
+    },
+    stdio: 'ignore',
+  });
+  for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE + '/api/health')).ok) break; } catch {} await new Promise((r) => setTimeout(r, 100)); }
+});
+after(() => { server?.kill(); fake?.close(); rmSync(dir, { recursive: true, force: true }); });
+
+const call = async (path, { method = 'GET', body, token } = {}) => {
+  const r = await fetch(BASE + path, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  return { s: r.status, j: await r.json().catch(() => ({})) };
+};
+let upd = 1;
+const hook = (update, secret = SECRET) => fetch(BASE + '/api/telegram/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': secret }, body: JSON.stringify({ update_id: upd++, ...update }) });
+const msg = (chat, extra) => ({ message: { chat: { id: chat, type: 'private' }, from: { first_name: 'Sam' }, ...extra } });
+const press = (chat, data) => ({ callback_query: { id: 'cb' + upd, data, message: { chat: { id: chat }, message_id: 1 } } });
+const waitFor = async (fn, ms = 4000) => { const t = Date.now(); while (Date.now() - t < ms) { const v = fn(); if (v) return v; await new Promise((r) => setTimeout(r, 40)); } return null; };
+const lastPrompt = async (chat, from = 0) => waitFor(() => [...calls].slice(from).reverse().find((c) => c.method === 'sendMessage' && c.chat_id === String(chat) && c.reply_markup));
+const tipId = (c) => c.reply_markup.inline_keyboard[0][0].callback_data.split(':')[1];
+const reg = async (n) => (await call('/api/auth/register', { method: 'POST', body: { email: `${n}@example.com`, username: n, password: 'correct-horse-9' } })).j;
+
+async function linked(name, chat, settings) {
+  const u = await reg(name);
+  if (settings) await call('/api/settings', { method: 'PUT', token: u.token, body: settings });
+  const link = await call('/api/telegram/link', { method: 'POST', token: u.token });
+  assert.equal(link.s, 200);
+  assert.match(link.j.url, /^https:\/\/t\.me\/BetbooksTestBot\?start=/);
+  await hook(msg(chat, { text: `/start ${link.j.url.split('start=')[1]}` }));
+  await waitFor(async () => true);
+  assert.ok(await waitFor(() => calls.find((c) => c.method === 'sendMessage' && c.chat_id === String(chat) && /Connected/.test(c.text))), 'bot confirms the link');
+  return u;
+}
+
+test('webhook rejects anyone without Telegram\'s secret, and the account links with a one-time code', async () => {
+  assert.equal((await hook(msg(1, { text: 'hi' }), 'wrong')).status, 401);
+  assert.ok(await waitFor(async () => (await call('/api/auth/me')).s === 401));
+  const u = await reg('linker');
+  const st = await waitFor(async () => { const r = await call('/api/telegram/status', { token: u.token }); return r.j.bot ? r.j : null; }) ;
+  const status = (await call('/api/telegram/status', { token: u.token })).j;
+  assert.equal(status.enabled, true); assert.equal(status.linked, false);
+  const link = (await call('/api/telegram/link', { method: 'POST', token: u.token })).j;
+  const code = link.url.split('start=')[1];
+  await hook(msg(501, { text: '/start nonsense' }));
+  assert.ok(await waitFor(() => calls.find((c) => c.chat_id === '501' && /expired/.test(c.text))));
+  await hook(msg(501, { text: `/start ${code}` }));
+  assert.ok(await waitFor(() => calls.find((c) => c.chat_id === '501' && /Connected/.test(c.text))));
+  assert.equal((await call('/api/telegram/status', { token: u.token })).j.linked, true);
+  await hook(msg(501, { text: `/start ${code}` })); // the code only works once
+  assert.ok(await waitFor(() => calls.filter((c) => c.chat_id === '501' && /expired/.test(c.text)).length === 2));
+});
+
+test('a tip asks "Track this bet?"; Yes adds a pending bet with the default stake, No adds nothing', async () => {
+  const u = await linked('yesno', 600, { defaults: { stake: 10 } });
+  await hook(msg(600, { text: 'Arsenal to win at 2.1, big one' }));
+  const p = await lastPrompt(600);
+  assert.ok(p, 'prompt sent');
+  assert.match(p.text, /Track this bet\?/); assert.match(p.text, /Arsenal to win/); assert.match(p.text, /Odds 2\.1/); assert.match(p.text, /Stake £10\.00/);
+  assert.equal(p.reply_markup.inline_keyboard[0].length, 2);
+  assert.equal((await call('/api/bets', { token: u.token })).j.bets.length, 0, 'nothing added before the answer');
+
+  await hook(press(600, `y:${tipId(p)}`));
+  const bet = await waitFor(async () => null) ?? await (async () => { for (let i = 0; i < 50; i++) { const b = (await call('/api/bets', { token: u.token })).j.bets; if (b.length) return b[0]; await new Promise((r) => setTimeout(r, 40)); } })();
+  assert.equal(bet.selection, 'Arsenal to win'); assert.equal(bet.status, 'pending'); assert.equal(bet.stake, 10); assert.equal(bet.odds, 2.1);
+  assert.deepEqual(bet.tags, ['telegram']);
+  assert.ok(await waitFor(() => calls.find((c) => c.method === 'editMessageText' && /Tracked/.test(c.text))));
+  await hook(press(600, `y:${tipId(p)}`)); // pressing again doesn't add a second one
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal((await call('/api/bets', { token: u.token })).j.bets.length, 1);
+
+  const from = calls.length;
+  await hook(msg(600, { text: 'Chelsea to win at 2.1' }));
+  const p2 = await lastPrompt(600, from);
+  await hook(press(600, `n:${tipId(p2)}`));
+  assert.ok(await waitFor(() => calls.find((c) => c.method === 'editMessageText' && /Not tracked/.test(c.text) && !/no answer/.test(c.text))));
+  assert.equal((await call('/api/bets', { token: u.token })).j.bets.length, 1, 'No adds nothing');
+  assert.equal((await call('/api/telegram/missed', { token: u.token })).j.missed.length, 0, 'a No is not a missed tip');
+});
+
+test('unanswered tips are logged as not placed, shown to the user, and cannot be answered late', async () => {
+  const u = await linked('misser', 610, { defaults: { stake: 5 } });
+  const from = calls.length;
+  await hook(msg(610, { text: 'Arsenal to win at 2.1' }));
+  const p = await lastPrompt(610, from);
+  const missed = await waitFor(async () => { const r = (await call('/api/telegram/missed', { token: u.token })).j.missed; return r.length ? r : null; }, 6000)
+    ?? await (async () => { for (let i = 0; i < 100; i++) { const r = (await call('/api/telegram/missed', { token: u.token })).j.missed; if (r.length) return r; await new Promise((r2) => setTimeout(r2, 80)); } return []; })();
+  assert.equal(missed.length, 1);
+  assert.equal(missed[0].selection, 'Arsenal to win'); assert.equal(missed[0].odds, 2.1);
+  assert.equal((await call('/api/telegram/status', { token: u.token })).j.missed, 1);
+  assert.equal((await call('/api/bets', { token: u.token })).j.bets.length, 0, 'not placed means not tracked');
+  assert.ok(await waitFor(() => calls.find((c) => c.method === 'editMessageText' && /no answer in time/.test(c.text))));
+  assert.ok(await waitFor(() => calls.find((c) => c.chat_id === '610' && /went unanswered/.test(c.text || ''))), 'the chat is told');
+
+  await hook(press(610, `y:${tipId(p)}`)); // too late
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal((await call('/api/bets', { token: u.token })).j.bets.length, 0);
+  assert.ok(calls.find((c) => c.method === 'answerCallbackQuery' && /Too late/.test(c.text || '')));
+
+  await hook(msg(610, { text: '/missed' }));
+  assert.ok(await waitFor(() => calls.find((c) => c.chat_id === '610' && /Arsenal to win @ 2\.1/.test(c.text || ''))));
+  const id = missed[0].id;
+  await call(`/api/telegram/missed/${id}`, { method: 'DELETE', token: u.token });
+  assert.equal((await call('/api/telegram/missed', { token: u.token })).j.missed.length, 0);
+});
+
+test('missing odds or stake are asked for after Yes', async () => {
+  const u = await linked('asker', 620); // no default stake
+  // The TTL is short in tests, so answer quickly.
+  const from = calls.length;
+  await hook(msg(620, { text: 'noodds Arsenal to win' }));
+  const p = await lastPrompt(620, from);
+  assert.match(p.text, /Odds: not given/); assert.match(p.text, /Stake: not set/);
+  await hook(press(620, `y:${tipId(p)}`));
+  assert.ok(await waitFor(() => calls.find((c) => c.chat_id === '620' && /What odds/.test(c.text || ''))));
+  await hook(msg(620, { text: '5/2' }));
+  assert.ok(await waitFor(() => calls.find((c) => c.chat_id === '620' && /What stake/.test(c.text || ''))));
+  await hook(msg(620, { text: '£25' }));
+  let bet;
+  for (let i = 0; i < 60 && !bet; i++) { bet = (await call('/api/bets', { token: u.token })).j.bets[0]; await new Promise((r) => setTimeout(r, 40)); }
+  assert.ok(bet, 'tracked once both were given');
+  assert.equal(bet.odds, 3.5); assert.equal(bet.stake, 25);
+});
+
+test('screenshots are read, non-tips are declined politely, strangers are told to connect, and other chats cannot press the buttons', async () => {
+  const u = await linked('photog', 630, { defaults: { stake: 10 } });
+  const before = aiSeen.length;
+  await hook(msg(630, { photo: [{ file_id: 'small' }, { file_id: 'big' }], caption: '' }));
+  assert.ok(await lastPrompt(630));
+  assert.ok(calls.find((c) => c.method === 'getFile' && c.file_id === 'big'), 'the largest size is used');
+  assert.equal(aiSeen[before].images, 1);
+
+  const from = calls.length;
+  await hook(msg(630, { text: 'no bet here, just chatting' }));
+  assert.ok(await waitFor(() => calls.slice(from).find((c) => c.chat_id === '630' && /couldn’t find a bet/.test(c.text || ''))));
+
+  await hook(msg(999, { text: 'Arsenal to win' }));
+  assert.ok(await waitFor(() => calls.find((c) => c.chat_id === '999' && /connect/i.test(c.text || ''))));
+
+  const p = await lastPrompt(630);
+  await hook(press(777, `y:${tipId(p)}`)); // someone else's chat
+  await new Promise((r) => setTimeout(r, 300));
+  assert.ok(calls.find((c) => c.method === 'answerCallbackQuery' && /no longer available/.test(c.text || '')));
+  assert.equal((await call('/api/bets', { token: u.token })).j.bets.length, 0);
+
+  await hook(msg(630, { text: '/stop' }));
+  assert.ok(await waitFor(() => calls.find((c) => c.chat_id === '630' && /Disconnected/.test(c.text || ''))));
+  assert.equal((await call('/api/telegram/status', { token: u.token })).j.linked, false);
+});

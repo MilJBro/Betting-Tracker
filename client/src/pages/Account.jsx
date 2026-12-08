@@ -15,6 +15,7 @@ import CheckoutModal from '../components/CheckoutModal.jsx';
 import InstallStatus from '../components/InstallStatus.jsx';
 import PasswordInput from '../components/PasswordInput.jsx';
 import SharingSettings from '../components/SharingSettings.jsx';
+import TelegramSettings from '../components/TelegramSettings.jsx';
 
 const PRO_FEATURE_LABELS = [
   'Full stats & analytics — breakdowns, filters & streaks',
@@ -103,6 +104,8 @@ export default function Account() {
   const [planBusy, setPlanBusy] = useState(false);
   const [showCheckout, setShowCheckout] = useState(false);
   const [expanded, setExpanded] = useState(null); // which settings row is open
+  const [tg, setTg] = useState(null); // Telegram bot status (null until loaded; enabled=false hides the card)
+  useEffect(() => { api.get('/telegram/status').then(setTg).catch(() => {}); }, []);
   const [tipsEmail, setTipsEmail] = useState(null); // tips & reminder emails on/off (null until loaded)
   const billing = ent?.billing;
   const isPro = ent ? !!ent.pro : user?.plan === 'pro';
@@ -547,6 +550,15 @@ export default function Account() {
       <SetCard id="sharing" icon="share" title="Sharing &amp; community" desc="Your public page, and who can find you." open={isOpen('sharing')} onToggle={() => toggleSet('sharing')}>
         <SharingSettings />
       </SetCard>
+
+      {/* Telegram: forward tips to the bot, confirm with one tap */}
+      {tg?.enabled && (
+        <SetCard id="telegram" icon="send" title="Telegram" desc={tg.linked ? 'Connected. Send tips to the bot.' : 'Track tips sent to you on Telegram.'}
+          badge={tg.missed > 0 ? <span className="badge" style={{ textTransform: 'none', background: 'color-mix(in srgb, var(--loss) 20%, transparent)', color: 'var(--loss)' }}>{tg.missed} missed</span> : null}
+          open={isOpen('telegram')} onToggle={() => toggleSet('telegram')}>
+          <TelegramSettings onChange={setTg} />
+        </SetCard>
+      )}
 
       {/* Emails: account emails (password resets etc.) always send; tips/reminders can be switched off */}
       <SetCard id="emails" icon="account" title="Emails" desc="Choose which emails we send you." open={isOpen('emails')} onToggle={() => toggleSet('emails')}>

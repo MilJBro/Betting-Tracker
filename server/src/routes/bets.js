@@ -164,21 +164,28 @@ router.get('/analytics', (req, res) => {
   });
 });
 
-router.post('/', (req, res) => {
-  const b = sanitise(req.body || {});
+// Validate and save one bet for a user. Shared by the API and the Telegram bot so a
+// bet is checked and stored the same way wherever it comes from. Returns { bet } or { error }.
+export function insertBet(userId, raw, requestedTracker) {
+  const b = sanitise(raw || {});
   const problem = validateBet(b);
-  if (problem) return res.status(400).json({ error: problem });
+  if (problem) return { error: problem };
   const id = nanoid();
   const now = new Date().toISOString();
-  const trackerId = resolveTrackerId(req.userId, (req.body || {}).tracker_id || req.query.tracker);
+  const trackerId = resolveTrackerId(userId, requestedTracker);
   db.prepare(
     `INSERT INTO bets (id, user_id, tracker_id, placed_at, sport, event, selection, bet_type,
        bookmaker, tipster, stake, odds, status, payout, notes, tags, legs, each_way, ew_fraction, ew_places, boost, created_at, updated_at)
      VALUES (@id, @user_id, @tracker_id, @placed_at, @sport, @event, @selection, @bet_type,
        @bookmaker, @tipster, @stake, @odds, @status, @payout, @notes, @tags, @legs, @each_way, @ew_fraction, @ew_places, @boost, @created_at, @updated_at)`
-  ).run({ id, user_id: req.userId, tracker_id: trackerId, ...b, created_at: now, updated_at: now });
-  const row = db.prepare('SELECT * FROM bets WHERE id = ?').get(id);
-  res.status(201).json({ bet: rowToBet(row) });
+  ).run({ id, user_id: userId, tracker_id: trackerId, ...b, created_at: now, updated_at: now });
+  return { bet: rowToBet(db.prepare('SELECT * FROM bets WHERE id = ?').get(id)) };
+}
+
+router.post('/', (req, res) => {
+  const r = insertBet(req.userId, req.body || {}, (req.body || {}).tracker_id || req.query.tracker);
+  if (r.error) return res.status(400).json({ error: r.error });
+  res.status(201).json({ bet: r.bet });
 });
 
 // Bulk-import bets (CSV upload, parsed client-side) into the active tracker.

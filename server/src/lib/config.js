@@ -58,6 +58,17 @@ export const config = {
     pass: process.env.SMTP_PASS || '',
     from: process.env.MAIL_FROM || 'Betbooks <no-reply@betbooks.app>',
   },
+  // Telegram bot: lets people forward a tip to the bot and confirm it with one tap.
+  // Only on when TELEGRAM_BOT_TOKEN is set (from @BotFather).
+  telegram: {
+    token: process.env.TELEGRAM_BOT_TOKEN || '',
+    apiBase: (process.env.TELEGRAM_API_BASE || 'https://api.telegram.org').replace(/\/$/, ''),
+    // Telegram sends this back in a header on every webhook call; anything without it is ignored.
+    webhookSecret: process.env.TELEGRAM_WEBHOOK_SECRET || '',
+    // How long an unanswered "Track this bet?" waits before it's logged as not placed.
+    tipTtlHours: Number(process.env.TELEGRAM_TIP_TTL_HOURS) || 6,
+    sweepMs: Number(process.env.TELEGRAM_SWEEP_MS) || 60_000,
+  },
   // Bet-slip scanning (vision extraction). Optional — the feature is only
   // enabled when an Anthropic API key is configured.
   anthropic: {
