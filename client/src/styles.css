@@ -1442,3 +1442,12 @@ tr.row-selected > td { background: color-mix(in srgb, var(--primary) 10%, transp
 .st-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .st-never { background: transparent; border: 0; color: var(--muted); font-size: 12px; text-decoration: underline; padding: 6px 2px; }
 @media (min-width: 821px) { .scan-tip { bottom: 24px; left: auto; right: 24px; margin: 0; } }
+
+/* Installed iPhone app: the layout viewport can differ from the real screen, so
+   everything pinned to the bottom is offset by --vp-gap (see viewportFix.js). */
+html.ios-standalone:has(body), html.ios-standalone body.app-view { height: var(--app-h, 100%); }
+html.ios-standalone .bottom-nav { bottom: var(--vp-gap, 0px); }
+html.ios-standalone .modal-overlay, html.ios-standalone .drawer-overlay { bottom: var(--vp-gap, 0px); }
+html.ios-standalone .toast-host { bottom: calc(100px + env(safe-area-inset-bottom) + var(--vp-gap, 0px)); }
+html.ios-standalone .scan-tip { bottom: calc(96px + env(safe-area-inset-bottom) + var(--vp-gap, 0px)); }
+html.ios-standalone .app-shell { min-height: 0; height: var(--app-h, 100dvh); }
