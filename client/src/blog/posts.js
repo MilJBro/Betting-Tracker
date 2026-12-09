@@ -4,6 +4,63 @@
 
 export const POSTS = [
   {
+    slug: 'how-to-track-tipster-bets',
+    title: 'How to track tipster bets (and find out if your tipster is actually profitable)',
+    description:
+      'Tipster records are rarely what they seem. Learn what to record, how many bets you need before judging anyone, and how to work out whether a tipster really makes you money.',
+    date: '2026-12-09',
+    read: '6 min read',
+    content: [
+      { p: 'Every tipster seems to be on a hot streak. Screenshots of winning slips, “+40 units this month”, a screen full of ticks. But when you actually follow their tips, your own results often look nothing like theirs. The only way to find out whether a tipster makes you money is to track the tips you really take. Here’s how to do it properly.' },
+      { h2: 'Why a tipster’s own record can’t be trusted on its own' },
+      { p: 'Most tipsters aren’t lying, but their records are almost never the same as yours. Common reasons:' },
+      { ul: [
+        'Only the winners get shouted about. Losing tips quietly get left out, buried or deleted, so the record you see is a highlights reel.',
+        'The odds are different. A tip posted at 3.0 might be 2.5 by the time you see it. Over hundreds of bets a few points of price is the difference between profit and loss.',
+        'The stakes are different. A tipster’s “1u” isn’t your 1u, and they may stake more on tips they’re keen on, which you can’t see.',
+        'Nobody checks it. Without an independent record, “+40 units” is just a number someone typed.',
+      ] },
+      { p: 'The fix is simple: keep your own record of every tip you follow, at the price you actually got.' },
+      { h2: 'What to record for every tip' },
+      { ul: [
+        'The tipster. If you follow more than one, you need to be able to separate them.',
+        'The selection and the event, so you can check it later.',
+        'The odds you actually took, not the odds in the tip.',
+        'Your stake, ideally in units so you can compare tipsters fairly.',
+        'The bookmaker.',
+        'The result, and your return when it settles.',
+      ] },
+      { p: 'The odds you took matter most. If you track the odds the tipster posted instead, your record will look better than your bank balance ever does.' },
+      { h2: 'Track in units' },
+      { p: 'Many tipsters size their bets in units, with a standard bet at 1u and smaller or bigger ones at, say, 0.5u or 2u. Record each bet in units as well as pounds. Then you can see whether following their bigger bets pays off more than their smaller ones, and compare two tipsters even if you stake different amounts on each.' },
+      { h2: 'Keep each tipster separate' },
+      { p: 'If you follow several tipsters, mixing them into one list tells you very little. Keep a separate record for each one, with its own profit, ROI and win rate. That way you can see which ones deserve your time, and drop the ones that don’t.' },
+      { h2: 'How many bets before you can judge a tipster?' },
+      { p: 'Far more than most people think. Betting results are noisy: even a break-even tipster will go on long winning and losing runs. As a rough guide, at around even-money prices, your ROI over 100 bets can easily swing by about 10 percentage points either way from luck alone. Over 400 bets that narrows to roughly 5 points.' },
+      { ul: [
+        'Under 100 bets: you know almost nothing. A great run or a bad one proves nothing yet.',
+        '100 to 300 bets: you can spot a tipster who is clearly bad, but not one who is clearly good.',
+        '300 or more bets: a consistent positive ROI starts to mean something.',
+      ] },
+      { p: 'Higher odds make it noisier still, because a few long-shot winners can fake a profit. If a tipster mostly backs big prices, you need an even bigger sample.' },
+      { h2: 'Judge by ROI, not by win rate' },
+      { p: 'A tipster who wins 70% of the time can still lose you money if they only back short-priced favourites. Look at ROI (profit divided by total staked) at the odds you took. That tells you whether following them actually grew your bankroll. If you’re new to it, our guide to betting ROI explains how to work it out.' },
+      { h2: 'Red flags to watch for' },
+      { ul: [
+        'A record with no losing tips, or losses that seem to disappear.',
+        'Tips that are posted after the event has started, or at prices that have already gone.',
+        'Stakes that grow after a loss, or sudden “max bet” tips with no explanation.',
+        'Pressure to pay for a VIP group before you’ve seen a proper, checkable record.',
+        'Promises of guaranteed profit. No honest tipster can promise one.',
+      ] },
+      { h2: 'Your own record is the only one that counts' },
+      { p: 'Whatever a tipster shows you, your tracker shows what happened to you, at your prices and your stakes. Give a tipster a few hundred bets with that record in front of you, and you’ll know whether they’re worth following.' },
+      { h2: 'Doing it without the spreadsheet' },
+      { p: 'Logging every tip by hand is the part most people give up on. Betbooks makes it quick: add a bet in a few seconds, scan a screenshot of a bet slip and let it fill in the details, or send tips from Telegram to the Betbooks bot so they’re added for you. It tracks your profit, ROI and win rate by tipster, in pounds or units, and you can keep a separate tracker for each tipster you follow.' },
+      { p: 'Betting should be fun and within your means. Please gamble responsibly: 18+ only, and visit begambleaware.org if it stops being fun.' },
+    ],
+  },
+  {
     slug: 'units-vs-pounds-betting',
     title: 'Units vs pounds: how to size and track your bets',
     description:
