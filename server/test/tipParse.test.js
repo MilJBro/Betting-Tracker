@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { unitTokens, oddsTokens, toDecimalOdds, reconcile } from '../src/lib/tipParse.js';
+import { unitTokens, oddsTokens, toDecimalOdds, reconcile, looksLikeResult } from '../src/lib/tipParse.js';
 
 test('unit sizes are read in every common spelling, in order', () => {
   assert.deepEqual(unitTokens('Arsenal to win 1u'), [1]);
@@ -68,4 +68,18 @@ test('a clearly marked price fills a missing one and corrects a wrong one', () =
 test('absurd values are dropped', () => {
   const r = reconcile([bet({ stake_units: 500, odds: 99999 })], 'whatever');
   assert.equal(r.bets[0].stake_units, 0); assert.equal(r.bets[0].odds, 0);
+});
+
+test('each-way terms are not mistaken for the price (the reported failure: 8/1 read as 8)', () => {
+  assert.deepEqual(oddsTokens('Hyde Park Corner 3:30 Ascot 1pt e/w @ 8/1 (1/4 odds, 3 places)'), [9]);
+  assert.deepEqual(oddsTokens('Constitution Hill 0.5u each way @ 5/2, 1/5 the odds 4 places'), [3.5]);
+  const r = reconcile([bet({ odds: 8, stake_units: 1 })], 'Hyde Park Corner 3:30 Ascot 1pt e/w @ 8/1 (1/4 odds, 3 places)');
+  assert.equal(r.bets[0].odds, 9);
+});
+test('posts that read like results are recognised', () => {
+  assert.equal(looksLikeResult('WINNER ✅ Arsenal won @ 2.1, +1.1u 🔥 another one in the bag'), true);
+  assert.equal(looksLikeResult('Chelsea lost, -1u, onto the next one'), true);
+  assert.equal(looksLikeResult('Landed again! +2.5 units today'), true);
+  assert.equal(looksLikeResult('Good morning lads, big day of football today!'), false);
+  assert.equal(looksLikeResult('Arsenal to win @ 2.1 1u'), false);
 });

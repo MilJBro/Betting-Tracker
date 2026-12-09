@@ -1,5 +1,5 @@
 import { readBet } from '../routes/scan.js';
-import { reconcile } from './tipParse.js';
+import { reconcile, looksLikeResult } from './tipParse.js';
 
 // Below this the reader isn't sure what it saw, so a person looks before anything is added.
 export const MIN_CONFIDENCE = 0.6;
@@ -19,6 +19,8 @@ export async function readTips({ images = [], text = '' }) {
     else if (b.unsupported) skipped.push({ reason: b.unsupported, selection: b.selection });
     else bets.push(b);
   }
+  // Nothing to add and nothing flagged, but the post reads like a result: say so, rather than "no bet found".
+  if (!bets.length && !skipped.length && looksLikeResult(text)) skipped.push({ reason: 'result', selection: '' });
   const confidence = out.confidence;
   const unsure = ambiguous || (confidence != null && confidence < MIN_CONFIDENCE);
   return { bets, skipped, confidence, unsure, ambiguous };
