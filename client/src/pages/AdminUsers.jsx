@@ -23,6 +23,63 @@ Don't let it slip.
 
 Add Betbooks to your home screen and logging a bet is one tap away.`;
 
+// Owner-only: run realistic sample tips through the real AI reader and see which it got right.
+function TipReaderCheck() {
+  const [info, setInfo] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState(null);
+  const [err, setErr] = useState('');
+  useEffect(() => { if (open && !info) api.get('/admin/tip-selftest').then(setInfo).catch((e) => setErr(e.message)); }, [open, info]);
+  async function run() {
+    setBusy(true); setErr(''); setRes(null);
+    try { setRes(await api.post('/admin/tip-selftest', { confirm: true }, { timeoutMs: 150000 })); setConfirming(false); }
+    catch (e) { setErr(e.message || 'The test couldn’t run'); }
+    setBusy(false);
+  }
+  return (
+    <div className="card perf-card" style={{ marginBottom: 14 }}>
+      <button type="button" className="perf-card-head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <span className="pch-title"><Icon name="send" size={18} /> Check the Telegram tip reader</span>
+        <span className="muted" style={{ fontSize: 13 }}>{open ? 'Close' : 'Run a check'}</span>
+      </button>
+      {open && (
+        <div className="email-composer">
+          <p className="muted" style={{ fontSize: 13, margin: '0 0 10px', lineHeight: 1.5 }}>
+            Runs {info?.cases ?? 'a set of'} realistic sample tips (singles, each-way, accumulators, several bets in one post, results, system bets) through the real AI reader and shows which it got right. It checks selections, odds, unit sizes and bet types.
+          </p>
+          {err && <div className="error-banner">{err}</div>}
+          {info && !info.ai && <div className="error-banner">AI reading isn’t switched on on this server.</div>}
+          {!confirming && !busy && <button type="button" className="btn-primary" disabled={!info?.ai} onClick={() => setConfirming(true)}>Run the check</button>}
+          {confirming && !busy && (
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <span style={{ fontSize: 13 }}>This uses {info?.cases} AI reads and takes about a minute.</span>
+              <button type="button" className="btn-primary btn-sm" onClick={run}>Run now</button>
+              <button type="button" className="btn-ghost btn-sm" onClick={() => setConfirming(false)}>Cancel</button>
+            </div>
+          )}
+          {busy && <p className="muted" style={{ margin: 0 }}>Reading {info?.cases} sample tips… about a minute.</p>}
+          {res && (
+            <div style={{ marginTop: 12 }}>
+              <div style={{ fontWeight: 800, fontSize: 17 }} className={res.failures.length ? 'neg' : 'pos'}>{res.passed} of {res.total} read correctly</div>
+              {res.failures.length === 0 && <p className="muted" style={{ margin: '4px 0 0' }}>Every sample came out right.</p>}
+              {res.failures.map((f) => (
+                <div key={f.name} className="tip-fail">
+                  <strong>{f.name}</strong>
+                  <div className="muted tf-post">“{f.text}”</div>
+                  <ul>{f.problems.map((p, i) => <li key={i}>{p}</li>)}</ul>
+                  {f.read.length > 0 && <div className="muted" style={{ fontSize: 12 }}>It read: {f.read.join(' | ')}</div>}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Owner-only: write one email and send it to everyone who hasn't unsubscribed.
 function EmailComposer() {
   const toast = useToast();
@@ -175,6 +232,7 @@ export default function AdminUsers() {
       </p>
 
       <EmailComposer />
+      <TipReaderCheck />
 
       {err && <div className="error-banner">{err}</div>}
       {!users && !err && <Spinner />}

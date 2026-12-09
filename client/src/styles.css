@@ -1501,3 +1501,8 @@ html.ios-standalone .app-shell { min-height: 0; height: var(--app-h, 100dvh); }
 .tg-miss-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
 .tg-miss-main strong { overflow-wrap: anywhere; }
 .tg-miss-main .muted { font-size: 12.5px; }
+
+/* Owner's tip-reader check */
+.tip-fail { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13.5px; }
+.tip-fail .tf-post { font-size: 12.5px; margin: 2px 0 4px; overflow-wrap: anywhere; white-space: pre-line; }
+.tip-fail ul { margin: 4px 0; padding-left: 18px; color: var(--loss); }

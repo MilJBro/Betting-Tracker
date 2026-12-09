@@ -2,7 +2,7 @@ import { nanoid } from 'nanoid';
 import { db } from './db.js';
 import { config } from './config.js';
 import { say, editText, tg, downloadFile, react, botUsername } from './telegram.js';
-import { readBet } from '../routes/scan.js';
+import { readTips } from './tipReader.js';
 import { insertBet } from '../routes/bets.js';
 import { canScan, recordScan } from './plan.js';
 import { mergeSettings } from './defaults.js';
@@ -47,9 +47,11 @@ export function defaultStake(settings) {
 export function stakeFor(settings, bet) {
   const size = Number(settings.staking?.unitSize) || 0;
   const u = Number(bet?.stake_units) || 0;
-  if (u > 0 && size > 0) return Math.round(u * size * 100) / 100;
+  // Each-way: the tipster's "1pt e/w" is 1 on the win AND 1 on the place, so 2 units go on in total.
+  if (u > 0 && size > 0) return Math.round(u * size * (bet?.each_way ? 2 : 1) * 100) / 100;
   return defaultStake(settings);
 }
+
 const parseStakeText = (t) => {
   const m = String(t || '').trim().replace(/^[£$€]/, '').match(/^(\d+(?:\.\d+)?)\s*(?:u|units?)?$/i);
   return m && Number(m[1]) > 0 ? { value: Number(m[1]), units: /u/i.test(String(t)) } : null;
@@ -57,7 +59,7 @@ const parseStakeText = (t) => {
 
 function describe(bet, stakeText) {
   const lines = [bet.selection];
-  const meta = [bet.sport, bet.event].filter(Boolean).join(' · ');
+  const meta = [bet.sport, bet.event, bet.each_way ? 'Each way' : (bet.bet_type && bet.bet_type !== 'Single' ? bet.bet_type : '')].filter(Boolean).join(' · ');
   if (meta) lines.push(meta);
   lines.push([bet.odds > 1 ? `Odds ${bet.odds}` : 'Odds: not given (add them in the app)', stakeText].filter(Boolean).join(' · '));
   return lines.join('\n');
@@ -67,7 +69,8 @@ function stakeLine(userId, bet) {
   const s = stakeFor(st, bet);
   if (s == null) return 'Stake: not set';
   const u = Number(bet?.stake_units) || 0;
-  return u > 0 ? `Stake ${u}u (${money(s, st.currency)})` : `Stake ${money(s, st.currency)}`;
+  if (u > 0) return `Stake ${u}u${bet?.each_way ? ' e/w' : ''} (${money(s, st.currency)}${bet?.each_way ? ' in total' : ''})`;
+  return `Stake ${money(s, st.currency)}`;
 }
 
 const linkOf = (chatId) => db.prepare('SELECT user_id, name FROM telegram_links WHERE chat_id = ?').get(String(chatId));
@@ -103,7 +106,10 @@ async function finishOrAsk(tip, patch = {}) {
   const chat = tip.chat_id;
   if (r.done) {
     const note = r.bet.odds > 1 ? '' : '\n\nAdd the odds in Betbooks when you have them, so the bet can be settled.';
-    const body = describe(r.bet, `Stake ${money(r.done.stake, r.settings.currency)}`);
+    const u = Number(r.bet.stake_units) || 0;
+    const body = describe(r.bet, u > 0
+      ? `Stake ${u}u${r.bet.each_way ? ' e/w' : ''} (${money(r.done.stake, r.settings.currency)}${r.bet.each_way ? ' in total' : ''})`
+      : `Stake ${money(r.done.stake, r.settings.currency)}`);
     if (tip.prompt_message_id) {
       // They tapped Yes on a question: close that message off.
       await editText(chat, tip.prompt_message_id, `✅ Tracked\n\n${body}${note}`);
@@ -162,18 +168,30 @@ async function handleTip(link, msg, source = null) {
   }
   let out;
   try {
-    out = await readBet({ images, text, many: true });
+    out = await readTips({ images, text });
   } catch (e) {
     await say(chat, e.message || 'I couldn’t read that. Try again in a moment.');
     return false;
   }
-  const bets = out.bets || [];
+  const { bets, skipped, unsure } = out;
+  // Things that aren't tips to follow are said so, not silently dropped.
+  for (const sk of skipped) {
+    const what = sk.selection ? `“${sk.selection.length > 60 ? `${sk.selection.slice(0, 57)}…` : sk.selection}”` : 'That';
+    await say(chat, sk.reason === 'result'
+      ? `${what} looks like a result, not a new tip, so I didn’t add it.`
+      : sk.reason === 'lay'
+        ? `${what} is a lay bet. I can’t track those yet, so add it in Betbooks if you want it.`
+        : `${what} is a system bet (a Trixie, Yankee, Lucky 15 or similar). I can’t track those yet, so add it in Betbooks if you want it.`);
+  }
   if (!bets.length) {
-    await say(chat, 'I couldn’t find a bet in that. Send a tip as text, or a screenshot of a bet slip.');
+    if (!skipped.length) await say(chat, 'I couldn’t find a bet in that. Send a tip as text, or a screenshot of a bet slip.');
     return false;
   }
   recordScan(link.user_id); // one read, however many bets are in the post
-  const auto = !!db.prepare('SELECT auto_add FROM telegram_links WHERE user_id = ?').get(link.user_id)?.auto_add;
+  const wantsAuto = !!db.prepare('SELECT auto_add FROM telegram_links WHERE user_id = ?').get(link.user_id)?.auto_add;
+  // If the reader wasn't sure, a person checks first even when automatic adding is on.
+  const auto = wantsAuto && !unsure;
+  if (wantsAuto && unsure) await say(chat, 'I’m not completely sure I read that one right, so please check it before I add it.');
   if (bets.length > 1) await say(chat, auto
     ? `I found ${bets.length} separate bets in that.`
     : `I found ${bets.length} separate bets in that. I'll ask about each one.`);

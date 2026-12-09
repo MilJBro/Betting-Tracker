@@ -1,0 +1,75 @@
+// Plain-text cross-checks for what the AI read from a tipster's post. The AI is good but not perfect at
+// the small numbers (a unit size, a price), and a wrong number here becomes a wrong bet. So the obvious,
+// unambiguous cases are read directly from the text as well, and used to fill gaps or correct mistakes.
+
+// "1.5u", "2 pts", "0.5 units", "1 point" -> the numbers, in the order written.
+const UNIT_RE = /(?<![\w.])(\d+(?:\.\d+)?)\s*(?:u|units?|pts?|points?)(?![a-z])/gi;
+export function unitTokens(text) {
+  const out = [];
+  for (const m of String(text || '').matchAll(UNIT_RE)) {
+    const n = Number(m[1]);
+    if (n > 0 && n <= 100) out.push(n);
+  }
+  return out;
+}
+
+// A price in any common format -> decimal odds (0 if it isn't one).
+export function toDecimalOdds(t) {
+  const s = String(t || '').trim().toLowerCase();
+  if (/^(evens?|evs|ev)$/.test(s)) return 2;
+  let m = s.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+  if (m && Number(m[2]) > 0) return Math.round((Number(m[1]) / Number(m[2]) + 1) * 1000) / 1000;
+  m = s.match(/^[+-]\d{3,}$/);
+  if (m) { const a = Number(s); return Math.round((a > 0 ? 1 + a / 100 : 1 + 100 / -a) * 1000) / 1000; }
+  m = s.match(/^\d+(?:\.\d+)?$/);
+  return m && Number(s) > 1 ? Number(s) : 0;
+}
+
+// Prices that are clearly marked as prices: "@ 2.5", "@5/2", "at 2.1", "odds 1.95", "1.95 odds", "evens".
+// Bare numbers are never guessed at: "Over 2.5 goals" is a selection, not a price.
+const MARKED = /(?:@|\bat\b|\bodds\b[:\s]*|\bprice\b[:\s]*)\s*(\d+(?:\.\d+)?\s*\/\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?|evens?|evs|[+-]\d{3,})(?![\w.%])|(\d+(?:\.\d+)?)\s*odds\b/gi;
+export function oddsTokens(text) {
+  const out = [];
+  for (const m of String(text || '').matchAll(MARKED)) {
+    const o = toDecimalOdds(m[1] || m[2]);
+    if (o > 1) out.push(o);
+  }
+  return out;
+}
+
+// Fix up the AI's bets using the text. Returns { bets, ambiguous } where `ambiguous` means the post
+// has unit sizes we can't confidently pair with the bets, so a person should look before it's added.
+export function reconcile(bets, text) {
+  const n = bets.length;
+  const units = unitTokens(text);
+  const prices = oddsTokens(text);
+  let ambiguous = false;
+
+  const out = bets.map((b) => ({ ...b }));
+  // Sanity: a stake of over 100 units or odds above 1000 is a misread, not a bet.
+  for (const b of out) {
+    if (b.stake_units > 100) b.stake_units = 0;
+    if (b.odds > 1000 || b.odds < 0) b.odds = 0;
+  }
+
+  // Units: when the text has exactly one unit size per bet, that is the answer, in order.
+  if (units.length === n && n > 0) {
+    out.forEach((b, i) => { b.stake_units = units[i]; });
+  } else if (units.length > 0) {
+    // More or fewer unit sizes than bets: pair only what the AI already agrees with; otherwise flag it.
+    const given = out.map((b) => b.stake_units).filter((u) => u > 0);
+    const allKnown = given.length === n && given.every((u) => units.includes(u));
+    if (!allKnown) ambiguous = true;
+  }
+
+  // Prices: one clearly marked price per bet, in order. Fill a gap, or correct a different reading.
+  if (prices.length === n && n > 0) {
+    out.forEach((b, i) => {
+      if (!(b.odds > 1) || Math.abs(b.odds - prices[i]) / prices[i] > 0.01) {
+        // Only override an accumulator/builder price if the AI had none: the marked price might be a leg.
+        if (!(b.odds > 1) || (b.legs || []).length < 2) b.odds = prices[i];
+      }
+    });
+  }
+  return { bets: out, ambiguous };
+}

@@ -1,0 +1,71 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { unitTokens, oddsTokens, toDecimalOdds, reconcile } from '../src/lib/tipParse.js';
+
+test('unit sizes are read in every common spelling, in order', () => {
+  assert.deepEqual(unitTokens('Arsenal to win 1u'), [1]);
+  assert.deepEqual(unitTokens('1.5u\n0.25u\n0.1u'), [1.5, 0.25, 0.1]);
+  assert.deepEqual(unitTokens('2 pts on Chelsea'), [2]);
+  assert.deepEqual(unitTokens('0.5 units Over 2.5 goals'), [0.5]);
+  assert.deepEqual(unitTokens('1 point e/w'), [1]);
+  assert.deepEqual(unitTokens('STAKE 3U'), [3]);
+});
+test('things that look like units but are not are ignored', () => {
+  assert.deepEqual(unitTokens('Over 2.5 goals at 1.9'), []);
+  assert.deepEqual(unitTokens('Man Utd to win by 2 points'), [2], 'a known false positive, so the AI is checked against it rather than trusted over it');
+  assert.deepEqual(unitTokens('Kick off 3pm, up 12 units this month'), [12]);
+  assert.deepEqual(unitTokens('Ascot 3:30 tomorrow'), []);
+  assert.deepEqual(unitTokens('ruled out'), []);
+});
+test('prices convert from any format', () => {
+  assert.equal(toDecimalOdds('2.5'), 2.5);
+  assert.equal(toDecimalOdds('5/2'), 3.5);
+  assert.equal(toDecimalOdds('evens'), 2);
+  assert.equal(toDecimalOdds('EVS'), 2);
+  assert.equal(toDecimalOdds('+150'), 2.5);
+  assert.equal(toDecimalOdds('-200'), 1.5);
+  assert.equal(toDecimalOdds('1'), 0, 'a price must be above 1');
+  assert.equal(toDecimalOdds('hello'), 0);
+});
+test('only clearly marked prices are picked up', () => {
+  assert.deepEqual(oddsTokens('Arsenal to win @ 2.1'), [2.1]);
+  assert.deepEqual(oddsTokens('Liverpool 1u @5/4'), [2.25]);
+  assert.deepEqual(oddsTokens('Chelsea at 1.95'), [1.95]);
+  assert.deepEqual(oddsTokens('1.85 odds Over 2.5 goals'), [1.85]);
+  assert.deepEqual(oddsTokens('Over 2.5 goals 1.85'), [], 'a bare number is not guessed at');
+  assert.deepEqual(oddsTokens('Sinner to win @ evens'), [2]);
+});
+
+const bet = (o) => ({ selection: 'x', odds: 0, stake_units: 0, legs: [], ...o });
+
+test('one unit per bet: the text decides, in order (the Haaland case)', () => {
+  const r = reconcile([bet({ selection: 'a' }), bet({ selection: 'b' }), bet({ selection: 'c' })], '1.5u\n0.25u\n0.1u');
+  assert.deepEqual(r.bets.map((b) => b.stake_units), [1.5, 0.25, 0.1]);
+  assert.equal(r.ambiguous, false);
+});
+test('a unit size the AI missed is filled in; one it got wrong is corrected', () => {
+  assert.equal(reconcile([bet()], 'Arsenal to win 2pts').bets[0].stake_units, 2);
+  assert.equal(reconcile([bet({ stake_units: 5 })], 'Arsenal to win 2pts').bets[0].stake_units, 2);
+});
+test('unit sizes that cannot be paired with the bets are flagged, not guessed', () => {
+  const r = reconcile([bet({ selection: 'a' }), bet({ selection: 'b' })], 'Arsenal 1u, Chelsea 2u, Spurs 3u');
+  assert.equal(r.ambiguous, true);
+  assert.deepEqual(r.bets.map((b) => b.stake_units), [0, 0], 'nothing invented');
+  // If the AI paired every bet with a unit size that really is in the post, an extra mention doesn't block it.
+  const ok = reconcile([bet({ stake_units: 1 }), bet({ stake_units: 2 })], 'Arsenal 1u, Chelsea 2u, and 1u more banter');
+  assert.equal(ok.ambiguous, false);
+});
+test('no unit sizes in the post is fine', () => {
+  const r = reconcile([bet()], 'Arsenal to win at 2.1');
+  assert.equal(r.ambiguous, false); assert.equal(r.bets[0].stake_units, 0);
+});
+test('a clearly marked price fills a missing one and corrects a wrong one', () => {
+  assert.equal(reconcile([bet()], 'Arsenal @ 2.1').bets[0].odds, 2.1);
+  assert.equal(reconcile([bet({ odds: 3.1 })], 'Arsenal @ 2.1').bets[0].odds, 2.1);
+  assert.equal(reconcile([bet({ odds: 2.1 })], 'Arsenal @ 2.1').bets[0].odds, 2.1);
+  assert.equal(reconcile([bet({ odds: 6.5 })], 'Saka + Arsenal win + over 2.5 goals').bets[0].odds, 6.5, 'no marked price: leave the AI answer');
+});
+test('absurd values are dropped', () => {
+  const r = reconcile([bet({ stake_units: 500, odds: 99999 })], 'whatever');
+  assert.equal(r.bets[0].stake_units, 0); assert.equal(r.bets[0].odds, 0);
+});
