@@ -280,22 +280,35 @@ export function extractJson(text) {
   }
 }
 
-// Tipster posts (Telegram) can hold several separate bets. This asks the model for a list.
+// Tipster posts (Telegram) can hold several separate bets, or no bet at all. This asks the model for a list.
 const MANY_ADDENDUM = `
 
-THIS IS A TIPSTER POST and it may contain ONE bet or SEVERAL SEPARATE bets. Decide:
-- Several separate bets: when the post lists multiple selections that each have their OWN stake or
-  unit size (for example three selections on a slip with "1.5u", "0.25u" and "0.1u" listed beside or
-  under them), or when it shows several different slips or bets, each one is its OWN bet. Pair the
-  stakes with the selections in the order given. A slip that only says it is "one selection short"
-  or has no combined price does not make its selections one bet if they have separate stakes.
-- One bet: selections that share ONE combined price and ONE stake (an accumulator, a priced bet
-  builder) are a single bet, as described above.
-Return ONLY a JSON object of the form {"bets": [ <one bet object as described above>, ... ]}, with
-exactly one entry when there is a single bet and {"bets": []} when there is no bet at all. In every
-entry add "stake_units": the tipster's stake for THAT bet in units as a plain number (1.5 for
-"1.5u"), or 0 if no unit stake is given for it. Leave "stake" as 0 unless a money amount is stated
-for that bet. Never invent a stake.`;
+THIS IS A TIPSTER POST. It may contain ONE bet, SEVERAL SEPARATE bets, or NO bet. Decide:
+- NO BET: if the post is only chat, an advert, or a RESULT/recap of bets already settled (a slip marked
+  Won/Lost, ✅/❌ ticks, "WINNER", "cashed out", profit/units-up updates), it is not a tip. Return {"bets": []}.
+- SEVERAL SEPARATE BETS: when the post lists multiple selections that each have their OWN stake or unit
+  size (for example three selections with "1.5u", "0.25u" and "0.1u" listed beside or under them), or shows
+  several different slips or bets, each one is its OWN bet (a single). Pair the stakes with the selections in
+  the order given. A slip that only says it is "one selection short" or has no combined price does not make
+  its selections one bet if they have separate stakes.
+- ONE BET: selections that share ONE combined price and ONE stake (an accumulator, double, treble, a priced
+  bet builder) are a single bet, as described above.
+- SYSTEM and LAY bets are not supported. For a system/permutation bet (Trixie, Yankee, Lucky 15, Lucky 31,
+  Lucky 63, Patent, Heinz, Super Heinz, Goliath, Canadian and similar) add "unsupported": "system" to that
+  entry; for an exchange LAY bet add "unsupported": "lay". Still fill in its selection text.
+Return ONLY a JSON object of the form {"bets": [ <one bet object as described above>, ... ]}, with exactly
+one entry when there is a single bet and {"bets": []} when there is no bet at all.
+In every entry:
+- "stake_units": the tipster's stake for THAT bet in units, as a plain number. Units may be written u, unit(s),
+  pt(s), point(s): "1.5u", "2 pts" and "0.5 units" are 1.5, 2 and 0.5. Use 0 if no unit stake is given for it,
+  or if only a money amount is given. Leave "stake" as 0 unless a money amount is stated for that bet.
+- For an each-way bet ("e/w", "each way", "EW") set "each_way": true and give "stake_units" as the stake on
+  EACH part exactly as written ("1pt e/w" is 1). Also give "ew_fraction" (e.g. "1/4") and "ew_places" if stated.
+- "odds" in DECIMAL: convert fractional (5/2 -> 3.5), American (+150 -> 2.5), "evens"/"evs" -> 2.0. Use 0 for
+  SP, "best price" or when no price is given. If several bookmakers' prices are listed, use the first one.
+- Keep the tipster's own wording for the selection. Never add selections that are not in the post.
+- "confidence" (top level): 0 to 1. Use LOWER than 0.5 when you cannot tell which stake belongs to which
+  selection, when the text or image is partly unreadable, or when the post is ambiguous. Never invent a stake.`;
 
 // Read a bet from slip images and/or a tipster's message text. Shared by the
 // scan endpoint and the Telegram bot. Resolves to { bet, confidence, currency } or
@@ -357,7 +370,16 @@ export async function readBet({ images = [], text = '', many = false }) {
       const bets = list
         .filter((x) => x && typeof x === 'object')
         .slice(0, 8)
-        .map((x) => ({ ...normalizeBet(x), stake_units: Math.max(0, coerceNumber(x.stake_units)) }))
+        .map((x) => {
+          const nb = normalizeBet(x);
+          return {
+            ...nb,
+            stake_units: Math.max(0, coerceNumber(x.stake_units)),
+            // A settled slip or a "winner!" post is a result, not a tip to follow.
+            result: ['won', 'lost', 'void', 'cashout'].includes(nb.status),
+            unsupported: ['system', 'lay'].includes(x.unsupported) ? x.unsupported : '',
+          };
+        })
         .filter((b) => b.selection);
       return { bets, bet: bets[0] || null, confidence, currency: parsed.currency || null };
     }
