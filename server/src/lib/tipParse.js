@@ -30,7 +30,9 @@ export function toDecimalOdds(t) {
 const MARKED = /(?:@|\bat\b|\bodds\b[:\s]*|\bprice\b[:\s]*)\s*(\d+(?:\.\d+)?\s*\/\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?|evens?|evs|[+-]\d{3,})(?![\w.%])|(\d+(?:\.\d+)?)\s*odds\b/gi;
 export function oddsTokens(text) {
   const out = [];
-  for (const m of String(text || '').matchAll(MARKED)) {
+  // Each-way terms look like prices but aren't: "(1/4 odds, 3 places)" is the place fraction.
+  const cleaned = String(text || '').replace(/\b\d+\s*\/\s*\d+\s*(?:the\s+)?(?:odds|places?|a\s+place)\b/gi, ' ');
+  for (const m of cleaned.matchAll(MARKED)) {
     const o = toDecimalOdds(m[1] || m[2]);
     if (o > 1) out.push(o);
   }
@@ -73,3 +75,8 @@ export function reconcile(bets, text) {
   }
   return { bets: out, ambiguous };
 }
+
+// A post that is about a bet already settled ("WINNER ✅", "+1.1u", "smashed it") rather than a new tip.
+// Only used when the reader found no bet to add, to say the right thing back.
+const RESULT_RE = /✅|❌|\b(?:winner|winners|won|lost|loser|landed|smashed|cashed|cashout|green day|profit)\b|[+-]\d+(?:\.\d+)?\s*(?:u|units?|pts?|points?)\b/i;
+export const looksLikeResult = (text) => RESULT_RE.test(String(text || ''));

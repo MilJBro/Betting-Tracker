@@ -26,6 +26,7 @@ function answer(text) {
   const wrap = (bets, confidence = 0.9) => JSON.stringify({ bets, confidence });
   if (/\bEWCASE\b/.test(text)) return wrap([single({ selection: 'Hyde Park Corner', event: 'Ascot 15:30', sport: 'Horse Racing', odds: 9, each_way: true, ew_fraction: '1/4', ew_places: 3, stake_units: 1 })]);
   if (/\bRESULTCASE\b/.test(text)) return wrap([single({ status: 'won' })]);
+  if (/\bRESULTEMPTY\b/.test(text)) return wrap([]);
   if (/\bSYSTEMCASE\b/.test(text)) return wrap([single({ selection: 'Lucky 15: A, B, C, D', unsupported: 'system' })]);
   if (/\bLAYCASE\b/.test(text)) return wrap([single({ selection: 'Man Utd to lose', unsupported: 'lay' })]);
   if (/\bLOWCONF\b/.test(text)) return wrap([single({ stake_units: 1 })], 0.3);
@@ -138,6 +139,9 @@ test('results, system bets and lay bets are not added, and the bot says why', as
   let from = calls.length;
   await hook(msg(805, { text: 'RESULTCASE WINNER Arsenal won @ 2.1 +1.1u' }));
   assert.ok(await waitFor(() => sent(805, /looks like a result/, from)));
+  from = calls.length;
+  await hook(msg(805, { text: 'RESULTEMPTY WINNER ✅ Arsenal won @ 2.1, +1.1u 🔥 another one in the bag' })); // the reader found no bet at all
+  assert.ok(await waitFor(() => sent(805, /looks like a result/, from)), 'still says it is a result');
   from = calls.length;
   await hook(msg(805, { text: 'SYSTEMCASE Lucky 15 A B C D £1 per bet' }));
   assert.ok(await waitFor(() => sent(805, /system bet/, from)));

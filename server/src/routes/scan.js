@@ -304,7 +304,8 @@ In every entry:
   or if only a money amount is given. Leave "stake" as 0 unless a money amount is stated for that bet.
 - For an each-way bet ("e/w", "each way", "EW") set "each_way": true and give "stake_units" as the stake on
   EACH part exactly as written ("1pt e/w" is 1). Also give "ew_fraction" (e.g. "1/4") and "ew_places" if stated.
-- "odds" in DECIMAL: convert fractional (5/2 -> 3.5), American (+150 -> 2.5), "evens"/"evs" -> 2.0. Use 0 for
+- "odds" in DECIMAL: convert fractional by adding 1 to the fraction (5/2 -> 3.5, 8/1 -> 9.0, 1/2 -> 1.5), American
+  (+150 -> 2.5), "evens"/"evs" -> 2.0. An each-way place fraction like "1/4 odds" is NOT the price. Use 0 for
   SP, "best price" or when no price is given. If several bookmakers' prices are listed, use the first one.
 - Keep the tipster's own wording for the selection. Never add selections that are not in the post.
 - "confidence" (top level): 0 to 1. Use LOWER than 0.5 when you cannot tell which stake belongs to which
