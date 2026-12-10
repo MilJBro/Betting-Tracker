@@ -32,6 +32,10 @@ function answer(text) {
   if (/\bLOWCONF\b/.test(text)) return wrap([single({ stake_units: 1 })], 0.3);
   if (/\bMISSED\b/.test(text)) return wrap([single({ odds: 0, stake_units: 0 })]);
   if (/\bWRONGUNITS\b/.test(text)) return wrap([single({ stake_units: 5 })]);
+  // One slip holding two priced selections that the AI bundled into a single bet
+  if (/\bBUNDLED\b/.test(text)) return wrap([{ selection: 'Stepanov 2+ goals / Stepanov 3+ goals', event: '', sport: 'Football', bet_type: 'Accumulator', parts: [
+    { type: 'single', odds: 21, event: 'Ajax v FC Utrecht', sport: 'Football', selections: ['Artem Stepanov To Score Two or More Goals'] },
+    { type: 'single', odds: 126, event: 'Ajax v FC Utrecht', sport: 'Football', selections: ['Artem Stepanov To Score Three or More Goals'] }], odds: 2646, stake_units: 0, status: 'pending' }]);
   if (/\bAMBIG\b/.test(text)) return wrap([single({ selection: 'Arsenal' }), single({ selection: 'Chelsea' })]);
   if (/\bACCACASE\b/.test(text)) return wrap([{ selection: 'Arsenal to win / Chelsea to win', event: '', sport: 'Football', bet_type: 'Accumulator', parts: [
     { type: 'single', odds: 1.8, event: 'A v B', sport: 'Football', selections: ['Arsenal to win'] }, { type: 'single', odds: 2, event: 'C v D', sport: 'Football', selections: ['Chelsea to win'] }], odds: 3.6, stake_units: 2, status: 'pending' }]);
@@ -152,20 +156,32 @@ test('results, system bets and lay bets are not added, and the bot says why', as
   assert.equal((await call('/api/bets', { token: u.token })).j.bets.length, 0);
 });
 
-test('when the reader is unsure, or unit sizes cannot be paired with bets, a person checks first even in automatic mode', async () => {
+test('automatic means automatic: when the reader is unsure the bet still goes straight in, with a note to check it', async () => {
   const u = await linked('unsure', 806, { defaults: { stake: 10 } });
   let from = calls.length;
   await hook(msg(806, { text: 'LOWCONF Arsenal maybe 1u' }));
-  assert.ok(await waitFor(() => sent(806, /not completely sure/, from)));
-  const p = await waitFor(() => sent(806, /Track this bet\?/, from));
-  assert.ok(p, 'asks instead of adding'); assert.ok(p.reply_markup.inline_keyboard[0][0].callback_data.startsWith('y:'));
-  assert.equal((await call('/api/bets', { token: u.token })).j.bets.length, 0);
-  await hook(press(806, p.reply_markup.inline_keyboard[0][0].callback_data));
-  assert.ok(await firstBet(u), 'Yes adds it');
+  assert.ok(await waitFor(() => sent(806, /not completely sure/, from)), 'a note to check it');
+  assert.ok(await firstBet(u), 'but it was added, not asked about');
+  assert.equal(calls.slice(from).filter((c) => /Track this bet\?/.test(c.text || '')).length, 0, 'no "Track this bet?" question');
+  assert.ok(sent(806, /Added to Betbooks/, from).reply_markup, 'with an Undo button');
 
   from = calls.length;
   await hook(msg(806, { text: 'AMBIG Arsenal 1u, Chelsea 2u, Spurs 3u' }));
   assert.ok(await waitFor(() => sent(806, /not completely sure/, from)));
-  const asked = await waitFor(() => calls.slice(from).filter((c) => c.reply_markup && /Track this bet/.test(c.text || '')).length === 2);
-  assert.ok(asked, 'both bets are asked about, not added blind');
+  assert.ok(await waitFor(async () => (await call('/api/bets', { token: u.token })).j.bets.length >= 3), 'both of these were added too');
+  assert.equal(calls.slice(from).filter((c) => /Track this bet\?/.test(c.text || '')).length, 0);
+});
+
+test('one slip with two priced selections and two unit sizes in the caption is two bets, one per selection', async () => {
+  const u = await linked('splitter', 807, { defaults: { stake: 10 } });
+  const from = calls.length;
+  await hook(msg(807, { text: 'BUNDLED Stepanov 2+ goals 1.5u / Stepanov 3+ goals 0.25u' }));
+  assert.ok(await waitFor(async () => (await call('/api/bets', { token: u.token })).j.bets.length >= 2), 'two bets');
+  const bets = (await call('/api/bets', { token: u.token })).j.bets;
+  assert.equal(bets.length, 2);
+  const two = bets.find((b) => /Two or More Goals/.test(b.selection)), three = bets.find((b) => /Three or More Goals/.test(b.selection));
+  assert.ok(two && three);
+  assert.equal(two.odds, 21); assert.equal(three.odds, 126);
+  assert.equal(two.stake, 15); assert.equal(three.stake, 2.5, 'each gets its own unit size');
+  assert.equal(calls.slice(from).filter((c) => /Track this bet\?/.test(c.text || '')).length, 0);
 });

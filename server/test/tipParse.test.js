@@ -97,3 +97,16 @@ test('units that put the biggest stake on the longest price are flagged (higher 
   assert.equal(reconcile([bet({ odds: 0 }), bet({ odds: 0 })], '1u\n0.25u').oddsOrder, false, 'no prices, no opinion');
   assert.equal(reconcile([bet({ odds: 3 }), bet({ odds: 5 })], '1u\n1u').oddsOrder, false, 'equal stakes are fine');
 });
+test('one bundled bet whose selections match the number of unit sizes is split into one bet per selection', () => {
+  const builder = bet({ selection: 'Stepanov 2+ / Stepanov 3+', bet_type: 'Bet builder', odds: 0, legs: [{ selection: 'Stepanov 2+ goals', odds: 0 }, { selection: 'Stepanov 3+ goals', odds: 0 }] });
+  const r = reconcile([builder], '1.5u\n0.1u');
+  assert.equal(r.bets.length, 2);
+  assert.deepEqual(r.bets.map((b) => b.selection), ['Stepanov 2+ goals', 'Stepanov 3+ goals']);
+  assert.deepEqual(r.bets.map((b) => b.stake_units), [1.5, 0.1]);
+  assert.deepEqual(r.bets.map((b) => b.bet_type), ['Single', 'Single']);
+  // A real accumulator with ONE unit size is left alone.
+  const acca = bet({ selection: 'A / B', bet_type: 'Accumulator', odds: 3, legs: [{ selection: 'A', odds: 1.5 }, { selection: 'B', odds: 2 }] });
+  assert.equal(reconcile([acca], '2u').bets.length, 1);
+  // ...and so is one whose leg count does not match the unit sizes.
+  assert.equal(reconcile([acca], '1u\n2u\n3u').bets.length, 1);
+});

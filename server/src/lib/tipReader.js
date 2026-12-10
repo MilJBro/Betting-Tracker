@@ -1,5 +1,5 @@
 import { readBet } from '../routes/scan.js';
-import { reconcile, looksLikeResult } from './tipParse.js';
+import { reconcile, looksLikeResult, unitTokens } from './tipParse.js';
 
 // Below this the reader isn't sure what it saw, so a person looks before anything is added.
 export const MIN_CONFIDENCE = 0.6;
@@ -26,7 +26,7 @@ async function readAlbum(images) {
 //   2. the text is used to check its unit sizes and prices (tipParse.js),
 //   3. results, system bets and lay bets are set aside, not tracked.
 export async function readTips({ images = [], text = '' }) {
-  const out = images.length > 1 ? await readAlbum(images) : await readBet({ images, text, many: true });
+  const out = images.length > 1 ? await readAlbum(images) : await readBet({ images, text, many: true, unitCount: unitTokens(text).length });
   const { bets: fixed, ambiguous, oddsOrder } = reconcile(out.bets || [], text);
   const bets = [];
   const skipped = [];
