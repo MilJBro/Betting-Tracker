@@ -114,7 +114,34 @@ test('deleting your only tracker works: its bets go and a fresh empty one takes 
   assert.equal(del.j.replaced, true);
   const t2 = (await call('/api/trackers', { token: u.token })).j.trackers;
   assert.equal(t2.length, 1, 'still has one to log into');
+  assert.equal(t2[0].placeholder, true, 'but it is a hidden stand-in, not a tracker the person has');
   assert.notEqual(t2[0].id, t1[0].id, 'and it is a new one');
   assert.equal((await call(`/api/bets?tracker=${t2[0].id}`, { token: u.token })).j.bets.length, 0, 'empty');
   assert.equal((await call(`/api/trackers/${t1[0].id}`, { method: 'DELETE', token: u.token })).s, 404, 'already gone');
+});
+
+test('after deleting your last tracker you have none until you create one (free accounts can too)', async () => {
+  const u = await reg('fresh'); // a free account
+  const only = (await call('/api/trackers', { token: u.token })).j.trackers[0];
+  assert.equal(only.placeholder, false);
+  await call(`/api/trackers/${only.id}`, { method: 'DELETE', token: u.token });
+  let list = (await call('/api/trackers', { token: u.token })).j.trackers;
+  assert.deepEqual(list.filter((t) => !t.placeholder), [], 'nothing real to show');
+
+  // Starting again is allowed on a free plan, and the stand-in disappears.
+  const made = await call('/api/trackers', { method: 'POST', token: u.token, body: { name: 'Tipster A' } });
+  assert.equal(made.s, 201);
+  list = (await call('/api/trackers', { token: u.token })).j.trackers;
+  assert.deepEqual(list.map((t) => t.name), ['Tipster A'], 'only the new one is left');
+  // ...but a second tracker is still a Pro feature.
+  assert.equal((await call('/api/trackers', { method: 'POST', token: u.token, body: { name: 'B' } })).s, 402);
+
+  // If a bet goes into the stand-in instead, it becomes a normal tracker.
+  const v = await reg('usesitanyway');
+  const t0 = (await call('/api/trackers', { token: v.token })).j.trackers[0];
+  await call(`/api/trackers/${t0.id}`, { method: 'DELETE', token: v.token });
+  await bet(v.token, { selection: 'Straight in' });
+  const after = (await call('/api/trackers', { token: v.token })).j.trackers;
+  assert.equal(after.length, 1);
+  assert.equal(after[0].placeholder, false, 'now it is a real tracker');
 });

@@ -104,6 +104,8 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker, onDel
   const { ent } = usePlan();
   const navigate = useNavigate();
   const isPro = ent ? !!ent.pro : !!pro;
+  // Hide the empty stand-in left after deleting your last tracker: until you make one, the menu just says "New tracker".
+  const shown = trackers.filter((t) => !t.placeholder);
   const currency = settings?.currency || 'GBP';
   const staking = settings?.staking;
 
@@ -147,12 +149,14 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker, onDel
       </button>
 
       {/* Trackers */}
-      <div className="sm-section">
-        <span>{trackers.length > 1 ? `Your trackers · ${trackers.length}` : 'Your tracker'}</span>
-        <button type="button" className="sm-mini" onClick={onManageTracker}><Icon name="edit" size={13} /> Edit</button>
-      </div>
+      {shown.length > 0 && (
+        <div className="sm-section">
+          <span>{shown.length > 1 ? `Your trackers · ${shown.length}` : 'Your tracker'}</span>
+          <button type="button" className="sm-mini" onClick={onManageTracker}><Icon name="edit" size={13} /> Edit</button>
+        </div>
+      )}
       <div className="drawer-list">
-        {trackers.map((t) => (
+        {shown.map((t) => (
           <TrackerRow key={t.id} t={t} on={t.id === activeId} stats={stats} net={net} netCls={netCls}
             openId={openId} setOpenId={setOpenId}
             onPick={() => { switchTo(t.id); onClose(); }} onDelete={onDeleteTracker} />
@@ -160,7 +164,7 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker, onDel
         <button className="drawer-item drawer-new" type="button" onClick={onNewTracker}>
           <span className="di-ic di-ic-add"><Icon name="plus" size={17} /></span>
           <span className="di-main"><span className="di-name">New tracker</span></span>
-          {!pro && <span className="pro-pill">Pro</span>}
+          {!pro && shown.length >= 1 && <span className="pro-pill">Pro</span>}
         </button>
       </div>
 

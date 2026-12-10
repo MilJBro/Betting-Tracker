@@ -101,6 +101,9 @@ export default function TrackerBar() {
 
   if (!active) return null;
   const sym = currencySymbol(settings?.currency || 'GBP');
+  // After deleting your last tracker a hidden empty stand-in stays behind; it doesn't count as one you have.
+  const realTrackers = trackers.filter((t) => !t.placeholder);
+  const canAdd = pro || realTrackers.length === 0;
 
   const prepEdit = () => { setName(active.name); setBankroll(String(active.bankroll_start || 0)); };
   const prepNew = () => { setNewName(''); setNewBankroll(''); };
@@ -191,7 +194,7 @@ export default function TrackerBar() {
   }
 
   async function createTracker() {
-    if (!pro) { goPlansForTracker(); return; }
+    if (!canAdd) { goPlansForTracker(); return; }
     setBusy(true);
     try {
       await create(newName.trim() || 'New tracker', Number(newBankroll) || 0);
@@ -248,7 +251,7 @@ export default function TrackerBar() {
     <>
       <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>
         Keep separate trackers — one per tipster, say — so their bets never mix.{' '}
-        {!pro && <span className="badge" style={{ textTransform: 'none' }}>Pro</span>}
+        {!canAdd && <span className="badge" style={{ textTransform: 'none' }}>Pro</span>}
       </p>
       <div className="field">
         <label>Tracker name</label>
@@ -282,12 +285,12 @@ export default function TrackerBar() {
         <div className="tracker-switch">
           <span className="tsw-ic"><Icon name="layers" size={18} /></span>
           <div className="tsw-body">
-            <span className="tsw-label">Tracker{trackers.length > 1 ? ` · ${trackers.length}` : ''}</span>
-            <span className="tsw-name">{active.name}</span>
+            <span className="tsw-label">Tracker{realTrackers.length > 1 ? ` · ${realTrackers.length}` : ''}</span>
+            <span className="tsw-name">{active.placeholder ? 'No tracker yet' : active.name}</span>
           </div>
           <span className="tsw-chev"><Icon name="chevron" size={18} /></span>
           <select value={activeId} onChange={(e) => switchTo(e.target.value)} className="tsw-native" aria-label="Switch tracker">
-            {trackers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            {trackers.map((t) => <option key={t.id} value={t.id}>{t.placeholder ? 'No tracker yet' : t.name}</option>)}
           </select>
         </div>
         <button className="btn-ghost btn-sm tsw-manage" onClick={openManage}>Manage</button>
@@ -315,7 +318,7 @@ export default function TrackerBar() {
             {view === 'list' ? (
               <SideMenu
                 onClose={closeDrawer}
-                onNewTracker={() => { if (!pro) { goPlansForTracker(); return; } prepNew(); setView('new'); }}
+                onNewTracker={() => { if (!canAdd) { goPlansForTracker(); return; } prepNew(); setView('new'); }}
                 onManageTracker={() => { prepEdit(); setView('edit'); }}
                 onDeleteTracker={(t) => setDelTarget(t)}
               />
@@ -340,9 +343,9 @@ export default function TrackerBar() {
           <div className="modal tracker-confirm" onMouseDown={(e) => e.stopPropagation()}>
             <div className="tc-ic"><Icon name="trash" size={24} /></div>
             <h2 style={{ margin: '0 0 6px', fontSize: 20 }}>Delete “{delTarget.name}”?</h2>
-            <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
+            <p className="muted" style={{ margin: '0 auto', fontSize: 14, lineHeight: 1.5 }}>
               This permanently deletes this tracker and every bet in it. You can’t get it back.
-              {trackers.length <= 1 && ' It’s your only tracker, so you’ll start again with a fresh, empty one.'}
+              {realTrackers.length <= 1 && ' It’s your only tracker, so you’ll have none until you create a new one.'}
             </p>
             <div className="row" style={{ gap: 10, marginTop: 20 }}>
               <button className="btn-ghost" style={{ flex: 1 }} onClick={() => setDelTarget(null)} disabled={busy}>Cancel</button>

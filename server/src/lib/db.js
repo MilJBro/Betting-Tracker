@@ -219,6 +219,7 @@ CREATE TABLE IF NOT EXISTS telegram_tips (
 CREATE INDEX IF NOT EXISTS idx_tg_tips_user ON telegram_tips(user_id, status, created_at);
 CREATE INDEX IF NOT EXISTS idx_tg_tips_status ON telegram_tips(status, created_at);
 `);
+ensureColumn('trackers', 'placeholder', 'INTEGER NOT NULL DEFAULT 0'); // an empty stand-in kept after you delete your last tracker; hidden until you use it
 ensureColumn('telegram_tips', 'source', 'TEXT'); // group message a /track reply came from (stops double-tracking)
 ensureColumn('telegram_links', 'reminders', 'INTEGER NOT NULL DEFAULT 1');
 // Settle reminders became opt-in: switch everyone's off once. After this, only people who turn them on get them.

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { db } from '../lib/db.js';
 import { requireAuth } from '../lib/auth.js';
 import { isPro } from '../lib/plan.js';
-import { listTrackers, getTracker, createTracker, countTrackers, ensureDefaultTracker } from '../lib/trackers.js';
+import { listTrackers, getTracker, createTracker, countTrackers, countRealTrackers, dropEmptyPlaceholders, ensureDefaultTracker } from '../lib/trackers.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -15,7 +15,8 @@ router.get('/', (req, res) => {
 
 // Create a tracker. Multiple trackers are a Pro feature — free accounts keep one.
 router.post('/', (req, res) => {
-  if (!isPro(req.userId) && countTrackers(req.userId) >= 1) {
+  // The hidden stand-in left after deleting your last tracker doesn't count: anyone can start again.
+  if (!isPro(req.userId) && countRealTrackers(req.userId) >= 1) {
     return res.status(402).json({
       error: 'Multiple trackers is a Pro feature. Upgrade to run separate trackers.',
       upgrade: true,
@@ -24,6 +25,7 @@ router.post('/', (req, res) => {
   const name = String((req.body || {}).name || '').trim() || 'New tracker';
   const bankroll = Number((req.body || {}).bankroll_start) || 0;
   const tracker = createTracker(req.userId, name.slice(0, 60), bankroll);
+  dropEmptyPlaceholders(req.userId);
   res.status(201).json({ tracker });
 });
 
@@ -38,8 +40,9 @@ router.put('/:id', (req, res) => {
   res.json({ tracker: getTracker(req.userId, t.id) });
 });
 
-// Delete a tracker and its bets. Deleting your only tracker is allowed: the app always
-// needs one to log into, so a fresh empty "My bets" tracker takes its place.
+// Delete a tracker and its bets. Deleting your only tracker is allowed. Under the hood the app
+// still needs somewhere to log to, so an empty hidden stand-in is kept (the menu shows just
+// "New tracker" until you create one, or until a bet is added to the stand-in).
 router.delete('/:id', (req, res) => {
   const t = getTracker(req.userId, req.params.id);
   if (!t) return res.status(404).json({ error: 'Tracker not found' });
@@ -48,7 +51,7 @@ router.delete('/:id', (req, res) => {
   // A share page that pointed at it falls back to the default tracker.
   db.prepare('UPDATE shares SET tracker_id = NULL WHERE user_id = ? AND tracker_id = ?').run(req.userId, t.id);
   const replaced = countTrackers(req.userId) === 0;
-  if (replaced) ensureDefaultTracker(req.userId);
+  if (replaced) ensureDefaultTracker(req.userId, 'My bets', 0, true);
   res.json({ ok: true, replaced });
 });
 
