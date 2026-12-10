@@ -122,3 +122,22 @@ test('a racing card is read line by line: course, time, runner, price, each-way'
   assert.deepEqual(parseRaceCard('Arsenal to win at 2.1, big one'), []);
   assert.deepEqual(parseRaceCard('Kick off 15:00 - Arsenal v Chelsea'), [], 'no price: not a runner line');
 });
+
+test('EW is recognised wherever it sits, with the place terms when given', () => {
+  const t = 'Chantilly\n10:42 - Reach The Sky 6/5\n11:17 - EW Namaari 9/4\n11:52 - Fashion City (EW) 3/1\n12:44 - Mieux Qu’Avant 5/1 EW 1/4 odds 3 places\n13:19 - Etonnant 4/1 each way';
+  const r = parseRaceCard(t);
+  assert.deepEqual(r.map((b) => !!b.each_way), [false, true, true, true, true]);
+  assert.deepEqual(r.map((b) => b.selection), ['Reach The Sky', 'Namaari', 'Fashion City', 'Mieux Qu’Avant', 'Etonnant'], 'the EW marker is not part of the name');
+  assert.equal(r[3].ew_fraction, '1/4'); assert.equal(r[3].ew_places, 3);
+  assert.equal(r[1].ew_fraction, '1/5', 'no terms given: the usual 1/5');
+});
+test('an each-way marker the AI missed is applied to the right bet only', () => {
+  const horse = (selection) => bet({ selection, bet_type: 'Single', odds: 9, stake_units: 1, legs: [] });
+  const r = reconcile([horse('Hyde Park Corner'), horse('Other Horse')], 'Hyde Park Corner 1u EW 8/1\nOther Horse 1u 8/1');
+  assert.deepEqual(r.bets.map((b) => !!b.each_way), [true, false]);
+  // A single bet with the marker anywhere in the post
+  assert.equal(reconcile([horse('Hyde Park Corner')], 'Tip of the day: Hyde Park Corner 8/1, e/w, 1u').bets[0].each_way, true);
+  // An accumulator is never each-way, whatever the post says
+  const acca = bet({ selection: 'A / B', bet_type: 'Accumulator', odds: 3, legs: [{ selection: 'A', odds: 1.5 }, { selection: 'B', odds: 2 }] });
+  assert.equal(!!reconcile([acca], 'A / B acca 1u (no ew)').bets[0].each_way, false);
+});
