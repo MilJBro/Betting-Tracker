@@ -1536,3 +1536,12 @@ html.ios-standalone .app-shell { min-height: 0; height: var(--app-h, 100dvh); }
 
 /* Telegram: free tip reads left */
 .tg-allowance { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 12px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); font-size: 13px; }
+
+/* Swipe a row left to reveal a bin (bets lists) */
+.swd { position: relative; overflow: hidden; border-radius: var(--swd-r, 0); }
+.swd-fg { position: relative; touch-action: pan-y; }
+.swd.solid .swd-fg { background: var(--surface); }
+.swd-bin { position: absolute; top: 0; right: 0; bottom: 0; width: 72px; display: grid; place-items: center; border: 0; background: var(--loss); color: #fff; border-radius: var(--swd-r, 0); cursor: pointer; }
+.swd-bin:active { filter: brightness(.9); }
+.act-list > .swd .act-row, .act-list > .swd .act-row:first-child { border-top: 1px solid var(--border); }
+.act-list > .swd:first-child .act-row { border-top: 0; }

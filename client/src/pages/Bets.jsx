@@ -9,6 +9,8 @@ import BetForm from '../components/BetForm.jsx';
 import { useAddBet } from '../context/AddBetContext.jsx';
 import BetPreview from '../components/BetPreview.jsx';
 import SettleControls from '../components/SettleControls.jsx';
+import SwipeDelete from '../components/SwipeDelete.jsx';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import PendingReminder from '../components/PendingReminder.jsx';
 import { settlePayout } from '../settle.js';
 import { getCached, setCached, subscribeInvalidate } from '../dataCache.js';
@@ -350,6 +352,20 @@ export default function Bets() {
   }
 
   const waiting = () => toast('That bet is still waiting to send. You can change it once you’re back online.');
+  // Swiped-to-delete bets are confirmed with an in-app dialog.
+  const [delBet, setDelBet] = useState(null);
+  const [delBusy, setDelBusy] = useState(false);
+  async function confirmSwipeDelete() {
+    if (!delBet) return;
+    setDelBusy(true);
+    try {
+      await api.del(`/bets/${delBet.id}`);
+      setDelBet(null);
+      await load();
+      toast('Bet deleted');
+    } catch (e) { toast(e.message, 'error'); } finally { setDelBusy(false); }
+  }
+
   async function remove(id) {
     if (String(id).startsWith('q-')) return waiting();
     if (!confirm('Delete this bet?')) return;
@@ -496,7 +512,8 @@ export default function Bets() {
       col('odds') && Number(b.odds) > 0 ? `@ ${formatOdds(b.odds, oddsFormat)}` : null,
     ].filter(Boolean).join(' ');
     return (
-      <div key={b.id} className={`bet2 s-${b.status}` + (selected.has(b.id) ? ' sel' : '')}>
+      <SwipeDelete key={b.id} radius={12} disabled={selectMode || !!b._queued} onDelete={() => setDelBet(b)} label="Delete bet">
+      <div className={`bet2 s-${b.status}` + (selected.has(b.id) ? ' sel' : '')}>
         <button
           type="button"
           className="bet2-main"
@@ -536,6 +553,7 @@ export default function Bets() {
           </div>
         )}
       </div>
+      </SwipeDelete>
     );
   };
 
@@ -850,6 +868,11 @@ export default function Bets() {
         )}
       </div>
       </>
+      )}
+
+      {delBet && (
+        <ConfirmDialog title="Delete this bet?" text={`“${delBet.selection || delBet.event || 'This bet'}” will be removed for good, and it’ll no longer count in your stats.`}
+          busy={delBusy} onConfirm={confirmSwipeDelete} onCancel={() => setDelBet(null)} />
       )}
 
       {preview && (

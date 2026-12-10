@@ -9,6 +9,8 @@ import { useToast } from '../context/ToastContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import StatCard from '../components/StatCard.jsx';
 import SettleControls from '../components/SettleControls.jsx';
+import SwipeDelete from '../components/SwipeDelete.jsx';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import PendingReminder from '../components/PendingReminder.jsx';
 import BetPreview from '../components/BetPreview.jsx';
 import InstallBanner from '../components/InstallBanner.jsx';
@@ -162,6 +164,20 @@ export default function Dashboard() {
     load().finally(() => setLoading(false));
   }, [activeId, load]);
   useEffect(() => subscribeInvalidate(() => load()), [load]);
+
+  // Swiped-to-delete bets are confirmed with an in-app dialog.
+  const [delBet, setDelBet] = useState(null);
+  const [delBusy, setDelBusy] = useState(false);
+  async function confirmSwipeDelete() {
+    if (!delBet) return;
+    setDelBusy(true);
+    try {
+      await api.del(`/bets/${delBet.id}`);
+      setDelBet(null);
+      invalidateData();
+      toast('Bet deleted');
+    } catch (e) { toast(e.message, 'error'); } finally { setDelBusy(false); }
+  }
 
   // Delete the bet opened in the details sheet (asks first, same as the My bets page).
   async function removeBet(bet) {
@@ -523,7 +539,8 @@ export default function Dashboard() {
               const title = b.event || b.selection || b.sport || 'Bet';
               const sub = b.event ? (b.selection || b.bet_type || b.sport) : (b.bet_type || b.sport || '');
               return (
-                <button key={b.id} type="button" className="act-row" onClick={() => setPreview(b)}>
+                <SwipeDelete key={b.id} solid onDelete={() => setDelBet(b)} label="Delete bet">
+                <button type="button" className="act-row" onClick={() => setPreview(b)}>
                   <span className="act-ic">{(b.sport || '?').slice(0, 1).toUpperCase()}</span>
                   <span className="act-mid">
                     <span className="act-title">{title}</span>
@@ -540,6 +557,7 @@ export default function Dashboard() {
                     )}
                   </span>
                 </button>
+                </SwipeDelete>
               );
             })}
           </div>
@@ -555,16 +573,23 @@ export default function Dashboard() {
           </div>
           <div className="stack">
             {pending.slice(0, 6).map((b) => (
-              <div key={b.id} className="row spread" style={{ flexWrap: 'wrap', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 10 }}>
+              <SwipeDelete key={b.id} solid onDelete={() => setDelBet(b)} label="Delete bet">
+              <div className="row spread" style={{ flexWrap: 'wrap', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 10 }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 600 }}>{b.selection || b.event || b.sport || 'Bet'}</div>
                   <div className="muted" style={{ fontSize: 12 }}>{formatDate(b.placed_at)} · {formatStake(b.stake, currency, staking, { at: b.placed_at })} @ {formatOdds(b.odds, settings.oddsFormat)}</div>
                 </div>
                 <SettleControls bet={b} onSettle={(status) => settle(b, status)} />
               </div>
+              </SwipeDelete>
             ))}
           </div>
         </div>
+      )}
+
+      {delBet && (
+        <ConfirmDialog title="Delete this bet?" text={`“${delBet.selection || delBet.event || 'This bet'}” will be removed for good, and it’ll no longer count in your stats.`}
+          busy={delBusy} onConfirm={confirmSwipeDelete} onCancel={() => setDelBet(null)} />
       )}
 
       {preview && (
