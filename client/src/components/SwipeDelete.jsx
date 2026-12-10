@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 
-const BTN = 46;                       // diameter of each round action button
-const GAP = 10;
-const BIN_W = BTN + 26;               // room revealed on the right for the bin
-const LEFT_W = BTN * 2 + GAP + 26;    // room revealed on the left for W and L
+const BIN = 46;                       // diameter of the round bin button
+const ACT = 34;                       // diameter of the round W and L buttons
+const GAP = 8;
+const BIN_W = BIN + 26;               // room revealed on the right for the bin
+const LEFT_W = ACT * 2 + GAP + 28;    // room revealed on the left for W and L
 const FLICK = 0.45;                   // px per ms: a quick flick opens a row even if it didn't travel far
 
 // Only one row is open at a time: opening one tells the others to slide shut.
