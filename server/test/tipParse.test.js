@@ -87,3 +87,13 @@ test('four bets from a post with three unit sizes is flagged, even if each bet g
   const r = reconcile([bet({ stake_units: 1 }), bet({ stake_units: 0.25 }), bet({ stake_units: 0.1 }), bet({ stake_units: 0.1 })], '1u\n0.25u\n0.1u');
   assert.equal(r.ambiguous, true);
 });
+test('units that put the biggest stake on the longest price are flagged (higher odds usually get a smaller stake)', () => {
+  const sensible = reconcile([bet({ odds: 2.59 }), bet({ odds: 10.25 }), bet({ odds: 0 })], '1u\n0.25u\n0.1u');
+  assert.equal(sensible.oddsOrder, false, '1u on 2.59, 0.25u on 10.25: as expected');
+  const backwards = reconcile([bet({ odds: 10.25 }), bet({ odds: 2.59 })], '0.25u\n1u');
+  assert.equal(backwards.oddsOrder, false);
+  const odd = reconcile([bet({ odds: 2.59 }), bet({ odds: 10.25 })], '0.25u\n1u');
+  assert.equal(odd.oddsOrder, true, '1u on the 10.25 shot and 0.25u on the 2.59 looks the wrong way round');
+  assert.equal(reconcile([bet({ odds: 0 }), bet({ odds: 0 })], '1u\n0.25u').oddsOrder, false, 'no prices, no opinion');
+  assert.equal(reconcile([bet({ odds: 3 }), bet({ odds: 5 })], '1u\n1u').oddsOrder, false, 'equal stakes are fine');
+});
