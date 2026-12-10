@@ -5,6 +5,7 @@ import { AuthProvider } from './context/AuthContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
 import App from './App.jsx';
 import { registerSW, reloadIfReturningFromStripe } from './pwa.js';
+import { disableSwipeBack } from './noBackStack.js';
 import { markAppReady } from './boot.js';
 import { setupViewportFix } from './viewportFix.js';
 import { watchStatusBar } from './statusBar.js';
@@ -14,6 +15,7 @@ import './styles.css';
 // mounting anything (see pwa.js) — and don't render, so the reload can't abort
 // the app's startup requests.
 if (!reloadIfReturningFromStripe()) {
+  disableSwipeBack(); // installed app only: page changes replace history, so the iPhone swipe-back has nothing to go back to
   registerSW();
   setupViewportFix();
   watchStatusBar();
