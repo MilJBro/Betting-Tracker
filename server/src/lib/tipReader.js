@@ -1,5 +1,5 @@
 import { readBet } from '../routes/scan.js';
-import { reconcile, looksLikeResult, unitTokens } from './tipParse.js';
+import { reconcile, looksLikeResult, unitTokens, parseRaceCard } from './tipParse.js';
 
 // Below this the reader isn't sure what it saw, so a person looks before anything is added.
 export const MIN_CONFIDENCE = 0.6;
@@ -27,7 +27,12 @@ async function readAlbum(images) {
 //   3. results, system bets and lay bets are set aside, not tracked.
 export async function readTips({ images = [], text = '' }) {
   const out = images.length > 1 ? await readAlbum(images) : await readBet({ images, text, many: true, unitCount: unitTokens(text).length });
-  const { bets: fixed, ambiguous, oddsOrder } = reconcile(out.bets || [], text);
+  // A racing card in the text (one runner per line, with a time and a price) is read straight from the text:
+  // the AI sometimes calls a list with no stakes "not a bet", or merges the runners.
+  let found = out.bets || [];
+  const card = images.length === 0 ? parseRaceCard(text) : [];
+  if (card.length >= 1 && (found.length === 0 || (card.length >= 2 && found.length !== card.length))) found = card;
+  const { bets: fixed, ambiguous, oddsOrder } = reconcile(found, text);
   const bets = [];
   const skipped = [];
   for (const b of fixed) {

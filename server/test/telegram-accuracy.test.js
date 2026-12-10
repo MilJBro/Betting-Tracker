@@ -25,6 +25,7 @@ const single = (o = {}) => ({
 function answer(text) {
   const wrap = (bets, confidence = 0.9) => JSON.stringify({ bets, confidence });
   if (/\bEWCASE\b/.test(text)) return wrap([single({ selection: 'Hyde Park Corner', event: 'Ascot 15:30', sport: 'Horse Racing', odds: 9, each_way: true, ew_fraction: '1/4', ew_places: 3, stake_units: 1 })]);
+  if (/\bRACECARD\b/.test(text)) return wrap([]); // the AI calling a racing list "no bet"
   if (/\bRESULTCASE\b/.test(text)) return wrap([single({ status: 'won' })]);
   if (/\bRESULTEMPTY\b/.test(text)) return wrap([]);
   if (/\bSYSTEMCASE\b/.test(text)) return wrap([single({ selection: 'Lucky 15: A, B, C, D', unsupported: 'system' })]);
@@ -184,4 +185,22 @@ test('one slip with two priced selections and two unit sizes in the caption is t
   assert.equal(two.odds, 21); assert.equal(three.odds, 126);
   assert.equal(two.stake, 15); assert.equal(three.stake, 2.5, 'each gets its own unit size');
   assert.equal(calls.slice(from).filter((c) => /Track this bet\?/.test(c.text || '')).length, 0);
+});
+
+test('a racing card with no stakes is five bets, read from the text even when the AI finds none', async () => {
+  const u = await linked('racer', 808, { defaults: { stake: 10 } });
+  const card = 'RACECARD\nChantilly\n10:42 - Reach The Sky 6/5\n11:17 - Namaari 9/4\n11:52 - Fashion City 3/1\n\nMoulins\n12:44 - Mieux Qu’Avant 5/1 EW\n13:19 - Etonnant 4/1';
+  await hook(msg(808, { text: card }));
+  assert.ok(await waitFor(async () => (await call('/api/bets', { token: u.token })).j.bets.length >= 5, 6000), 'all five added');
+  const bets = (await call('/api/bets', { token: u.token })).j.bets;
+  assert.equal(bets.length, 5);
+  const by = (n) => bets.find((b) => b.selection === n);
+  assert.equal(by('Reach The Sky').odds, 2.2); assert.equal(by('Reach The Sky').event, 'Chantilly 10:42');
+  assert.equal(by('Namaari').odds, 3.25);
+  assert.equal(by('Fashion City').odds, 4);
+  assert.equal(by('Etonnant').event, 'Moulins 13:19');
+  const ew = by('Mieux Qu’Avant');
+  assert.equal(ew.odds, 6); assert.equal(ew.each_way, true);
+  assert.equal(by('Namaari').sport, 'Horse Racing');
+  assert.equal(by('Namaari').stake, 10, 'no unit sizes given: your default stake');
 });
