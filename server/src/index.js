@@ -37,6 +37,17 @@ app.set('trust proxy', 1); // correct client IPs behind a reverse proxy
 // static bundle; tighten it at your reverse proxy/CDN if desired.
 app.use(helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false }));
 
+// The app's icons, manifest and screenshots are public, and tools like PWABuilder and app-store listings load them
+// from their own pages. Helmet's same-origin resource policy would block that (it's why their preview showed a
+// placeholder instead of the icon), so these files, and only these, are allowed to be embedded elsewhere.
+app.use((req, res, next) => {
+  if (/^\/(?:icon-\d+\.png|apple-touch-icon\.png|favicon[^/]*|manifest\.webmanifest|screenshots\/[^/]+|splash-v\d+\/[^/]+)$/.test(req.path)) {
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+  }
+  next();
+});
+
 // CORS: locked to an allowlist when provided, otherwise permissive in dev
 // (the API and app are same-origin in production anyway).
 app.use(
