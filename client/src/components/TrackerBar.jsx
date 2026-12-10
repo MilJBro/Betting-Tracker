@@ -317,6 +317,7 @@ export default function TrackerBar() {
                 onClose={closeDrawer}
                 onNewTracker={() => { if (!pro) { goPlansForTracker(); return; } prepNew(); setView('new'); }}
                 onManageTracker={() => { prepEdit(); setView('edit'); }}
+                onDeleteTracker={(t) => setDelTarget(t)}
               />
             ) : (
               <>
