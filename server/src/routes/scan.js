@@ -299,6 +299,8 @@ THIS IS A TIPSTER POST. It may contain ONE bet, SEVERAL SEPARATE bets, or NO bet
   after a price means each-way (set "each_way": true). Two runners joined by "&" on one line ("Ninja D'Aubrelle 4/1 &
   Katarakt 7/1 EW") are TWO bets, each with its own price; an EW marker belongs to the runner whose price it follows. A tip needs only a selection: a missing stake or unit size
   never makes it "no bet".
+- "Double", "Treble", "Fourfold", "Acca" or "Accumulator" in the post means an ACCUMULATOR: selections from DIFFERENT matches
+  that share one price. A bet builder is only for selections from ONE match. Never call a double across two teams a bet builder.
 - A slip with a "Stake" box beside each selection, each selection with its own price, is several SINGLE bets
   waiting to be placed, not one bet builder, even when the slip is built from one match.
 - ONE BET: selections that share ONE combined price and ONE stake (an accumulator, double, treble, a priced
