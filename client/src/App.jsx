@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Routes, Route, NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import Logo from './components/Logo.jsx';
 import { markAppReady } from './boot.js';
 import { useAuth } from './context/AuthContext.jsx';
 import { SettingsProvider, useSettings } from './context/SettingsContext.jsx';
-import { TrackerProvider } from './context/TrackerContext.jsx';
+import { TrackerProvider, useTracker } from './context/TrackerContext.jsx';
 import { AddBetProvider, useAddBet } from './context/AddBetContext.jsx';
 import TrackerBar from './components/TrackerBar.jsx';
 import Icon from './components/Icon.jsx';
@@ -21,6 +21,9 @@ import Pricing from './pages/Pricing.jsx';
 import Community from './pages/Community.jsx';
 import { useCommunityUnread } from './communityUnread.js';
 import InstallGate from './components/InstallGate.jsx';
+import PullToRefresh from './components/PullToRefresh.jsx';
+import { onRefreshRequest } from './refresh.js';
+import { invalidateData } from './dataCache.js';
 import { isStandalone, isIOS, isAndroid, inAppBrowser } from './pwa.js';
 import UsageTracker from './components/UsageTracker.jsx';
 import Share from './pages/Share.jsx';
@@ -103,6 +106,47 @@ function BottomNav() {
   );
 }
 
+// The signed-in screens. Lives inside the tracker provider so a refresh can re-fetch the trackers too.
+// A soft refresh drops cached data and re-opens the page on screen (a new `key`), so whichever page you're
+// on loads fresh data, whatever it was or wasn't already listening for.
+function AppBody() {
+  const { refresh: refreshTrackers } = useTracker();
+  const [rk, setRk] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const soft = useCallback(async () => {
+    setBusy(true);
+    invalidateData();
+    try { await refreshTrackers(); } catch { /* the page's own loading will show any problem */ }
+    setRk((k) => k + 1);
+    setTimeout(() => setBusy(false), 700);
+  }, [refreshTrackers]);
+  useEffect(() => onRefreshRequest(soft), [soft]);
+
+  return (
+    <>
+      <PullToRefresh onRefresh={soft} busy={busy} />
+      <div className="app-shell">
+        <Sidebar />
+        <div className="content-col">
+          <TrackerBar />
+          <Routes key={rk}>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/bets" element={<Bets />} />
+            <Route path="/analytics" element={<Analytics />} />
+            <Route path="/customise" element={<Navigate to="/account?open=display,app" replace />} />
+            <Route path="/community" element={<Community />} />
+            <Route path="/pricing" element={<Pricing />} />
+            <Route path="/account" element={<Account />} />
+            <Route path="/admin" element={<AdminStats />} />
+            <Route path="/admin/users" element={<AdminUsers />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function ShellInner() {
   const { settings } = useSettings();
   const location = useLocation();
@@ -134,24 +178,7 @@ function ShellInner() {
   return (
     <TrackerProvider>
       <AddBetProvider>
-        <div className="app-shell">
-          <Sidebar />
-          <div className="content-col">
-            <TrackerBar />
-            <Routes>
-              <Route path="/" element={<Dashboard />} />
-              <Route path="/bets" element={<Bets />} />
-              <Route path="/analytics" element={<Analytics />} />
-              <Route path="/customise" element={<Navigate to="/account?open=display,app" replace />} />
-              <Route path="/community" element={<Community />} />
-              <Route path="/pricing" element={<Pricing />} />
-              <Route path="/account" element={<Account />} />
-              <Route path="/admin" element={<AdminStats />} />
-              <Route path="/admin/users" element={<AdminUsers />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </div>
-        </div>
+        <AppBody />
         {/* Mobile-only: bottom tab bar with a centred add button */}
         <BottomNav />
       </AddBetProvider>

@@ -10,6 +10,7 @@ import { amountParts } from '../format.js';
 import Icon from './Icon.jsx';
 import Logo from './Logo.jsx';
 import { useCommunityUnread } from '../communityUnread.js';
+import { requestRefresh } from '../refresh.js';
 
 // 'MilesBrown' / 'Miles Brown' -> 'MB', otherwise the first two letters.
 function initialsOf(name) {
@@ -148,6 +149,9 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker }) {
 
       {/* Footer */}
       <div className="drawer-foot">
+        <button className="drawer-link" type="button" onClick={() => { onClose(); requestRefresh(true); }}>
+          <Icon name="refresh" size={19} /> Refresh app
+        </button>
         <button className="drawer-link sm-logout" type="button" onClick={signOut}>
           <Icon name="logout" size={19} /> Log out
         </button>
