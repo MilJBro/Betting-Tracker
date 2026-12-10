@@ -84,7 +84,8 @@ if (typeof window !== 'undefined') {
   document.addEventListener('visibilitychange', armBootRecovery);
 }
 
-// Register the (no-op) service worker so browsers consider the app installable.
+// Register the service worker: it makes the app installable and keeps a copy of
+// the app and your data so it opens offline (see public/sw.js).
 export function registerSW() {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   window.addEventListener('load', () => {

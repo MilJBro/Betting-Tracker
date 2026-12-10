@@ -10,6 +10,7 @@ import Spinner from '../components/Spinner.jsx';
 import { usePlan } from '../usePlan.js';
 import { scanBetSlip } from '../scan.js';
 import { getCached, invalidateData } from '../dataCache.js';
+import { queueBet } from '../offline.js';
 import Icon from '../components/Icon.jsx';
 import { shouldShowScanTip, recordScanTipShown, hideScanTipForever, recordScanUsed } from '../scanTip.js';
 
@@ -190,16 +191,23 @@ export function AddBetProvider({ children }) {
   }
 
   async function save(form) {
+    let queued = false;
     try {
       await api.post('/bets', { ...form, tracker_id: activeId });
     } catch (e) {
-      toast(e.message, 'error');
-      throw e; // keep the form open so the user can retry
+      if (e?.network) {
+        // No signal: keep the bet on this device and send it when we're back online.
+        queueBet({ ...form, tracker_id: activeId });
+        queued = true;
+      } else {
+        toast(e.message, 'error');
+        throw e; // keep the form open so the user can retry
+      }
     }
-    toast('Bet added', 'success');
+    toast(queued ? 'Saved on this phone — it’ll be added when you’re back online' : 'Bet added', 'success');
     if (form.placed_at) lastDateRef.current = form.placed_at; // next new bet keeps this date
-    invalidateData(); // refresh whatever tab is on screen
-    if (!scannedRef.current) maybeSuggestScan();
+    if (!queued) invalidateData(); // refresh whatever tab is on screen
+    if (!scannedRef.current && !queued) maybeSuggestScan();
     scannedRef.current = false;
   }
 

@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { api, setToken, getToken } from '../api.js';
 import { acquisition, markOwnerDevice } from '../analytics.js';
 import { clearCache } from '../dataCache.js';
+import { clearOutbox } from '../offline.js';
 
 const AuthContext = createContext(null);
 
@@ -45,6 +46,7 @@ export function AuthProvider({ children }) {
   async function login(email, password) {
     const d = await api.post('/auth/login', { email, password });
     try { localStorage.removeItem('bt_install_gate'); } catch { /* ignore */ }
+    clearOutbox();
     setToken(d.token);
     setUser(d.user);
     return d.user;
@@ -64,6 +66,7 @@ export function AuthProvider({ children }) {
     setToken(null);
     setUser(null);
     clearCache();
+    clearOutbox();
   }
 
   // Re-read the signed-in user (e.g. after editing the display name).
