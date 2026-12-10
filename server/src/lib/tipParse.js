@@ -41,9 +41,28 @@ export function oddsTokens(text) {
 
 // Fix up the AI's bets using the text. Returns { bets, ambiguous } where `ambiguous` means the post
 // has unit sizes we can't confidently pair with the bets, so a person should look before it's added.
-export function reconcile(bets, text) {
-  const n = bets.length;
+// If the post gives as many unit sizes as the one bet the AI found has selections, the tipster means
+// separate bets (one per selection, each with its own unit size) even if the slip bundles them. Split them.
+function splitBundled(bets, units) {
+  if (bets.length !== 1 || units.length < 2) return bets;
+  const b = bets[0];
+  const legs = b.legs || [];
+  if (legs.length !== units.length || b.unsupported || b.result) return bets;
+  return legs.map((leg) => ({
+    ...b,
+    selection: leg.selection,
+    bet_type: 'Single',
+    odds: leg.odds > 1 ? leg.odds : 0,
+    legs: [],
+    payout: '',
+    stake_units: 0,
+  }));
+}
+
+export function reconcile(rawBets, text) {
   const units = unitTokens(text);
+  const bets = splitBundled(rawBets, units);
+  const n = bets.length;
   const prices = oddsTokens(text);
   let ambiguous = false;
 

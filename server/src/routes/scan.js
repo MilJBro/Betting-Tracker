@@ -291,6 +291,8 @@ THIS IS A TIPSTER POST. It may contain ONE bet, SEVERAL SEPARATE bets, or NO bet
   several different slips or bets, each one is its OWN bet (a single). Pair the stakes with the selections in
   the order given. A slip that only says it is "one selection short" or has no combined price does not make
   its selections one bet if they have separate stakes.
+- A slip with a "Stake" box beside each selection, each selection with its own price, is several SINGLE bets
+  waiting to be placed, not one bet builder, even when the slip is built from one match.
 - ONE BET: selections that share ONE combined price and ONE stake (an accumulator, double, treble, a priced
   bet builder) are a single bet, as described above.
 - SYSTEM and LAY bets are not supported. For a system/permutation bet (Trixie, Yankee, Lucky 15, Lucky 31,
@@ -317,7 +319,7 @@ In every entry:
 // `status` and a user-safe message when the model call fails.
 const fail = (status, message) => Object.assign(new Error(message), { status, ours: true });
 
-export async function readBet({ images = [], text = '', many = false, oneSlip = false }) {
+export async function readBet({ images = [], text = '', many = false, oneSlip = false, unitCount = 0 }) {
   if (!config.anthropic.apiKey) {
     throw fail(503, 'Bet scanning isn’t enabled on this server. Set ANTHROPIC_API_KEY to turn it on.');
   }
@@ -351,6 +353,10 @@ export async function readBet({ images = [], text = '', many = false, oneSlip = 
         (images.length
           ? `The sender added this message with the image:\n"""${cleanText}"""`
           : `This is a message from a tipster, not a slip. Extract the ONE bet it recommends, if there is one:\n"""${cleanText}"""\nTipsters rarely give the stake the reader should use, so use 0 unless a stake is clearly the bet's own. If the message contains no bet (chat, results, adverts), return {"selection":"","parts":[],"odds":0,"confidence":0}. Use 0 for the odds if no price is given.`);
+    }
+    // The post names several unit sizes: that many bets, each selection with its own price being its own bet.
+    if (many && unitCount >= 2) {
+      instruction += `\n\nThe message gives ${unitCount} separate unit sizes, so this post contains exactly ${unitCount} separate bets. Pair the unit sizes with the bets in the order written. If the image shows ${unitCount} selections that each have their own price (or their own Stake box), each one is its OWN single bet: do NOT merge them into one bet builder, double or accumulator, and do not treat a note like "this selection was not included in your Bet Builder" as making them one bet. Return exactly ${unitCount} bets.`;
     }
     const message = await client.messages.create({
       model: config.anthropic.model,

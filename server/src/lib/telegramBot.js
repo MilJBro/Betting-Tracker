@@ -197,12 +197,13 @@ async function handleTip(link, msg, source = null) {
   }
   recordTip(link.user_id); // one read, however many bets are in the post
   const wantsAuto = !!db.prepare('SELECT auto_add FROM telegram_links WHERE user_id = ?').get(link.user_id)?.auto_add;
-  // If the reader wasn't sure, a person checks first even when automatic adding is on.
-  const auto = wantsAuto && !unsure;
+  // Automatic adding means automatic: the bet goes straight in with an Undo button. If the reader wasn't
+  // sure, it still goes in, with a note to check it.
+  const auto = wantsAuto;
   if (wantsAuto && unsure) {
     await say(chat, oddsOrder
-      ? 'The unit sizes look the wrong way round for the prices (longer prices usually get smaller stakes), so please check each one before I add it.'
-      : 'I’m not completely sure I read that one right, so please check it before I add it.');
+      ? 'I’m adding these now, but the unit sizes look the wrong way round for the prices (longer prices usually get smaller stakes). Please check them, and tap Undo or fix it in the app if I got it wrong.'
+      : 'I’m adding this now, but I’m not completely sure I read it right. Please check it, and tap Undo or fix it in the app if I got it wrong.');
   }
   if (bets.length > 1) await say(chat, auto
     ? `I found ${bets.length} separate bets in that.`
