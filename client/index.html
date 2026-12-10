@@ -39,6 +39,11 @@
     <link rel="apple-touch-startup-image" media="screen and (device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash-v4/splash-1320x2868.png" />
     <!-- PWA / Add to Home Screen -->
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- Register the service worker as early as possible (it also makes the app installable and work offline).
+         Done here as well as from the app so app-store scanners and installers see it straight away. -->
+    <script>
+      if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
+    </script>
     <!-- Social share preview (Open Graph + Twitter) -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Betbooks" />
