@@ -27,13 +27,15 @@ export default function TrackerBar() {
   const menuBtn = useRef(null);
   const drawerRef = useRef(null);
   const wasOpen = useRef(false);
-  const touch = useRef(null);
+  const overlayRef = useRef(null);
+  const closingRef = useRef(false);
+  const drag = useRef(null);
 
   // Esc closes the menu; focus moves into it on open and back to the menu
   // button on close, so keyboard and screen-reader users aren't left stranded.
   useEffect(() => {
     if (!drawer) return undefined;
-    const onKey = (e) => { if (e.key === 'Escape') setDrawer(false); };
+    const onKey = (e) => { if (e.key === 'Escape') closeDrawer(); };
     window.addEventListener('keydown', onKey);
     drawerRef.current?.focus({ preventScroll: true }); // into the panel, with no ring on any one button
     return () => window.removeEventListener('keydown', onKey);
@@ -104,6 +106,66 @@ export default function TrackerBar() {
   function openManage() { prepEdit(); prepNew(); setManage(true); }
   // Close whichever surface is open and return the drawer to its list view.
   function finish() { setManage(false); setView('list'); }
+
+  // Closing the menu slides it away (and fades the dim) as smoothly as it slid in, instead of vanishing.
+  function closeDrawer() {
+    if (closingRef.current) return;
+    const panel = drawerRef.current, ov = overlayRef.current;
+    if (!panel || !ov) { setDrawer(false); return; }
+    closingRef.current = true;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const ms = reduce ? 0 : 240;
+    panel.style.animation = 'none';
+    void panel.offsetWidth; // start from where the panel is now (e.g. mid-drag)
+    panel.style.transition = `transform ${ms}ms cubic-bezier(.3,.7,.3,1)`;
+    panel.style.transform = 'translateX(-115%)';
+    ov.style.animation = 'none';
+    ov.style.transition = `opacity ${ms}ms ease`;
+    ov.style.opacity = '0';
+    setTimeout(() => { closingRef.current = false; setDrawer(false); }, ms);
+  }
+
+  // Drag the menu closed with your thumb: it follows your finger, then either flies away or springs back.
+  function dragStart(e) {
+    if (closingRef.current || e.touches.length !== 1) { drag.current = null; return; }
+    const t = e.touches[0];
+    drag.current = { x: t.clientX, y: t.clientY, t: Date.now(), on: false };
+  }
+  function dragMove(e) {
+    const d = drag.current, panel = drawerRef.current, ov = overlayRef.current;
+    if (!d || !panel || !ov) return;
+    const t = e.touches[0];
+    const dx = t.clientX - d.x, dy = t.clientY - d.y;
+    if (!d.on) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { drag.current = null; return; } // scrolling the menu
+      if (dx < -8 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        d.on = true;
+        panel.style.animation = 'none';
+        panel.style.transition = 'none';
+        ov.style.animation = 'none';
+        ov.style.transition = 'none';
+      } else return;
+    }
+    const w = panel.offsetWidth || 300;
+    const x = Math.min(0, dx);
+    panel.style.transform = `translateX(${x}px)`;
+    ov.style.opacity = String(1 - Math.min(1, -x / w) * 0.9);
+  }
+  function dragEnd(e) {
+    const d = drag.current; drag.current = null;
+    const panel = drawerRef.current, ov = overlayRef.current;
+    if (!d || !d.on || !panel || !ov) return;
+    const t = e.changedTouches?.[0];
+    const dx = t ? t.clientX - d.x : 0;
+    const v = dx / Math.max(1, Date.now() - d.t); // px per ms, negative = leftward
+    const w = panel.offsetWidth || 300;
+    if (-dx > w * 0.3 || v < -0.5) { closeDrawer(); return; }
+    // Not far enough: spring back.
+    panel.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)';
+    panel.style.transform = 'translateX(0)';
+    ov.style.transition = 'opacity .22s ease';
+    ov.style.opacity = '1';
+  }
 
   function openDrawer() { setView('list'); setDrawer(true); }
 
@@ -229,7 +291,15 @@ export default function TrackerBar() {
       </div>
 
       {drawer && (
-        <div className="drawer-overlay" onMouseDown={() => setDrawer(false)}>
+        <div
+          ref={overlayRef}
+          className="drawer-overlay"
+          onMouseDown={closeDrawer}
+          onTouchStart={dragStart}
+          onTouchMove={dragMove}
+          onTouchEnd={dragEnd}
+          onTouchCancel={dragEnd}
+        >
           <aside
             ref={drawerRef}
             className="drawer"
@@ -238,19 +308,10 @@ export default function TrackerBar() {
             aria-label="Menu"
             tabIndex={-1}
             onMouseDown={(e) => e.stopPropagation()}
-            onTouchStart={(e) => { const t = e.touches[0]; touch.current = { x: t.clientX, y: t.clientY }; }}
-            onTouchEnd={(e) => {
-              const t0 = touch.current; touch.current = null;
-              if (!t0) return;
-              const t = e.changedTouches[0];
-              const dx = t.clientX - t0.x, dy = t.clientY - t0.y;
-              // A deliberate leftward swipe (mostly horizontal) pushes the menu away.
-              if (dx < -70 && Math.abs(dx) > Math.abs(dy) * 2) setDrawer(false);
-            }}
           >
             {view === 'list' ? (
               <SideMenu
-                onClose={() => setDrawer(false)}
+                onClose={closeDrawer}
                 onNewTracker={() => { if (!pro) { goPlansForTracker(); return; } prepNew(); setView('new'); }}
                 onManageTracker={() => { prepEdit(); setView('edit'); }}
               />
@@ -260,7 +321,7 @@ export default function TrackerBar() {
                   <button className="drawer-back" type="button" onClick={() => setView('list')} aria-label="Back to menu">
                     <span className="drawer-back-chev" aria-hidden="true">‹</span> Back
                   </button>
-                  <button className="sm-close" type="button" onClick={() => setDrawer(false)} aria-label="Close menu"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+                  <button className="sm-close" type="button" onClick={closeDrawer} aria-label="Close menu"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
                 </div>
                 <h2 className="drawer-title">{view === 'new' ? 'New tracker' : 'Manage tracker'}</h2>
                 <div className="drawer-form">{view === 'edit' ? editBody : newBody}</div>
