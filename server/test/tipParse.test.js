@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { unitTokens, oddsTokens, toDecimalOdds, reconcile, looksLikeResult, parseRaceCard } from '../src/lib/tipParse.js';
+import { unitTokens, oddsTokens, toDecimalOdds, reconcile, looksLikeResult, parseRaceCard, readRaceCard } from '../src/lib/tipParse.js';
 
 test('unit sizes are read in every common spelling, in order', () => {
   assert.deepEqual(unitTokens('Arsenal to win 1u'), [1]);
@@ -155,4 +155,31 @@ test('when the AI splits an "&" line itself, EW still goes only to the runner it
   const horse = (selection, odds) => bet({ selection, bet_type: 'Single', odds, legs: [] });
   const r = reconcile([horse('Ninja D’Aubrelle', 5), horse('Katarakt', 8)], '10:45 - Ninja D’Aubrelle 4/1 & Katarakt 7/1 EW');
   assert.deepEqual(r.bets.map((b) => !!b.each_way), [false, true]);
+});
+
+test('a fraction the AI turned into decimal without the +1 is corrected from the post (7/2 is 4.5, not 3.5)', () => {
+  const horse = (selection, odds) => bet({ selection, bet_type: 'Single', odds, legs: [] });
+  const one = reconcile([horse('Highland Fling', 3.5)], 'Highland Fling 14:40 Cheltenham 7/2 each way (1/5 odds, 5 places) (0.5u)');
+  assert.equal(one.bets[0].odds, 4.5);
+  // Each runner is only ever corrected from its OWN line: Etonnant\'s 4/1 must not "fix" Fashion City\'s 4.0 (= 3/1).
+  const two = reconcile([horse('Fashion City', 4), horse('Etonnant', 5)], 'Fashion City 3/1\nEtonnant 4/1');
+  assert.deepEqual(two.bets.map((b) => b.odds), [4, 5]);
+  // A correct reading, and a decimal price, are left alone
+  assert.equal(reconcile([horse('Highland Fling', 4.5)], 'Highland Fling 7/2').bets[0].odds, 4.5);
+  assert.equal(reconcile([horse('Arsenal', 2.1)], 'Arsenal @ 2.1, 1/5 odds').bets[0].odds, 2.1);
+});
+test('in a text-only post, each-way is dropped from a runner whose own line never says EW', () => {
+  const horse = (selection, ew) => bet({ selection, bet_type: 'Single', odds: 9, legs: [], ...(ew ? { each_way: true, ew_fraction: '1/5', ew_places: 3 } : {}) });
+  const text = '10:45 - Tiger Lily 8/1 & Iron Duke 5/1 EW';
+  const r = reconcile([horse('Tiger Lily', true), horse('Iron Duke', true)], text, { textOnly: true });
+  assert.deepEqual(r.bets.map((b) => !!b.each_way), [false, true]);
+  assert.equal(r.bets[0].ew_fraction, undefined);
+  // From a slip picture the AI may have seen each-way terms the caption doesn't mention: leave it be.
+  const pic = reconcile([horse('Tiger Lily', true)], 'Tiger Lily 8/1', { textOnly: false });
+  assert.equal(pic.bets[0].each_way, true);
+});
+test('a post that is only a racing list is recognised as one; a mixed post is not', () => {
+  assert.equal(readRaceCard('Pau\n10:45 - A Horse 4/1\n12:27 - B Horse 5/1 EW').pure, true);
+  assert.equal(readRaceCard('Big day today lads!\nPau\n10:45 - A Horse 4/1').pure, false);
+  assert.equal(readRaceCard('Arsenal to win 2.1').pure, false);
 });

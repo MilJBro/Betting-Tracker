@@ -17,7 +17,7 @@ function rng(seed) {
 const pick = (r, a) => a[Math.floor(r() * a.length)];
 const shuffle = (r, a) => { const x = a.slice(); for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const word = (s) => new RegExp(esc(s), 'i');
+const word = (s) => new RegExp(esc(s).replace(/[’']/g, "['’]"), 'i'); // the AI may straighten curly apostrophes
 const r2 = (n) => Math.round(n * 100) / 100;
 
 const FRACS = ['6/4', '11/4', '5/1', '7/2', '9/2', '10/1', '13/2', '2/1', '9/4', '15/8', '4/1', '8/1', '3/1', '11/2'];
