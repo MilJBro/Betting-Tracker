@@ -213,9 +213,34 @@ function fixFractionOdds(bets, text) {
   });
 }
 
+// The line of the post a bet came from: by its whole selection, else by its first leg, else its first two words.
+function lineOfBet(b, lines) {
+  const norm = (x) => String(x || '').toLowerCase().replace(/[’']/g, "'");
+  const lc = lines.map(norm);
+  const sel = norm(b.selection).trim();
+  const tries = [sel, norm((b.legs?.[0] || {}).selection).trim(), norm(sel.split(/\s+\/\s+|\s+\+\s+/)[0]).trim(), sel.split(/\s+/).slice(0, 2).join(' ')];
+  for (const t of tries) {
+    if (t && t.length >= 4) { const i = lc.findIndex((l) => l.includes(t)); if (i >= 0) return lines[i]; }
+  }
+  return '';
+}
+
+// "Double", "Treble", "Fourfold", "Acca" say what the bet is. A bet builder is selections from ONE match, so a
+// bet the tipster calls a double across two teams is an accumulator, whatever the AI labelled it.
+const ACCA_WORD = /\b(?:double|treble|(?:four|five|six|seven|eight)[\s-]?fold|\d+[\s-]?fold|acca|accumulator|multiple)\b/i;
+const BUILDER_WORD = /bet\s*builder|\bBB\b|\bSGM\b|same[\s-]game|build(?:er)?\b/i;
+function fixBetType(bets, text) {
+  const lines = String(text || '').split(/\r?\n/);
+  return bets.map((b) => {
+    if (b.bet_type !== 'Bet builder') return b;
+    const line = lineOfBet(b, lines) || (bets.length === 1 ? String(text || '') : '');
+    return line && ACCA_WORD.test(line) && !BUILDER_WORD.test(line) ? { ...b, bet_type: 'Accumulator', event: '' } : b;
+  });
+}
+
 export function reconcile(rawBets, text, { textOnly = false } = {}) {
   const units = unitTokens(text);
-  const bets = applyEachWay(fixFractionOdds(splitBundled(rawBets, units), text), text, textOnly);
+  const bets = applyEachWay(fixFractionOdds(fixBetType(splitBundled(rawBets, units), text), text), text, textOnly);
   const n = bets.length;
   const prices = oddsTokens(text);
   let ambiguous = false;
