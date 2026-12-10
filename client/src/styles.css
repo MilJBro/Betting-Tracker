@@ -200,6 +200,8 @@ label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 6
 /* Hamburger + spacer (mobile only) that flank the centred logo. */
 .tb-menu { display: none; flex: none; width: 40px; height: 40px; align-items: center; justify-content: center; background: transparent; border: 0; border-radius: 10px; cursor: pointer; color: var(--text); }
 .tb-menu:hover { background: var(--surface-2); }
+.tb-menu:focus:not(:focus-visible) { outline: none; }
+.tb-menu { -webkit-tap-highlight-color: transparent; }
 .tb-menu-lines { display: inline-flex; flex-direction: column; gap: 4px; }
 .tb-menu-lines span { display: block; width: 20px; height: 2px; border-radius: 2px; background: currentColor; }
 .tb-spacer { display: none; flex: none; width: 40px; }
