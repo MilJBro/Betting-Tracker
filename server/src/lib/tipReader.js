@@ -1,5 +1,5 @@
 import { readBet } from '../routes/scan.js';
-import { reconcile, looksLikeResult, unitTokens, parseRaceCard } from './tipParse.js';
+import { reconcile, looksLikeResult, unitTokens, readRaceCard } from './tipParse.js';
 
 // Below this the reader isn't sure what it saw, so a person looks before anything is added.
 export const MIN_CONFIDENCE = 0.6;
@@ -28,11 +28,13 @@ async function readAlbum(images, source) {
 export async function readTips({ images = [], text = '', source = 'telegram' }) {
   const out = images.length > 1 ? await readAlbum(images, source) : await readBet({ images, text, many: true, unitCount: unitTokens(text).length, source });
   // A racing card in the text (one runner per line, with a time and a price) is read straight from the text:
-  // the AI sometimes calls a list with no stakes "not a bet", or merges the runners.
+  // the AI sometimes calls a list with no stakes "not a bet", merges runners, or gets a fraction wrong. If the
+  // whole post is a card, the lines are the answer. Otherwise they only fill in when the AI found none or the
+  // wrong number.
   let found = out.bets || [];
-  const card = images.length === 0 ? parseRaceCard(text) : [];
-  if (card.length >= 1 && (found.length === 0 || (card.length >= 2 && found.length !== card.length))) found = card;
-  const { bets: fixed, ambiguous, oddsOrder } = reconcile(found, text);
+  const card = images.length === 0 ? readRaceCard(text) : { bets: [], pure: false };
+  if (card.pure || (card.bets.length >= 1 && (found.length === 0 || (card.bets.length >= 2 && found.length !== card.bets.length)))) found = card.bets;
+  const { bets: fixed, ambiguous, oddsOrder } = reconcile(found, text, { textOnly: images.length === 0 });
   const bets = [];
   const skipped = [];
   for (const b of fixed) {

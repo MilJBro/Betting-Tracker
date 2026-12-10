@@ -26,6 +26,10 @@ function answer(text) {
   const wrap = (bets, confidence = 0.9) => JSON.stringify({ bets, confidence });
   if (/\bEWCASE\b/.test(text)) return wrap([single({ selection: 'Hyde Park Corner', event: 'Ascot 15:30', sport: 'Horse Racing', odds: 9, each_way: true, ew_fraction: '1/4', ew_places: 3, stake_units: 1 })]);
   if (/\bEWMISSED\b/.test(text)) return wrap([single({ selection: 'Hyde Park Corner', event: 'Ascot 15:30', sport: 'Horse Racing', odds: 9, stake_units: 1 })]); // the AI missed the EW
+  // The AI getting a racing list wrong the way it did in the owner's check: fractions without the +1, EW on every runner
+  if (/\bWRONGCARD\b/.test(text)) return wrap([
+    single({ selection: 'Copper Beech', event: 'Cheltenham 12:45', sport: 'Horse Racing', odds: 2.25 }), single({ selection: 'Kandy Park', event: 'Cheltenham 13:10', sport: 'Horse Racing', odds: 1.5, each_way: true, ew_fraction: '1/5', ew_places: 3 }),
+    single({ selection: 'Thunder Road', event: 'Moulins 14:45', sport: 'Horse Racing', odds: 6.5, each_way: true, ew_fraction: '1/5', ew_places: 3 })]);
   if (/\bPAUCARD\b/.test(text)) return wrap([ // the AI merged the "&" line into one bet: four bets, not five
     single({ selection: 'Ninja D’Aubrelle', event: 'Pau 10:45', sport: 'Horse Racing', odds: 5 }), single({ selection: 'Alhena', event: 'Pau 12:27', sport: 'Horse Racing', odds: 6 }),
     single({ selection: 'Kandy Park', event: 'Pau 13:12', sport: 'Horse Racing', odds: 3.75 }), single({ selection: 'Mogambo', event: 'Pau 13:47', sport: 'Horse Racing', odds: 4.5 })]);
@@ -238,4 +242,17 @@ test('two runners joined by "&" on one line are two bets; EW belongs to the runn
   assert.equal(by('Alhena').each_way, true);
   assert.equal(by('Kandy Park').odds, 3.75); assert.equal(by('Mogambo').odds, 4.5);
   assert.equal(by('Katarakt').stake, 20); assert.equal(by('Mogambo').stake, 10);
+});
+
+test('a post that is just a racing list is read from its lines: wrong fractions and wrong EW from the AI are overruled', async () => {
+  const u = await linked('cardfix', 811, { defaults: { stake: 10 } });
+  await hook(msg(811, { text: 'WRONGCARD\nCheltenham 🏇\n12:45 Copper Beech 9/4\n13:10 Kandy Park 6/4\n\nMoulins\n14:45 Thunder Road 13/2' }));
+  assert.ok(await waitFor(async () => (await call('/api/bets', { token: u.token })).j.bets.length >= 3, 6000));
+  const bets = (await call('/api/bets', { token: u.token })).j.bets;
+  const by = (n) => bets.find((b) => b.selection === n);
+  assert.equal(bets.length, 3);
+  assert.equal(by('Copper Beech').odds, 3.25, '9/4 is 3.25, not 2.25');
+  assert.equal(by('Kandy Park').odds, 2.5, '6/4 is 2.5, not 1.5');
+  assert.equal(by('Thunder Road').odds, 7.5);
+  assert.deepEqual(bets.map((b) => b.each_way), [false, false, false], 'none of them said EW');
 });
