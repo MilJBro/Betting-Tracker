@@ -27,6 +27,7 @@ function answer(text) {
   if (/\bEWCASE\b/.test(text)) return wrap([single({ selection: 'Hyde Park Corner', event: 'Ascot 15:30', sport: 'Horse Racing', odds: 9, each_way: true, ew_fraction: '1/4', ew_places: 3, stake_units: 1 })]);
   if (/\bEWMISSED\b/.test(text)) return wrap([single({ selection: 'Hyde Park Corner', event: 'Ascot 15:30', sport: 'Horse Racing', odds: 9, stake_units: 1 })]); // the AI missed the EW
   // The AI getting a racing list wrong the way it did in the owner's check: fractions without the +1, EW on every runner
+  if (/\bBOOSTED\b/.test(text)) return wrap([single({ selection: 'Haaland anytime goalscorer', odds: 3, stake_units: 1 })]);
   if (/\bWRONGCARD\b/.test(text)) return wrap([
     single({ selection: 'Copper Beech', event: 'Cheltenham 12:45', sport: 'Horse Racing', odds: 2.25 }), single({ selection: 'Kandy Park', event: 'Cheltenham 13:10', sport: 'Horse Racing', odds: 1.5, each_way: true, ew_fraction: '1/5', ew_places: 3 }),
     single({ selection: 'Thunder Road', event: 'Moulins 14:45', sport: 'Horse Racing', odds: 6.5, each_way: true, ew_fraction: '1/5', ew_places: 3 })]);
@@ -255,4 +256,19 @@ test('a post that is just a racing list is read from its lines: wrong fractions 
   assert.equal(by('Kandy Park').odds, 2.5, '6/4 is 2.5, not 1.5');
   assert.equal(by('Thunder Road').odds, 7.5);
   assert.deepEqual(bets.map((b) => b.each_way), [false, false, false], 'none of them said EW');
+});
+
+test('a percentage winnings boost in the post is applied to its own bet; a price boost is not', async () => {
+  const u = await linked('booster', 812, { defaults: { stake: 10 } });
+  await hook(msg(812, { text: 'BOOSTED Haaland anytime goalscorer 2/1 +25% winnings boost 1u' }));
+  const bet = await firstBet(u);
+  assert.ok(bet);
+  assert.equal(bet.boost, 0.25);
+  const { settlePayout } = await import('../src/lib/settle.js');
+  assert.equal(settlePayout(bet, 'won'), 10 + (30 - 10) * 1.25, 'the boost lifts the profit, not the stake');
+
+  const v = await linked('priceboost', 813, { defaults: { stake: 10 } });
+  await hook(msg(813, { text: 'BOOSTED Haaland anytime goalscorer boosted to 2/1 (was 6/4) price boost 1u' }));
+  const bet2 = await firstBet(v);
+  assert.equal(bet2.boost, 0, 'a boosted price is already in the odds');
 });

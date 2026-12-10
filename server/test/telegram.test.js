@@ -39,6 +39,12 @@ before(async () => {
         // An album picture: answer with the bet that picture shows (the fake file bytes name the picture).
         const img = parts.find((p) => p.type === 'image');
         const which = img ? (Buffer.from(img.source.data, 'base64').toString().match(/alb(\d)/) || [])[1] : null;
+        // A screenshot of someone's post on X: the tip is in the picture's own text, which the AI transcribes as post_text.
+        if (img && /xpost/.test(Buffer.from(img.source.data, 'base64').toString())) {
+          const bet = { selection: 'Haaland anytime goalscorer', event: 'Man City v Fulham', sport: 'Football', bet_type: 'Single', parts: [{ type: 'single', odds: 3, event: 'Man City v Fulham', sport: 'Football', selections: ['Haaland anytime goalscorer'] }], odds: 3, stake_units: 0, status: 'pending' };
+          const post = 'Tipster ✅ @tipster · 2h\nHaaland anytime goalscorer 2/1\n+25% winnings boost\n1u\n♡ 214  ↻ 31';
+          return send({ id: 'msg_x', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'text', text: JSON.stringify({ bets: [bet], confidence: 0.9, post_text: post }) }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } });
+        }
         if (which) {
           const slips = {
             1: { selection: 'Luca Williams-Barnett Player 2+ Fouls Won / James Maddison Player 2+ Fouls Won', bet_type: 'Accumulator', odds: 2.59,
@@ -430,4 +436,16 @@ test('an album of three slips is three bets, one per picture, with the caption u
   const asked = aiSeen.slice(-3);
   assert.ok(asked.every((x) => x.images === 1), 'one picture per read');
   void from;
+});
+
+test('a screenshot of an X post: the tip, its unit size and its winnings boost come from the post text inside the picture', async () => {
+  const u = await linked('xposter', 790, { defaults: { stake: 10 } }, true);
+  await hook(msg(790, { photo: [{ file_id: 'xpost1' }] })); // no caption: everything is in the picture
+  const bet = await (async () => { for (let i = 0; i < 80; i++) { const b = (await call('/api/bets', { token: u.token })).j.bets; if (b.length) return b[0]; await new Promise((r) => setTimeout(r, 60)); } return null; })();
+  assert.ok(bet, 'added');
+  assert.equal(bet.selection, 'Haaland anytime goalscorer');
+  assert.equal(bet.boost, 0.25, 'the +25% winnings boost in the post is applied');
+  assert.equal(bet.stake, 10, '1u from the post text, on a £10 unit');
+  const added = calls.find((c) => c.method === 'sendMessage' && c.chat_id === '790' && /Added to Betbooks/.test(c.text || ''));
+  assert.match(added.text, /\+25% boost/, 'and the bot says so');
 });

@@ -92,6 +92,12 @@ const football = {
     (r) => { const [h, a] = pick(r, TEAMS); const n = pick(r, ['8.5', '9.5', '10.5']); const d = pick(r, DECS); const u = pick(r, UNITS); return { name: 'football: corners line', text: `Corners: ${h} v ${a} over ${n} @ ${d} ${unitText(r, u)}`, bets: [{ sel: word(`over ${n}`), odds: d, units: u }] }; },
     (r) => { const pl = pick(r, PLAYERS); const d = pick(r, DECS); const u = pick(r, UNITS); return { name: 'football: player to be carded, no event', text: `${pl} to be shown a card ${d} ${unitText(r, u)}`, bets: [{ sel: word(pl), odds: d, units: u }] }; },
   ],
+  boost: [
+    (r) => { const pl = pick(r, PLAYERS); const p = pick(r, FRACS); const u = pick(r, UNITS); const pct = pick(r, [10, 20, 25, 30, 50]); const wording = pick(r, [`+${pct}% winnings boost`, `${pct}% boost`, `Profit Boost ${pct}%`, `+${pct}% WB`]); return { name: 'football: winnings boost on a single', text: `${pl} anytime goalscorer ${p} ${wording} ${unitText(r, u)}`, bets: [{ sel: word(pl), odds: dec(p), units: u, boost: pct / 100 }] }; },
+    (r) => { const ts = shuffle(r, TEAMS).slice(0, 2).map((x) => x[0]); const [d1, d2] = [pick(r, DECS), pick(r, DECS)]; const u1 = pick(r, UNITS), u2 = pick(r, UNITS); const pct = pick(r, [20, 25, 50]); return { name: 'football: two bets, only the second boosted', text: `${ts[0]} to win @ ${d1} ${u1}u\n${ts[1]} to win @ ${d2} ${u2}u (${pct}% boost)`, bets: [{ sel: word(ts[0]), odds: d1, units: u1, boost: 0 }, { sel: word(ts[1]), odds: d2, units: u2, boost: pct / 100 }] }; },
+    (r) => { const pl = pick(r, PLAYERS); const u = pick(r, UNITS); return { name: 'football: a price boost, not a winnings boost', text: `${pl} anytime boosted to 4/1 (was 3/1) ${unitText(r, u)}`, bets: [{ sel: word(pl), odds: 5, units: u, boost: 0 }] }; },
+    (r) => { const ts = shuffle(r, TEAMS).slice(0, 2).map((x) => x[0]); const [a, b] = [pick(r, DECS), pick(r, DECS)]; const u = pick(r, UNITS); const pct = pick(r, [20, 25, 40]); return { name: 'football: boosted double', text: `Double: ${ts[0]} & ${ts[1]} to win @ ${r2(a * b)}\n${pct}% acca boost ${unitText(r, u)}`, bets: [{ sel: word(ts[0]), odds: r2(a * b), units: u, boost: pct / 100, type: 'Double' }] }; },
+  ],
   acca: [
     (r) => { const t = shuffle(r, TEAMS).slice(0, 2).map((x) => x[0]); const [a, b] = [pick(r, DECS), pick(r, DECS)]; const u = pick(r, UNITS); return { name: 'football: double, two different matches', text: `Double: ${t[0]} to win & ${t[1]} to win @ ${r2(a * b)} ${unitText(r, u)}`, bets: [{ sel: word(t[0]), odds: r2(a * b), units: u, type: 'Double' }] }; },
     (r) => { const t = shuffle(r, TEAMS).slice(0, 3).map((x) => x[0]); const ds = [2, 1.5, 2.5].map((x) => x); const u = pick(r, UNITS); const tot = r2(ds[0] * ds[1] * ds[2]); return { name: 'football: treble, legs listed', text: `Treble: ${t.join(', ')} all to win @ ${tot} ${unitText(r, u)}`, bets: [{ sel: word(t[0]), odds: tot, units: u, type: 'Treble' }] }; },
@@ -130,9 +136,9 @@ const other = {
 export const TIP_CATEGORIES = [
   { key: 'standard', label: 'The standard set', types: [], fixed: true },
   { key: 'horse', label: 'Horse racing', types: [['single', 'Single runners'], ['ew', 'Each-way'], ['card', 'Racing lists'], ['acca', 'Doubles']] },
-  { key: 'football', label: 'Football', types: [['single', 'Singles'], ['acca', 'Accumulators'], ['builder', 'Bet builders'], ['multi', 'Several bets in one post']] },
+  { key: 'football', label: 'Football', types: [['single', 'Singles'], ['acca', 'Accumulators'], ['builder', 'Bet builders'], ['multi', 'Several bets in one post'], ['boost', 'Winnings boosts']] },
   { key: 'other', label: 'Other sports', types: [['single', 'Singles'], ['acca', 'Accumulators'], ['multi', 'Several bets in one post']] },
-  { key: 'mixed', label: 'Everything mixed', types: [['single', 'Singles'], ['ew', 'Each-way'], ['card', 'Racing lists'], ['acca', 'Accumulators'], ['builder', 'Bet builders'], ['multi', 'Several bets in one post']] },
+  { key: 'mixed', label: 'Everything mixed', types: [['single', 'Singles'], ['ew', 'Each-way'], ['card', 'Racing lists'], ['acca', 'Accumulators'], ['builder', 'Bet builders'], ['multi', 'Several bets in one post'], ['boost', 'Winnings boosts']] },
 ];
 export const MAX_GENERATED = 40;
 

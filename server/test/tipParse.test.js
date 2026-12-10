@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { unitTokens, oddsTokens, toDecimalOdds, reconcile, looksLikeResult, parseRaceCard, readRaceCard } from '../src/lib/tipParse.js';
+import { unitTokens, oddsTokens, toDecimalOdds, reconcile, looksLikeResult, parseRaceCard, readRaceCard, boostPercentIn } from '../src/lib/tipParse.js';
 
 test('unit sizes are read in every common spelling, in order', () => {
   assert.deepEqual(unitTokens('Arsenal to win 1u'), [1]);
@@ -194,4 +194,24 @@ test('a bet the post calls a double/treble/acca is a multi-event bet even if the
   // a real bet builder is left alone, and so is a post that says both
   assert.equal(reconcile([builder('Saka to score / Arsenal win')], 'Arsenal v Chelsea bet builder: Saka to score + Arsenal win @ 3.82 1u').bets[0].bet_type, 'Bet builder');
   assert.equal(reconcile([builder('Saka to score / Arsenal win')], 'Same game multi: Saka to score + Arsenal win @ 3.82 1u').bets[0].bet_type, 'Bet builder');
+});
+
+test('a percentage winnings boost is read in its usual spellings, and a price boost is not one', () => {
+  for (const [t, n] of [['25% boost', 25], ['+25% boost', 25], ['50% winnings boost', 50], ['Profit Boost 30%', 30], ['profit boost: 30%', 30], ['+20% WB', 20], ['WB 15%', 15], ['acca boost 40%', 40], ['Boost +50%', 50], ['25% Profit Boost applied', 25], ['12.5% boost', 12.5]]) {
+    assert.equal(boostPercentIn(t), n, t);
+  }
+  for (const t of ['boosted to 5/1 (was 4/1)', '25% odds boost', 'price boost 25%', 'Over 2.5 goals +25%', 'Arsenal to win at 2.1', 'boosted price 3.0']) {
+    assert.equal(boostPercentIn(t), 0, t);
+  }
+});
+test('each bet gets the boost on its own line; one that covers every bet applies to all', () => {
+  const sel = (selection, extra = {}) => bet({ selection, bet_type: 'Single', odds: 3, legs: [], ...extra });
+  const r = reconcile([sel('Haaland anytime'), sel('Saka anytime'), sel('Palmer anytime')], 'Haaland anytime 2/1 25% boost\nSaka anytime 2/1\nPalmer anytime 2/1 +50% WB');
+  assert.deepEqual(r.bets.map((b) => b.boost || 0), [0.25, 0, 0.5]);
+  const all = reconcile([sel('Haaland anytime'), sel('Saka anytime')], 'All with 30% boost\nHaaland anytime 2/1\nSaka anytime 2/1');
+  assert.deepEqual(all.bets.map((b) => b.boost), [0.3, 0.3]);
+  // one bet: a boost anywhere in the post is its boost
+  assert.equal(reconcile([sel('Haaland anytime')], 'Boosted special ⚡ 25% winnings boost\nHaaland anytime 2/1').bets[0].boost, 0.25);
+  // what the AI found is kept when the text says nothing
+  assert.equal(reconcile([sel('Haaland anytime', { boost: 0.4 })], 'Haaland anytime 2/1').bets[0].boost, 0.4);
 });
