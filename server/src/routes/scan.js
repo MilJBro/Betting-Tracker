@@ -294,7 +294,8 @@ THIS IS A TIPSTER POST. It may contain ONE bet, SEVERAL SEPARATE bets, or NO bet
 - A LIST of runners with race times and prices (for example "Chantilly / 10:42 - Reach The Sky 6/5 / 11:17 - Namaari
   9/4", or the same for greyhounds) is a set of separate bets, one single per runner, even though no stake or
   unit size is given. The course and time are the event ("Chantilly 10:42"), the sport is "Horse Racing", and "EW"
-  after a price means each-way (set "each_way": true). A tip needs only a selection: a missing stake or unit size
+  after a price means each-way (set "each_way": true). Two runners joined by "&" on one line ("Ninja D'Aubrelle 4/1 &
+  Katarakt 7/1 EW") are TWO bets, each with its own price; an EW marker belongs to the runner whose price it follows. A tip needs only a selection: a missing stake or unit size
   never makes it "no bet".
 - A slip with a "Stake" box beside each selection, each selection with its own price, is several SINGLE bets
   waiting to be placed, not one bet builder, even when the slip is built from one match.

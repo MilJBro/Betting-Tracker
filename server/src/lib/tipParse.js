@@ -42,7 +42,6 @@ export function oddsTokens(text) {
 // A racing card posted as text: a course on a line of its own, then one runner per line with a race
 // time and a price ("11:17 - Namaari 9/4", "12:44 - Mieux Qu'Avant 5/1 EW"). Every such line is its own
 // single bet. Read straight from the text so a list like this is never lost to the AI calling it "no bet".
-const RACE_LINE = /^\s*(\d{1,2})[:.](\d{2})\s*[-–—:|]?\s*(.+?)\s+(\d+\s*\/\s*\d+|evens?|evs|\d+\.\d+)(?:\s+\S.*)?$/i;
 const COURSE_LINE = /^[^\p{L}\d]*(\p{L}[\p{L} '’.-]{2,30}?)[^\p{L}\d]*$/u;
 
 // "EW", "E/W", "(EW)", "each way" / "each-way" as a word of its own, wherever it sits on the line.
@@ -56,32 +55,54 @@ function ewTerms(line) {
   return { fraction: f ? f[1].replace(/\s+/g, '') : '', places: pl ? Number(pl[1]) : 0 };
 }
 
+// "11:17 - Namaari 9/4", or several runners in one race joined by "&": "10:45 - Ninja D’Aubrelle 4/1 & Katarakt 7/1 EW".
+const RACE_HEAD = /^\s*(\d{1,2})[:.](\d{2})\s*[-–—:|]?\s*(.+)$/;
+const RUNNER = /^(.+?)\s+(\d+\s*\/\s*\d+|evens?|evs|\d+\.\d+)(?:\s+(\S.*))?$/i;
+function runnersIn(rest) {
+  let parts = rest.split(/\s*&\s*/);
+  // "and" can be part of a horse's name, so only split on it when every piece is a runner with a price.
+  if (parts.length === 1) {
+    const byAnd = rest.split(/\s+and\s+/i);
+    if (byAnd.length > 1 && byAnd.every((x) => RUNNER.test(x.trim()))) parts = byAnd;
+  }
+  const out = [];
+  for (const part of parts) {
+    const m = part.trim().match(RUNNER);
+    if (!m) continue;
+    const odds = toDecimalOdds(m[2].replace(/\s+/g, ''));
+    // The runner is whatever precedes the price, without any EW marker.
+    const name = m[1].replace(EW_WORD_G, ' ').replace(/[()\[\]]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s\-–—:|,]+|[\s\-–—:|,]+$/g, '').trim();
+    if (!(odds > 1) || name.length < 2 || /\d{2}[:.]\d{2}/.test(name)) continue;
+    // An EW marker belongs to the runner whose price it follows ("A 4/1 & B 7/1 EW" is B each-way), or sits before its name.
+    const ew = hasEachWay(m[1]) || hasEachWay(m[3] || '');
+    out.push({ name, odds, ew, terms: ew ? ewTerms(part) : null });
+  }
+  return out;
+}
+
 export function parseRaceCard(text) {
   const bets = [];
   let course = '';
   for (const line of String(text || '').split(/\r?\n/)) {
     if (!line.trim()) continue;
-    const m = line.match(RACE_LINE);
+    const m = line.match(RACE_HEAD);
     if (m) {
-      const odds = toDecimalOdds(m[4].replace(/\s+/g, ''));
-      // The runner is whatever sits between the time and the price, without any EW marker.
-      const name = m[3].replace(EW_WORD_G, ' ').replace(/[()\[\]]/g, ' ').replace(/\s+/g, ' ').replace(/[\s\-–—:|]+$/, '').trim();
-      if (!(odds > 1) || name.length < 2 || /\d{2}[:.]\d{2}/.test(name)) continue;
       const time = `${m[1].padStart(2, '0')}:${m[2]}`;
-      const ew = hasEachWay(line);
-      const t = ew ? ewTerms(line) : null;
-      bets.push({
-        selection: name,
-        event: course ? `${course} ${time}` : time,
-        sport: 'Horse Racing',
-        bet_type: 'Single',
-        odds,
-        stake: 0,
-        stake_units: 0,
-        status: 'pending',
-        legs: [],
-        ...(ew ? { each_way: true, ew_fraction: t.fraction || '1/5', ew_places: t.places || '' } : {}),
-      });
+      for (const r of runnersIn(m[3])) {
+        bets.push({
+          selection: r.name,
+          event: course ? `${course} ${time}` : time,
+          sport: 'Horse Racing',
+          bet_type: 'Single',
+          odds: r.odds,
+          stake: 0,
+          stake_units: 0,
+          status: 'pending',
+          legs: [],
+          ew_checked: true, // each-way already worked out runner by runner: don't redo it per line
+          ...(r.ew ? { each_way: true, ew_fraction: r.terms.fraction || '1/5', ew_places: r.terms.places || '' } : {}),
+        });
+      }
       continue;
     }
     const c = line.match(COURSE_LINE);
@@ -97,7 +118,7 @@ function applyEachWay(bets, text) {
   const lines = String(text || '').split(/\r?\n/);
   const lc = lines.map((l) => l.toLowerCase());
   return bets.map((b) => {
-    if (b.each_way || (b.bet_type && b.bet_type !== 'Single') || (b.legs || []).length >= 2) return b;
+    if (b.each_way || b.ew_checked || (b.bet_type && b.bet_type !== 'Single') || (b.legs || []).length >= 2) return b;
     const sel = String(b.selection || '').toLowerCase().trim();
     let line = '';
     if (sel) {
@@ -111,6 +132,11 @@ function applyEachWay(bets, text) {
       }
     }
     if (!line && bets.length === 1) line = String(text || '');
+    // Several runners joined by "&" on one line: an EW marker belongs to the runner whose price it follows.
+    if (line.includes('&') && sel) {
+      const seg = line.split(/\s*&\s*/).find((x) => x.toLowerCase().includes(sel) || x.toLowerCase().includes(sel.split(/\s+/).slice(0, 2).join(' ')));
+      if (seg) line = seg;
+    }
     if (!hasEachWay(line)) return b;
     const t = ewTerms(line);
     return { ...b, each_way: true, ew_fraction: b.ew_fraction || t.fraction || '1/5', ew_places: b.ew_places || t.places || '' };
