@@ -51,4 +51,13 @@ test('the owner can aim the check: pick a category, how many, and which kinds of
   assert.equal(r.j.category, 'football');
   assert.equal(r.j.results.length, 12, 'every sample is reported');
   assert.ok(r.j.results.every((x) => typeof x.text === 'string' && Array.isArray(x.problems)));
+  // ...and those reads are counted on the Insights page (by where they came from), with tokens
+  const stats = (await call('/api/admin/stats?days=30', { token: boss.token })).j;
+  assert.equal(stats.aiReads.month, 12);
+  assert.equal(stats.aiReads.today, 12);
+  assert.equal(stats.aiReads.bySource.selftest, 12);
+  assert.equal(stats.aiReads.tokensIn, 12); assert.equal(stats.aiReads.tokensOut, 12);
+  assert.equal(stats.aiReads.daily.length, 30);
+  assert.equal(stats.aiReads.daily[29].v, 12, 'today is the last bar');
 });
+

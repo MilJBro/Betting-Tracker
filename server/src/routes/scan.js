@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import Anthropic from '@anthropic-ai/sdk';
 import { requireAuth } from '../lib/auth.js';
+import { db } from '../lib/db.js';
 import { config } from '../lib/config.js';
 import { canScan, recordScan, entitlements } from '../lib/plan.js';
 
@@ -325,7 +326,7 @@ In every entry:
 // `status` and a user-safe message when the model call fails.
 const fail = (status, message) => Object.assign(new Error(message), { status, ours: true });
 
-export async function readBet({ images = [], text = '', many = false, oneSlip = false, unitCount = 0 }) {
+export async function readBet({ images = [], text = '', many = false, oneSlip = false, unitCount = 0, source = 'scan' }) {
   if (!config.anthropic.apiKey) {
     throw fail(503, 'Bet scanning isn’t enabled on this server. Set ANTHROPIC_API_KEY to turn it on.');
   }
@@ -372,6 +373,11 @@ export async function readBet({ images = [], text = '', many = false, oneSlip = 
       messages: [{ role: 'user', content: [...imageBlocks, { type: 'text', text: instruction }] }],
     });
 
+    // The call has been made and billed: count it (usage tracking must never break a read).
+    try {
+      db.prepare('INSERT INTO ai_reads (at, source, images, tokens_in, tokens_out) VALUES (?, ?, ?, ?, ?)')
+        .run(Date.now(), source, images.length, message.usage?.input_tokens || 0, message.usage?.output_tokens || 0);
+    } catch { /* ignore */ }
     if (message.stop_reason === 'refusal') throw fail(422, 'Couldn’t read that image. Try a clearer screenshot.');
 
     const out = message.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n');

@@ -265,6 +265,40 @@ export default function AdminStats() {
         <Kpi icon="globe" label="Public records shared" value={d.engagement?.shares ?? 0} onOpen={() => setOpen('shares')} />
       </div>
 
+      {/* AI reads: every paid call to the AI (scans, Telegram tips, owner checks). The balance itself is in the Anthropic Console. */}
+      {d.aiReads && (() => {
+        const a = d.aiReads;
+        const src = [['scan', 'Scan a bet'], ['telegram', 'Telegram tips'], ['selftest', 'Tip reader checks']];
+        const tok = (n) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(n));
+        return (
+          <>
+            <div className="kpi-grid">
+              <Kpi icon="camera" label="AI reads today" value={a.today} />
+              <Kpi icon="camera" label="AI reads this month" value={a.month} sub={`${a.lastMonth} last month`} />
+            </div>
+            <div className="card perf-card">
+              <div className="perf-card-head static">
+                <span className="pch-title"><Icon name="camera" size={18} /> AI reads · last 30 days</span>
+              </div>
+              <ResponsiveContainer width="100%" height={120}>
+                <BarChart data={a.daily} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+                  <XAxis dataKey="d" tickFormatter={fmtDay} tick={{ fill: 'var(--muted)', fontSize: 10 }} minTickGap={28} axisLine={false} tickLine={false} />
+                  <YAxis allowDecimals={false} tick={{ fill: 'var(--muted)', fontSize: 10 }} axisLine={false} tickLine={false} width={34} />
+                  <Tooltip cursor={{ fill: 'var(--border)', opacity: 0.4 }} contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontSize: 12 }} labelFormatter={fmtDay} formatter={(v) => [v, 'AI reads']} />
+                  <Bar dataKey="v" fill="var(--primary)" radius={[3, 3, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+              <div className="muted" style={{ fontSize: 12, fontWeight: 700, margin: '10px 2px 2px' }}>This month</div>
+              {src.map(([k, label]) => (
+                <div key={k} className="tp-row"><span className="p">{label}</span><span className="tp-n" style={{ marginLeft: 'auto' }}>{a.bySource?.[k] ?? 0}</span></div>
+              ))}
+              <div className="tp-row"><span className="p">Tokens used</span><span className="tp-n" style={{ marginLeft: 'auto' }}>{tok(a.tokensIn)} in · {tok(a.tokensOut)} out</span></div>
+              <p className="muted" style={{ fontSize: 12, margin: '8px 2px 0' }}>Each read is one paid AI call. A Telegram album counts one per picture. For the balance and cost, open the Anthropic Console → Billing.</p>
+            </div>
+          </>
+        );
+      })()}
+
       {/* Signup funnel */}
       <div className="card perf-card">
         <div className="perf-card-head static">

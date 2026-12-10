@@ -265,3 +265,16 @@ CREATE TABLE IF NOT EXISTS app_kv (
   value TEXT NOT NULL
 );
 `);
+
+// Every paid AI read (bet-slip scans, Telegram tips, the owner's checks), so the owner can see usage and
+// estimate cost on the Insights page. The balance itself lives in the Anthropic Console.
+db.exec(`
+CREATE TABLE IF NOT EXISTS ai_reads (
+  at         INTEGER NOT NULL,
+  source     TEXT NOT NULL,
+  images     INTEGER NOT NULL DEFAULT 0,
+  tokens_in  INTEGER NOT NULL DEFAULT 0,
+  tokens_out INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_ai_reads_at ON ai_reads(at);
+`);
