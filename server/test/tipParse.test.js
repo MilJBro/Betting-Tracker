@@ -141,3 +141,18 @@ test('an each-way marker the AI missed is applied to the right bet only', () => 
   const acca = bet({ selection: 'A / B', bet_type: 'Accumulator', odds: 3, legs: [{ selection: 'A', odds: 1.5 }, { selection: 'B', odds: 2 }] });
   assert.equal(!!reconcile([acca], 'A / B acca 1u (no ew)').bets[0].each_way, false);
 });
+
+test('runners joined by "&" on one race line are separate bets', () => {
+  const r = parseRaceCard('Pau ⛰️\n10:45 - Ninja D’Aubrelle 4/1 & Katarakt 7/1 EW\n12:27 - Alhena 5/1 EW\n13:12 - Kandy Park 11/4\n13:47 - Mogambo 7/2');
+  assert.equal(r.length, 5);
+  assert.deepEqual(r.map((b) => b.selection), ['Ninja D’Aubrelle', 'Katarakt', 'Alhena', 'Kandy Park', 'Mogambo']);
+  assert.deepEqual(r.map((b) => !!b.each_way), [false, true, true, false, false], 'EW goes with the price it follows');
+  assert.deepEqual(r.map((b) => b.event), ['Pau 10:45', 'Pau 10:45', 'Pau 12:27', 'Pau 13:12', 'Pau 13:47']);
+  assert.deepEqual(r.map((b) => b.odds), [5, 8, 6, 3.75, 4.5]);
+});
+
+test('when the AI splits an "&" line itself, EW still goes only to the runner it follows', () => {
+  const horse = (selection, odds) => bet({ selection, bet_type: 'Single', odds, legs: [] });
+  const r = reconcile([horse('Ninja D’Aubrelle', 5), horse('Katarakt', 8)], '10:45 - Ninja D’Aubrelle 4/1 & Katarakt 7/1 EW');
+  assert.deepEqual(r.bets.map((b) => !!b.each_way), [false, true]);
+});

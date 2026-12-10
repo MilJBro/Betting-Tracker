@@ -26,6 +26,9 @@ function answer(text) {
   const wrap = (bets, confidence = 0.9) => JSON.stringify({ bets, confidence });
   if (/\bEWCASE\b/.test(text)) return wrap([single({ selection: 'Hyde Park Corner', event: 'Ascot 15:30', sport: 'Horse Racing', odds: 9, each_way: true, ew_fraction: '1/4', ew_places: 3, stake_units: 1 })]);
   if (/\bEWMISSED\b/.test(text)) return wrap([single({ selection: 'Hyde Park Corner', event: 'Ascot 15:30', sport: 'Horse Racing', odds: 9, stake_units: 1 })]); // the AI missed the EW
+  if (/\bPAUCARD\b/.test(text)) return wrap([ // the AI merged the "&" line into one bet: four bets, not five
+    single({ selection: 'Ninja D’Aubrelle', event: 'Pau 10:45', sport: 'Horse Racing', odds: 5 }), single({ selection: 'Alhena', event: 'Pau 12:27', sport: 'Horse Racing', odds: 6 }),
+    single({ selection: 'Kandy Park', event: 'Pau 13:12', sport: 'Horse Racing', odds: 3.75 }), single({ selection: 'Mogambo', event: 'Pau 13:47', sport: 'Horse Racing', odds: 4.5 })]);
   if (/\bRACECARD\b/.test(text)) return wrap([]); // the AI calling a racing list "no bet"
   if (/\bRESULTCASE\b/.test(text)) return wrap([single({ status: 'won' })]);
   if (/\bRESULTEMPTY\b/.test(text)) return wrap([]);
@@ -220,4 +223,19 @@ test('a bet marked EW in the post is each-way even if the AI missed it, with the
   assert.equal(settlePayout(bet, 'won'), 120);
   assert.equal(settlePayout(bet, 'placed'), 30);
   assert.equal(calls.filter((c) => /Each way/.test(c.text || '')).length > 0, true, 'the bot says it is each way');
+});
+
+test('two runners joined by "&" on one line are two bets; EW belongs to the runner whose price it follows', async () => {
+  const u = await linked('pau', 810, { defaults: { stake: 10 } });
+  await hook(msg(810, { text: 'PAUCARD\nPau ⛰️\n10:45 - Ninja D’Aubrelle 4/1 & Katarakt 7/1 EW\n12:27 - Alhena 5/1 EW\n13:12 - Kandy Park 11/4\n13:47 - Mogambo 7/2' }));
+  assert.ok(await waitFor(async () => (await call('/api/bets', { token: u.token })).j.bets.length >= 5, 6000), 'five bets');
+  const bets = (await call('/api/bets', { token: u.token })).j.bets;
+  assert.equal(bets.length, 5);
+  const by = (n) => bets.find((b) => b.selection === n);
+  assert.equal(by('Ninja D’Aubrelle').odds, 5); assert.equal(by('Ninja D’Aubrelle').each_way, false);
+  assert.equal(by('Katarakt').odds, 8); assert.equal(by('Katarakt').each_way, true);
+  assert.equal(by('Katarakt').event, 'Pau 10:45'); assert.equal(by('Ninja D’Aubrelle').event, 'Pau 10:45');
+  assert.equal(by('Alhena').each_way, true);
+  assert.equal(by('Kandy Park').odds, 3.75); assert.equal(by('Mogambo').odds, 4.5);
+  assert.equal(by('Katarakt').stake, 20); assert.equal(by('Mogambo').stake, 10);
 });
