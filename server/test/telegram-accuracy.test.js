@@ -25,6 +25,7 @@ const single = (o = {}) => ({
 function answer(text) {
   const wrap = (bets, confidence = 0.9) => JSON.stringify({ bets, confidence });
   if (/\bEWCASE\b/.test(text)) return wrap([single({ selection: 'Hyde Park Corner', event: 'Ascot 15:30', sport: 'Horse Racing', odds: 9, each_way: true, ew_fraction: '1/4', ew_places: 3, stake_units: 1 })]);
+  if (/\bEWMISSED\b/.test(text)) return wrap([single({ selection: 'Hyde Park Corner', event: 'Ascot 15:30', sport: 'Horse Racing', odds: 9, stake_units: 1 })]); // the AI missed the EW
   if (/\bRACECARD\b/.test(text)) return wrap([]); // the AI calling a racing list "no bet"
   if (/\bRESULTCASE\b/.test(text)) return wrap([single({ status: 'won' })]);
   if (/\bRESULTEMPTY\b/.test(text)) return wrap([]);
@@ -203,4 +204,20 @@ test('a racing card with no stakes is five bets, read from the text even when th
   assert.equal(ew.odds, 6); assert.equal(ew.each_way, true);
   assert.equal(by('Namaari').sport, 'Horse Racing');
   assert.equal(by('Namaari').stake, 10, 'no unit sizes given: your default stake');
+  assert.equal(ew.stake, 20, 'each-way: the default stake goes on the win AND the place');
+});
+
+test('a bet marked EW in the post is each-way even if the AI missed it, with the right stake and returns', async () => {
+  const u = await linked('ewfixer', 809, { defaults: { stake: 10 } });
+  await hook(msg(809, { text: 'EWMISSED Hyde Park Corner 3:30 Ascot 8/1 EW (1/4 odds, 3 places) 1u' }));
+  const bet = await firstBet(u);
+  assert.ok(bet, 'added');
+  assert.equal(bet.each_way, true, 'EW recognised');
+  assert.equal(bet.ew_fraction, '1/4'); assert.equal(bet.ew_places, 3);
+  assert.equal(bet.stake, 20, '1u each way = 1u on the win + 1u on the place = £20 total');
+  // Marking it won in the app pays win + place: 10 at 9.0, plus 10 at (1 + 8 x 1/4) = 3.0 -> 90 + 30 = 120
+  const { settlePayout } = await import('../src/lib/settle.js');
+  assert.equal(settlePayout(bet, 'won'), 120);
+  assert.equal(settlePayout(bet, 'placed'), 30);
+  assert.equal(calls.filter((c) => /Each way/.test(c.text || '')).length > 0, true, 'the bot says it is each way');
 });

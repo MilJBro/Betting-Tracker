@@ -49,7 +49,9 @@ export function stakeFor(settings, bet) {
   const u = Number(bet?.stake_units) || 0;
   // Each-way: the tipster's "1pt e/w" is 1 on the win AND 1 on the place, so 2 units go on in total.
   if (u > 0 && size > 0) return Math.round(u * size * (bet?.each_way ? 2 : 1) * 100) / 100;
-  return defaultStake(settings);
+  // Your default stake is for one part: an each-way bet puts it on the win AND the place, so twice goes on.
+  const d = defaultStake(settings);
+  return d != null && bet?.each_way ? Math.round(d * 2 * 100) / 100 : d;
 }
 
 const parseStakeText = (t) => {

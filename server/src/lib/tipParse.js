@@ -42,8 +42,20 @@ export function oddsTokens(text) {
 // A racing card posted as text: a course on a line of its own, then one runner per line with a race
 // time and a price ("11:17 - Namaari 9/4", "12:44 - Mieux Qu'Avant 5/1 EW"). Every such line is its own
 // single bet. Read straight from the text so a list like this is never lost to the AI calling it "no bet".
-const RACE_LINE = /^\s*(\d{1,2})[:.](\d{2})\s*[-–—:|]?\s*(.+?)\s+(\d+\s*\/\s*\d+|evens?|evs|\d+\.\d+)\s*(?:\(?\s*(e\/?w|each[\s-]?way)\s*\)?)?(?:\s+\S.*)?$/i;
+const RACE_LINE = /^\s*(\d{1,2})[:.](\d{2})\s*[-–—:|]?\s*(.+?)\s+(\d+\s*\/\s*\d+|evens?|evs|\d+\.\d+)(?:\s+\S.*)?$/i;
 const COURSE_LINE = /^[^\p{L}\d]*(\p{L}[\p{L} '’.-]{2,30}?)[^\p{L}\d]*$/u;
+
+// "EW", "E/W", "(EW)", "each way" / "each-way" as a word of its own, wherever it sits on the line.
+const EW_WORD = /(?<![\p{L}\d])(?:e\/?w|each[\s-]?way)(?![\p{L}\d])/iu;
+const EW_WORD_G = new RegExp(EW_WORD.source, 'giu');
+export const hasEachWay = (line) => EW_WORD.test(String(line || ''));
+// Place terms written on the same line: "1/4 odds", "1/5 the odds", "3 places".
+function ewTerms(line) {
+  const f = String(line || '').match(/(\d+\s*\/\s*\d+)\s*(?:the\s+)?odds/i);
+  const pl = String(line || '').match(/(\d+)\s*places?\b/i);
+  return { fraction: f ? f[1].replace(/\s+/g, '') : '', places: pl ? Number(pl[1]) : 0 };
+}
+
 export function parseRaceCard(text) {
   const bets = [];
   let course = '';
@@ -52,9 +64,12 @@ export function parseRaceCard(text) {
     const m = line.match(RACE_LINE);
     if (m) {
       const odds = toDecimalOdds(m[4].replace(/\s+/g, ''));
-      const name = m[3].replace(/[\s\-–—:|]+$/, '').trim();
+      // The runner is whatever sits between the time and the price, without any EW marker.
+      const name = m[3].replace(EW_WORD_G, ' ').replace(/[()\[\]]/g, ' ').replace(/\s+/g, ' ').replace(/[\s\-–—:|]+$/, '').trim();
       if (!(odds > 1) || name.length < 2 || /\d{2}[:.]\d{2}/.test(name)) continue;
       const time = `${m[1].padStart(2, '0')}:${m[2]}`;
+      const ew = hasEachWay(line);
+      const t = ew ? ewTerms(line) : null;
       bets.push({
         selection: name,
         event: course ? `${course} ${time}` : time,
@@ -65,7 +80,7 @@ export function parseRaceCard(text) {
         stake_units: 0,
         status: 'pending',
         legs: [],
-        ...(m[5] ? { each_way: true, ew_fraction: '1/5', ew_places: '' } : {}),
+        ...(ew ? { each_way: true, ew_fraction: t.fraction || '1/5', ew_places: t.places || '' } : {}),
       });
       continue;
     }
@@ -73,6 +88,33 @@ export function parseRaceCard(text) {
     if (c) course = c[1].trim();
   }
   return bets;
+}
+
+// Anything the post marks each-way ("EW", "E/W", "each way") is each-way, whether or not the AI noticed.
+// The marker is matched to its bet by the line it's on; a post with one bet and a marker anywhere is that bet.
+// Each-way only applies to a single selection (a horse, a golfer), never an accumulator or builder.
+function applyEachWay(bets, text) {
+  const lines = String(text || '').split(/\r?\n/);
+  const lc = lines.map((l) => l.toLowerCase());
+  return bets.map((b) => {
+    if (b.each_way || (b.bet_type && b.bet_type !== 'Single') || (b.legs || []).length >= 2) return b;
+    const sel = String(b.selection || '').toLowerCase().trim();
+    let line = '';
+    if (sel) {
+      const i = lc.findIndex((l) => l.includes(sel));
+      if (i >= 0) line = lines[i];
+      else {
+        // The AI may have tidied the name: match on its first couple of words instead.
+        const head = sel.split(/\s+/).slice(0, 2).join(' ');
+        const j = head.length >= 4 ? lc.findIndex((l) => l.includes(head)) : -1;
+        if (j >= 0) line = lines[j];
+      }
+    }
+    if (!line && bets.length === 1) line = String(text || '');
+    if (!hasEachWay(line)) return b;
+    const t = ewTerms(line);
+    return { ...b, each_way: true, ew_fraction: b.ew_fraction || t.fraction || '1/5', ew_places: b.ew_places || t.places || '' };
+  });
 }
 
 // Fix up the AI's bets using the text. Returns { bets, ambiguous } where `ambiguous` means the post
@@ -97,7 +139,7 @@ function splitBundled(bets, units) {
 
 export function reconcile(rawBets, text) {
   const units = unitTokens(text);
-  const bets = splitBundled(rawBets, units);
+  const bets = applyEachWay(splitBundled(rawBets, units), text);
   const n = bets.length;
   const prices = oddsTokens(text);
   let ambiguous = false;

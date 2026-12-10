@@ -26,6 +26,7 @@ export const TIP_CASES = [
   { name: 'basketball spread', text: 'NBA: Celtics -4.5 @ 1.91 1u', bets: [{ sel: /celtics/i, odds: 1.91, units: 1 }] },
   { name: 'darts', text: 'Darts: Littler over 5.5 180s @ 1.85 0.5u', bets: [{ sel: /littler/i, odds: 1.85, units: 0.5 }] },
   { name: 'long accumulator', text: 'Five-fold: Arsenal, Chelsea, Spurs, Villa and Newcastle all to win @ 25.0 1u', bets: [{ sel: /arsenal/i, odds: 25, units: 1, type: 'Accumulator' }] },
+  { name: 'each-way marked just "EW"', text: 'Mieux Qu’Avant 12:44 Moulins 5/1 EW 1u', bets: [{ sel: /mieux/i, odds: 6, units: 1, ew: true }] },
   { name: 'racing card, no stakes', text: 'Chantilly\n10:42 - Reach The Sky 6/5\n11:17 - Namaari 9/4\n11:52 - Fashion City 3/1\n\nMoulins\n12:44 - Mieux Qu’Avant 5/1 EW\n13:19 - Etonnant 4/1', bets: [{ sel: /reach the sky/i, odds: 2.2, units: 0 }, { sel: /namaari/i, odds: 3.25, units: 0 }, { sel: /fashion city/i, odds: 4, units: 0 }, { sel: /mieux/i, odds: 6, units: 0, ew: true }, { sel: /etonnant/i, odds: 5, units: 0 }] },
   { name: 'a result, not a tip', text: 'WINNER ✅ Arsenal won @ 2.1, +1.1u 🔥 another one in the bag', none: true, skipped: 'result' },
   { name: 'chat, not a tip', text: 'Good morning lads, big day of football today! Lots of games to look at.', none: true },
