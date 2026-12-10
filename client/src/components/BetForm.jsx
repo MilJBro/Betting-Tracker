@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { isAccaType, multiTypeFor } from '../betTypes.js';
 import { createPortal } from 'react-dom';
 import { currencySymbol, money, formatOdds, parseOdds, unitSizeAt } from '../format.js';
 import Icon from './Icon.jsx';
@@ -170,7 +171,7 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
   const initialLegs = Array.isArray(initial?.legs) ? initial.legs : [];
   const [kind, setKind] = useState(
     initial?.bet_type === 'Bet builder' ? 'builder'
-    : initialLegs.length >= 2 || initial?.bet_type === 'Accumulator' ? 'acca'
+    : initialLegs.length >= 2 || isAccaType(initial?.bet_type) ? 'acca'
     : 'single'
   );
   const [legs, setLegs] = useState(() =>
@@ -379,7 +380,7 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
           .filter((l) => l.selection || l.odds > 0);
         const validOdds = cleaned.filter((l) => l.odds > 0);
         payload.legs = cleaned;
-        payload.bet_type = 'Accumulator';
+        payload.bet_type = multiTypeFor(Math.max(2, cleaned.length)); // Double, Treble or Accumulator by how many selections
         payload.odds = validOdds.length ? validOdds.reduce((p, l) => p * l.odds, 1) : '';
         payload.event = '';
         payload.selection = ''; // server builds a summary from the legs
@@ -605,12 +606,12 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
             )}
           </div>
 
-          {/* Bet kind: single, accumulator or bet builder */}
+          {/* Bet kind: single, a multiple (double / treble / accumulator, by how many selections) or a bet builder */}
           <div className="field">
             <label>Bet type</label>
             <div className="seg-group">
               <button type="button" className={kind === 'single' ? 'seg on' : 'seg'} onClick={() => setKind('single')}>Single</button>
-              <button type="button" className={kind === 'acca' ? 'seg on' : 'seg'} onClick={() => setKind('acca')}>Accumulator</button>
+              <button type="button" className={kind === 'acca' ? 'seg on' : 'seg'} onClick={() => setKind('acca')}>Multiple</button>
               <button type="button" className={kind === 'builder' ? 'seg on' : 'seg'} onClick={() => setKind('builder')}>Bet builder</button>
             </div>
           </div>

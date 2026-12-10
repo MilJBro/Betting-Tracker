@@ -184,13 +184,13 @@ test('a post that is only a racing list is recognised as one; a mixed post is no
   assert.equal(readRaceCard('Arsenal to win 2.1').pure, false);
 });
 
-test('a bet the post calls a double/treble/acca is an accumulator even if the AI called it a bet builder', () => {
+test('a bet the post calls a double/treble/acca is a multi-event bet even if the AI called it a bet builder', () => {
   const builder = (selection) => bet({ selection, bet_type: 'Bet builder', odds: 3.82, event: 'Celta Vigo v Barcelona', legs: [{ selection: 'Celta Vigo to win', odds: 0 }, { selection: 'Arsenal to win', odds: 0 }] });
   const r = reconcile([bet({ selection: 'Barcelona to win', bet_type: 'Single', odds: 1.85 }), builder('Celta Vigo to win / Arsenal to win')],
     '1) Barcelona to win @ 1.85 2u\n2) Double: Celta Vigo & Arsenal to win @ 3.82 0.1u');
-  assert.deepEqual(r.bets.map((b) => b.bet_type), ['Single', 'Accumulator']);
+  assert.deepEqual(r.bets.map((b) => b.bet_type), ['Single', 'Double']);
   assert.equal(r.bets[1].event, '', 'an accumulator has no single event');
-  assert.equal(reconcile([builder('Celta Vigo to win / Arsenal to win')], 'Treble: Celta Vigo, Arsenal and Spurs all to win @ 3.82 1u').bets[0].bet_type, 'Accumulator');
+  assert.equal(reconcile([builder('Celta Vigo to win / Arsenal to win')], 'Treble: Celta Vigo, Arsenal and Spurs all to win @ 3.82 1u').bets[0].bet_type, 'Double', 'two legs listed: the leg count decides');
   // a real bet builder is left alone, and so is a post that says both
   assert.equal(reconcile([builder('Saka to score / Arsenal win')], 'Arsenal v Chelsea bet builder: Saka to score + Arsenal win @ 3.82 1u').bets[0].bet_type, 'Bet builder');
   assert.equal(reconcile([builder('Saka to score / Arsenal win')], 'Same game multi: Saka to score + Arsenal win @ 3.82 1u').bets[0].bet_type, 'Bet builder');

@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { isAccaType } from '../betTypes.js';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { api } from '../api.js';
 import { usePlan } from '../usePlan.js';
@@ -494,7 +495,7 @@ export default function Bets() {
   // (edit / delete) live in the tap-to-open preview to keep it uncluttered.
   const renderCard = (b) => {
     const p = profitOf(b);
-    const isMulti = b.bet_type === 'Accumulator' || b.bet_type === 'Bet builder';
+    const isMulti = isAccaType(b.bet_type) || b.bet_type === 'Bet builder';
     // Accumulators have no single event, so name them by their selections.
     const title = (b.event && b.event.trim()) || (isMulti && b.selection) || (col('sport') && b.sport) || b.bet_type || 'Bet';
     const meta = [

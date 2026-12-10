@@ -35,12 +35,13 @@ test('every category and mix of types builds the number asked for, the same each
 
 test('only the chosen kinds of bet are built, and a run uses many different layouts', () => {
   const acc = generateCases({ category: 'football', count: 20, types: ['acca'], seed: 5 });
-  assert.ok(acc.every((c) => c.bets.every((b) => b.type === 'Accumulator')), 'accumulators only');
+  assert.ok(acc.every((c) => c.bets.every((b) => ['Double', 'Treble', 'Accumulator'].includes(b.type))), 'doubles, trebles and accumulators only');
+  assert.ok(new Set(acc.map((c) => c.bets[0].type)).size >= 2, 'a mix of them');
   const bb = generateCases({ category: 'football', count: 9, types: ['builder'], seed: 5 });
   assert.ok(bb.every((c) => c.bets.every((b) => b.type === 'Bet builder')));
   const mix = generateCases({ category: 'football', count: 26, seed: 9 });
   const types = new Set(mix.flatMap((c) => c.bets.map((b) => b.type || 'plain')));
-  assert.ok(types.has('Accumulator') && types.has('Bet builder'), 'a football mix has accumulators and builders');
+  assert.ok((types.has('Accumulator') || types.has('Treble') || types.has('Double')) && types.has('Bet builder'), 'a football mix has multiples and builders');
   assert.ok(mix.some((c) => c.bets.length > 1), 'and posts with several bets');
   const horses = generateCases({ category: 'horse', count: 16, seed: 3 });
   assert.ok(new Set(horses.map((c) => c.name.replace(/^\d+\.\s*/, ''))).size >= 10, 'horse tips come in many different layouts');

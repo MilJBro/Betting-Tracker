@@ -1,3 +1,5 @@
+import { multiTypeFor, isMultiEventType } from './betTypes.js';
+
 // Plain-text cross-checks for what the AI read from a tipster's post. The AI is good but not perfect at
 // the small numbers (a unit size, a price), and a wrong number here becomes a wrong bet. So the obvious,
 // unambiguous cases are read directly from the text as well, and used to fill gaps or correct mistakes.
@@ -232,9 +234,20 @@ const BUILDER_WORD = /bet\s*builder|\bBB\b|\bSGM\b|same[\s-]game|build(?:er)?\b/
 function fixBetType(bets, text) {
   const lines = String(text || '').split(/\r?\n/);
   return bets.map((b) => {
-    if (b.bet_type !== 'Bet builder') return b;
-    const line = lineOfBet(b, lines) || (bets.length === 1 ? String(text || '') : '');
-    return line && ACCA_WORD.test(line) && !BUILDER_WORD.test(line) ? { ...b, bet_type: 'Accumulator', event: '' } : b;
+    let out = b;
+    if (b.bet_type === 'Bet builder') {
+      const line = lineOfBet(b, lines) || (bets.length === 1 ? String(text || '') : '');
+      const w = line.match(ACCA_WORD);
+      if (w && !BUILDER_WORD.test(line)) {
+        const word = w[0].toLowerCase();
+        const n = (b.legs || []).length;
+        const type = n >= 2 ? multiTypeFor(n) : word === 'double' ? 'Double' : word === 'treble' ? 'Treble' : 'Accumulator';
+        out = { ...b, bet_type: type, event: '' };
+      }
+    }
+    // Double, Treble or Accumulator follows from how many selections the bet has.
+    if (isMultiEventType(out.bet_type) && (out.legs || []).length >= 2) out = { ...out, bet_type: multiTypeFor(out.legs.length) };
+    return out;
   });
 }
 
