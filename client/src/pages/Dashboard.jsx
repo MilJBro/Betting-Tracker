@@ -588,7 +588,7 @@ export default function Dashboard() {
       )}
 
       {delBet && (
-        <ConfirmDialog title="Delete this bet?" text={`“${delBet.selection || delBet.event || 'This bet'}” will be removed for good, and it’ll no longer count in your stats.`}
+        <ConfirmDialog title="Delete this bet?" text="This bet will be removed for good, and it’ll no longer count in your stats."
           busy={delBusy} onConfirm={confirmSwipeDelete} onCancel={() => setDelBet(null)} />
       )}
 
