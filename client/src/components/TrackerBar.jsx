@@ -83,6 +83,7 @@ export default function TrackerBar() {
       if (!(el instanceof Element)) return;
       if (el.closest('input, textarea, select, .modal-overlay, .drawer-overlay, .recharts-wrapper, .csv-menu-backdrop, .data-menu-backdrop')) return;
       if (document.querySelector('.modal-overlay, .drawer-overlay')) return;
+      if (el.closest('[data-swd-settle]')) return; // a row that uses a right swipe for W / L
       if (scrollsSideways(el)) return;
       g = { x: t.clientX, y: t.clientY };
     };

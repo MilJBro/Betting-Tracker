@@ -1543,5 +1543,11 @@ html.ios-standalone .app-shell { min-height: 0; height: var(--app-h, 100dvh); }
 .swd.solid .swd-fg { background: var(--surface); }
 .swd-bin { position: absolute; top: 0; right: 0; bottom: 0; width: 72px; display: grid; place-items: center; border: 0; background: var(--loss); color: #fff; border-radius: var(--swd-r, 0); cursor: pointer; }
 .swd-bin:active { filter: brightness(.9); }
+.swd-acts { position: absolute; top: 0; left: 0; bottom: 0; display: flex; }
+.swd-act { border-radius: 0; width: 64px; display: grid; place-items: center; border: 0; color: #fff; font-size: 20px; font-weight: 800; cursor: pointer; }
+.swd-act.won { background: var(--win); }
+.swd-act.lost { background: var(--loss); }
+.swd-act:first-child { border-radius: var(--swd-r, 0) 0 0 var(--swd-r, 0); }
+.swd-act:active { filter: brightness(.9); }
 .act-list > .swd .act-row, .act-list > .swd .act-row:first-child { border-top: 1px solid var(--border); }
 .act-list > .swd:first-child .act-row { border-top: 0; }
