@@ -1550,8 +1550,8 @@ html.ios-standalone .app-shell { min-height: 0; height: var(--app-h, 100dvh); }
 }
 .swd-bin { position: absolute; top: 50%; right: 13px; background: var(--loss);
   opacity: var(--pr); transform: translateY(-50%) scale(calc(.55 + .45 * var(--pr))); pointer-events: none; }
-.swd-acts { position: absolute; top: 50%; left: 13px; display: flex; gap: 10px; transform: translateY(-50%); pointer-events: none; }
-.swd-act { opacity: var(--pl); transform: scale(calc(.55 + .45 * var(--pl))); }
+.swd-acts { position: absolute; top: 50%; left: 14px; display: flex; gap: 8px; transform: translateY(-50%); pointer-events: none; }
+.swd-act { width: 34px; height: 34px; font-size: 15px; box-shadow: 0 4px 12px rgba(0, 0, 0, .26); opacity: var(--pl); transform: scale(calc(.55 + .45 * var(--pl))); }
 .swd-act.won { background: var(--win); }
 .swd-act.lost { background: var(--loss); }
 .swd.swd-anim .swd-bin, .swd.swd-anim .swd-act { transition: opacity .3s ease, transform .34s cubic-bezier(.22, 1, .36, 1); }
