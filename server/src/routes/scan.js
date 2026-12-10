@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { requireAuth } from '../lib/auth.js';
 import { db } from '../lib/db.js';
 import { config } from '../lib/config.js';
+import { isOutOfCredit, notifyOutOfCredit } from '../lib/aiAlert.js';
 import { canScan, recordScan, entitlements } from '../lib/plan.js';
 
 const router = Router();
@@ -414,8 +415,9 @@ export async function readBet({ images = [], text = '', many = false, oneSlip = 
       msg = 'Bet scanning is misconfigured on the server (invalid API key).';
     } else if (err?.status === 429) {
       msg = 'Bet scanning is busy right now — wait a few seconds and try again.';
-    } else if (err?.status === 400 && /credit|balance|billing/i.test(err?.message || '')) {
+    } else if (isOutOfCredit(err)) {
       msg = 'Bet scanning is unavailable (the AI account is out of credit).';
+      notifyOutOfCredit(); // email the owner (at most once every 12 hours); never blocks the reply
     }
     throw fail(502, msg);
   }
