@@ -174,8 +174,32 @@ router.get('/stats', (req, res) => {
     landingVisitors: one("SELECT COUNT(DISTINCT session_id) n FROM analytics_events WHERE kind = 'view' AND path = '/' AND user_id IS NULL AND ts >= ?", since).n,
   };
 
+  // AI reads (paid calls): today, this and last calendar month (UTC, like the provider's billing), by source.
+  const nd = new Date(now);
+  const monthStart = Date.UTC(nd.getUTCFullYear(), nd.getUTCMonth(), 1);
+  const lastMonthStart = Date.UTC(nd.getUTCFullYear(), nd.getUTCMonth() - 1, 1);
+  const cnt = (from, to = Infinity) => one('SELECT COUNT(*) n, COALESCE(SUM(tokens_in), 0) ti, COALESCE(SUM(tokens_out), 0) tout FROM ai_reads WHERE at >= ? AND at < ?', from, to === Infinity ? 9e15 : to);
+  const thisM = cnt(monthStart), lastM = cnt(lastMonthStart, monthStart);
+  const aiReads = {
+    today: cnt(todayMs).n,
+    month: thisM.n,
+    lastMonth: lastM.n,
+    tokensIn: thisM.ti,
+    tokensOut: thisM.tout,
+    bySource: Object.fromEntries(all('SELECT source, COUNT(*) n FROM ai_reads WHERE at >= ? GROUP BY source', monthStart).map((r) => [r.source, r.n])),
+    // The last 30 days, one bar a day (your time zone), gaps filled with zero.
+    daily: (() => {
+      const from = todayMs - 29 * DAY;
+      const rows = all('SELECT at FROM ai_reads WHERE at >= ?', from);
+      const byDay = new Map();
+      for (const r of rows) { const k = Math.floor((r.at - from) / DAY); byDay.set(k, (byDay.get(k) || 0) + 1); }
+      return Array.from({ length: 30 }, (_, i) => ({ d: new Date(from + i * DAY - win.tz * 60000).toISOString().slice(0, 10), v: byDay.get(i) || 0 }));
+    })(),
+  };
+
   res.json({
     generatedAt: now,
+    aiReads,
     engagement,
     days,
     liveNow,

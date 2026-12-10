@@ -71,7 +71,7 @@ export async function runTipSelfTest({ reader = readTips, concurrency = 4, cases
       const i = next++;
       const c = cases[i];
       try {
-        const got = await reader({ text: c.text });
+        const got = await reader({ text: c.text, source: 'selftest' });
         results[i] = { name: c.name, text: c.text, problems: checkCase(c, got), read: got.bets.map((b) => `${b.selection} @ ${b.odds || '–'} · ${b.stake_units || 0}u${b.each_way ? ' e/w' : ''}`) };
       } catch (e) {
         results[i] = { name: c.name, text: c.text, problems: [`reader failed: ${e.message}`], read: [] };

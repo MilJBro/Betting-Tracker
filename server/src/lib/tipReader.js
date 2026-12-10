@@ -8,9 +8,9 @@ export const MIN_CONFIDENCE = 0.6;
 // the first picture is the first bet, the second the second, and so on. Each picture is read on its own,
 // so one slip's selections can never be mixed up with another's, and the unit sizes in the caption
 // ("1u", "0.25u", "0.1u") then line up with the bets in that same order.
-async function readAlbum(images) {
+async function readAlbum(images, source) {
   const list = images.slice(0, 6);
-  const results = await Promise.allSettled(list.map((im) => readBet({ images: [im], text: '', many: true, oneSlip: true })));
+  const results = await Promise.allSettled(list.map((im) => readBet({ images: [im], text: '', many: true, oneSlip: true, source })));
   const ok = results.filter((r) => r.status === 'fulfilled').map((r) => r.value);
   if (!ok.length) throw results[0].reason;
   const bets = ok.flatMap((r) => r.bets || []);
@@ -25,8 +25,8 @@ async function readAlbum(images) {
 //   1. the AI reads the post into a list of bets,
 //   2. the text is used to check its unit sizes and prices (tipParse.js),
 //   3. results, system bets and lay bets are set aside, not tracked.
-export async function readTips({ images = [], text = '' }) {
-  const out = images.length > 1 ? await readAlbum(images) : await readBet({ images, text, many: true, unitCount: unitTokens(text).length });
+export async function readTips({ images = [], text = '', source = 'telegram' }) {
+  const out = images.length > 1 ? await readAlbum(images, source) : await readBet({ images, text, many: true, unitCount: unitTokens(text).length, source });
   // A racing card in the text (one runner per line, with a time and a price) is read straight from the text:
   // the AI sometimes calls a list with no stakes "not a bet", or merges the runners.
   let found = out.bets || [];
