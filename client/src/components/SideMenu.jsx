@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { getCached, setCached } from '../dataCache.js';
@@ -19,10 +19,85 @@ function initialsOf(name) {
   return (name || '?').slice(0, 2).toUpperCase();
 }
 
+// One tracker in the menu. Tap to switch to it; swipe it left to reveal a bin, tap the bin to delete
+// (you're asked to confirm first). Only one row is open at a time; tapping anywhere else closes it.
+const BIN_W = 76;
+function TrackerRow({ t, on, stats, net, netCls, openId, setOpenId, onPick, onDelete }) {
+  const [x, setX] = useState(0);        // how far the row is slid left (0 to -BIN_W)
+  const [drag, setDrag] = useState(false);
+  const g = useRef(null);
+  const moved = useRef(false);
+  const open = openId === t.id;
+
+  // Another row opened (or this one was closed from outside): slide back.
+  useEffect(() => { if (!open && !g.current) setX(0); }, [open]);
+  useEffect(() => { if (open && !g.current) setX(-BIN_W); }, [open]);
+
+  const start = (e) => {
+    e.stopPropagation(); // a swipe on a tracker is for the tracker, not for closing the menu
+    const p = e.touches[0];
+    g.current = { x: p.clientX, y: p.clientY, base: open ? -BIN_W : 0, on: false };
+    moved.current = false;
+  };
+  const move = (e) => {
+    const s = g.current; if (!s) return;
+    e.stopPropagation();
+    const p = e.touches[0];
+    const dx = p.clientX - s.x, dy = p.clientY - s.y;
+    if (!s.on) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { g.current = null; return; } // scrolling the menu
+      if (Math.abs(dx) < 8) return;
+      s.on = true; setDrag(true); setOpenId(t.id);
+    }
+    moved.current = true;
+    const next = s.base + dx;
+    // A little give past the end, like a rubber band.
+    setX(next > 0 ? next * 0.2 : next < -BIN_W ? -BIN_W + (next + BIN_W) * 0.25 : next);
+  };
+  const end = (e) => {
+    const s = g.current; g.current = null;
+    if (!s) return;
+    e.stopPropagation();
+    if (!s.on) return;
+    setDrag(false);
+    const shouldOpen = x < -BIN_W * 0.45;
+    setX(shouldOpen ? -BIN_W : 0);
+    setOpenId(shouldOpen ? t.id : null);
+  };
+  const click = () => {
+    if (moved.current) { moved.current = false; return; } // that was a swipe, not a tap
+    if (open) { setOpenId(null); return; }               // tapping an open row just closes it
+    onPick();
+  };
+
+  return (
+    <div className="trk-swipe" onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={end}>
+      <button type="button" className="trk-bin" aria-label={`Delete ${t.name}`} tabIndex={open ? 0 : -1}
+        style={{ opacity: Math.min(1, -x / 28), pointerEvents: open ? 'auto' : 'none' }}
+        onClick={() => { setOpenId(null); onDelete(t); }}>
+        <Icon name="trash" size={20} />
+      </button>
+      <button type="button" className={'drawer-item' + (on ? ' on' : '')} onClick={click} aria-current={on ? 'true' : undefined}
+        style={{ transform: `translateX(${x}px)`, transition: drag ? 'none' : 'transform .26s cubic-bezier(.2,.8,.2,1)' }}>
+        <span className="di-ic"><Icon name="layers" size={18} /></span>
+        <span className="di-main">
+          <span className="di-name">{t.name}</span>
+          {on && stats && (
+            <span className="di-sub">
+              <span className={netCls}>{net}</span> · {stats.totalBets} bet{stats.totalBets === 1 ? '' : 's'}
+            </span>
+          )}
+        </span>
+        {on && <Icon name="check" size={17} className="di-check" />}
+      </button>
+    </div>
+  );
+}
+
 // The mobile side menu (the main view; tracker edit/create sheets live in
 // TrackerBar). `onClose` dismisses it; `onNewTracker` / `onManageTracker` open
 // those sheets.
-export default function SideMenu({ onClose, onNewTracker, onManageTracker }) {
+export default function SideMenu({ onClose, onNewTracker, onManageTracker, onDeleteTracker }) {
   const { user, logout } = useAuth();
   const { settings } = useSettings();
   const { trackers, activeId, pro, switchTo } = useTracker();
@@ -44,6 +119,7 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker }) {
     return () => { off = true; };
   }, [activeId]);
 
+  const [openId, setOpenId] = useState(null); // the tracker row that's swiped open
   const unread = useCommunityUnread();
   const go = (path) => () => { onClose(); navigate(path); };
   const signOut = () => { onClose(); logout(); navigate('/'); };
@@ -76,23 +152,11 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker }) {
         <button type="button" className="sm-mini" onClick={onManageTracker}><Icon name="edit" size={13} /> Edit</button>
       </div>
       <div className="drawer-list">
-        {trackers.map((t) => {
-          const on = t.id === activeId;
-          return (
-            <button key={t.id} type="button" className={'drawer-item' + (on ? ' on' : '')} onClick={() => { switchTo(t.id); onClose(); }} aria-current={on ? 'true' : undefined}>
-              <span className="di-ic"><Icon name="layers" size={18} /></span>
-              <span className="di-main">
-                <span className="di-name">{t.name}</span>
-                {on && stats && (
-                  <span className="di-sub">
-                    <span className={netCls}>{net}</span> · {stats.totalBets} bet{stats.totalBets === 1 ? '' : 's'}
-                  </span>
-                )}
-              </span>
-              {on && <Icon name="check" size={17} className="di-check" />}
-            </button>
-          );
-        })}
+        {trackers.map((t) => (
+          <TrackerRow key={t.id} t={t} on={t.id === activeId} stats={stats} net={net} netCls={netCls}
+            openId={openId} setOpenId={setOpenId}
+            onPick={() => { switchTo(t.id); onClose(); }} onDelete={onDeleteTracker} />
+        ))}
         <button className="drawer-item drawer-new" type="button" onClick={onNewTracker}>
           <span className="di-ic di-ic-add"><Icon name="plus" size={17} /></span>
           <span className="di-main"><span className="di-name">New tracker</span></span>
