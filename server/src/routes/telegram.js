@@ -5,6 +5,7 @@ import { config } from '../lib/config.js';
 import { requireAuth } from '../lib/auth.js';
 import { telegramEnabled, botUsername, webhookSecret } from '../lib/telegram.js';
 import { handleUpdate, missedFor } from '../lib/telegramBot.js';
+import { telegramAllowance } from '../lib/plan.js';
 
 const router = Router();
 
@@ -32,6 +33,7 @@ router.get('/status', (req, res) => {
     reminders: !!link?.reminders,
     autoAdd: !!link?.auto_add,
     missed,
+    allowance: telegramAllowance(req.userId), // free accounts: { used, limit, remaining }
     ttlHours: config.telegram.tipTtlHours,
   });
 });

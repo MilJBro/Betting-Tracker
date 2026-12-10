@@ -13,6 +13,10 @@ export const PLANS = ['free', 'pro'];
 // revenue. Pro is unlimited.
 export const FREE_SCAN_LIMIT = Number(process.env.FREE_SCAN_LIMIT) || 5;
 
+// Telegram tip reads are their own allowance, separate from Scan a bet, so using one never uses up the other.
+// Each read is also a paid AI call. Pro is unlimited.
+export const FREE_TELEGRAM_LIMIT = Number(process.env.FREE_TELEGRAM_LIMIT) || 5;
+
 // Features reserved for Pro. Referenced by the client to show lock badges and
 // by the server's requirePro middleware. (Basic tracking stays free.)
 export const PRO_FEATURES = [
@@ -28,7 +32,7 @@ function monthKey(d = new Date()) {
 
 function getUserRow(userId) {
   return db
-    .prepare('SELECT id, email, plan, scan_month, scan_count, sub_status, sub_ends_at, sub_cancelling, trial_used FROM users WHERE id = ?')
+    .prepare('SELECT id, email, plan, scan_month, scan_count, sub_status, sub_ends_at, sub_cancelling, trial_used, tg_month, tg_count FROM users WHERE id = ?')
     .get(userId);
 }
 
@@ -52,6 +56,39 @@ export function isPro(userId) {
 function scansUsed(row) {
   if (!row) return 0;
   return row.scan_month === monthKey() ? row.scan_count || 0 : 0;
+}
+
+// Telegram tip reads used in the current month.
+function tipsUsed(row) {
+  if (!row) return 0;
+  return row.tg_month === monthKey() ? row.tg_count || 0 : 0;
+}
+
+// { used, limit, remaining, unlimited } for the Telegram bot's free allowance.
+export function telegramAllowance(userId) {
+  const row = getUserRow(userId);
+  const pro = effectivePlan(row) === 'pro';
+  const used = tipsUsed(row);
+  return {
+    used,
+    limit: pro ? null : FREE_TELEGRAM_LIMIT,
+    remaining: pro ? null : Math.max(0, FREE_TELEGRAM_LIMIT - used),
+    unlimited: pro,
+  };
+}
+export const canReadTip = (userId) => {
+  const a = telegramAllowance(userId);
+  return a.unlimited || a.remaining > 0;
+};
+// Count one tip read (a post with several bets is still one read). Call only after a successful read.
+export function recordTip(userId) {
+  const row = getUserRow(userId);
+  const mk = monthKey();
+  if (!row || row.tg_month !== mk) {
+    db.prepare('UPDATE users SET tg_month = ?, tg_count = 1 WHERE id = ?').run(mk, userId);
+  } else {
+    db.prepare('UPDATE users SET tg_count = tg_count + 1 WHERE id = ?').run(userId);
+  }
 }
 
 // A serialisable snapshot of what a user is entitled to — shipped to the client
@@ -79,6 +116,7 @@ export function entitlements(userId) {
       : null,
     // Whether AI-powered bet-slip scanning is configured on the server.
     ai: { enabled: !!config.anthropic.apiKey },
+    telegram: telegramAllowance(userId),
     scans: {
       used,
       limit: pro ? null : FREE_SCAN_LIMIT,

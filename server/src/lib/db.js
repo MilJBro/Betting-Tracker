@@ -101,6 +101,8 @@ ensureColumn('bets', 'tipster', 'TEXT');
 ensureColumn('users', 'plan', "TEXT NOT NULL DEFAULT 'free'");
 ensureColumn('users', 'scan_month', 'TEXT'); // 'YYYY-MM' of the current window
 ensureColumn('users', 'scan_count', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'tg_month', 'TEXT'); // Telegram tip reads: own monthly allowance for free accounts
+ensureColumn('users', 'tg_count', 'INTEGER NOT NULL DEFAULT 0');
 // Stripe billing: the customer this user maps to (for the Pro subscription).
 ensureColumn('users', 'stripe_customer_id', 'TEXT');
 // Subscription snapshot from Stripe, so the Plan card can say "trial ends…" /

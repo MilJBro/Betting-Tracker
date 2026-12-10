@@ -173,3 +173,35 @@ test('settle reminders are off by default: a bet left open in the app is never n
   await new Promise((r) => setTimeout(r, 2500));
   assert.equal(reminders(750).length, 0, 'no reminder unless they turn them on');
 });
+
+test('free accounts get 5 Telegram tip reads a month, separate from Scan a bet; Pro is unlimited', async () => {
+  const u = await linked('limited', 760);
+  const sendTip = async (n) => {
+    const from = calls.length;
+    await hook(msg(760, { text: `Arsenal to win at 2.1 #${n}` }));
+    await waitFor(() => calls.slice(from).find((c) => c.method === 'sendMessage' && c.chat_id === '760' && (c.reply_markup || /free tip reads|free tip read left|last free tip read/.test(c.text || ''))));
+    return calls.slice(from).filter((c) => c.method === 'sendMessage' && c.chat_id === '760').map((c) => c.text || '').join('\n');
+  };
+  const welcome = calls.find((c) => c.chat_id === '760' && /Connected/.test(c.text || ''));
+  assert.match(welcome.text, /Free accounts get 5 tip reads a month/, 'the welcome says what free includes');
+
+  const seen = [];
+  for (let n = 1; n <= 5; n++) seen.push(await sendTip(n));
+  assert.match(seen[3], /1 free tip read left this month/, 'a heads-up at 1 left');
+  assert.match(seen[4], /last free tip read this month/, 'and at the last one');
+  const blocked = await sendTip(6);
+  assert.match(blocked, /used your 5 free tip reads/);
+  assert.match(blocked, /\/pricing/);
+
+  const plan = (await call('/api/plan', { token: u.token })).j;
+  assert.equal(plan.telegram.used, 5);
+  assert.equal(plan.telegram.remaining, 0);
+  assert.equal(plan.scans.used, 0, 'Scan a bet still has all of its own allowance');
+  assert.equal((await call('/api/telegram/status', { token: u.token })).j.allowance.remaining, 0);
+
+  // Going Pro lifts it straight away.
+  await call('/api/plan/dev-set', { method: 'POST', token: u.token, body: { plan: 'pro' } });
+  const after = await sendTip(7);
+  assert.doesNotMatch(after, /used your 5 free/);
+  assert.ok(/Track this bet/.test(after), 'tip read normally');
+});

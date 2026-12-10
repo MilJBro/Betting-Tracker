@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { useToast } from '../context/ToastContext.jsx';
 import Toggle from './Toggle.jsx';
@@ -8,6 +9,7 @@ const when = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', 
 // You → Telegram: connect the Betbooks bot, and see the tips you didn't answer.
 export default function TelegramSettings({ onChange }) {
   const toast = useToast();
+  const navigate = useNavigate();
   const [st, setSt] = useState(null);
   const [url, setUrl] = useState('');
   const [missed, setMissed] = useState([]);
@@ -51,6 +53,15 @@ export default function TelegramSettings({ onChange }) {
   if (!st) return <p className="muted" style={{ margin: 0 }}>Loading…</p>;
   if (!st.enabled) return <p className="muted" style={{ margin: 0 }}>Telegram isn’t available yet.</p>;
 
+  // Free accounts get a monthly allowance of tip reads; show where they stand.
+  const a = st.allowance;
+  const allowance = a && !a.unlimited ? (
+    <div className="tg-allowance">
+      <span><b>{a.remaining}</b> of {a.limit} free tip reads left this month</span>
+      <button type="button" className="btn-ghost btn-sm" onClick={() => navigate('/pricing')}>Go Pro for unlimited</button>
+    </div>
+  ) : null;
+
   if (!st.linked) {
     return (
       <>
@@ -61,6 +72,7 @@ export default function TelegramSettings({ onChange }) {
           ? <a className="btn-primary" href={url} target="_blank" rel="noreferrer" style={{ display: 'inline-block', padding: '11px 18px', borderRadius: 'var(--radius-sm)', fontWeight: 800, textDecoration: 'none' }}>Open Telegram to connect</a>
           : <button type="button" className="btn-primary" disabled>Getting your link…</button>}
         <p className="muted" style={{ fontSize: 12, margin: '10px 0 0' }}>In Telegram, tap Start. This page updates when you’re connected.</p>
+        {allowance}
       </>
     );
   }
@@ -74,6 +86,7 @@ export default function TelegramSettings({ onChange }) {
         </div>
         <button type="button" className="btn-ghost btn-sm" onClick={disconnect}>Disconnect</button>
       </div>
+      {allowance}
       <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, margin: '0 0 8px' }}>
         In a group chat? Add the bot to the group (if the group allows it) and reply to any tip with <b>/track</b>. The question comes to you privately.
       </p>
