@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { unitTokens, oddsTokens, toDecimalOdds, reconcile, looksLikeResult } from '../src/lib/tipParse.js';
+import { unitTokens, oddsTokens, toDecimalOdds, reconcile, looksLikeResult, parseRaceCard } from '../src/lib/tipParse.js';
 
 test('unit sizes are read in every common spelling, in order', () => {
   assert.deepEqual(unitTokens('Arsenal to win 1u'), [1]);
@@ -109,4 +109,16 @@ test('one bundled bet whose selections match the number of unit sizes is split i
   assert.equal(reconcile([acca], '2u').bets.length, 1);
   // ...and so is one whose leg count does not match the unit sizes.
   assert.equal(reconcile([acca], '1u\n2u\n3u').bets.length, 1);
+});
+test('a racing card is read line by line: course, time, runner, price, each-way', () => {
+  const t = 'Chantilly\n10:42 - Reach The Sky 6/5\n11:17 - Namaari 9/4\n\nMoulins\n12:44 - Mieux Qu’Avant 5/1 EW\n13:19 - Etonnant evens 1u';
+  const r = parseRaceCard(t);
+  assert.deepEqual(r.map((b) => b.selection), ['Reach The Sky', 'Namaari', 'Mieux Qu’Avant', 'Etonnant']);
+  assert.deepEqual(r.map((b) => b.odds), [2.2, 3.25, 6, 2]);
+  assert.deepEqual(r.map((b) => b.event), ['Chantilly 10:42', 'Chantilly 11:17', 'Moulins 12:44', 'Moulins 13:19']);
+  assert.equal(r[2].each_way, true); assert.equal(r[0].each_way, undefined);
+  assert.equal(r[0].sport, 'Horse Racing');
+  // ordinary chat and other lists are not mistaken for a racing card
+  assert.deepEqual(parseRaceCard('Arsenal to win at 2.1, big one'), []);
+  assert.deepEqual(parseRaceCard('Kick off 15:00 - Arsenal v Chelsea'), [], 'no price: not a runner line');
 });

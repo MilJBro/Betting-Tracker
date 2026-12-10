@@ -39,6 +39,42 @@ export function oddsTokens(text) {
   return out;
 }
 
+// A racing card posted as text: a course on a line of its own, then one runner per line with a race
+// time and a price ("11:17 - Namaari 9/4", "12:44 - Mieux Qu'Avant 5/1 EW"). Every such line is its own
+// single bet. Read straight from the text so a list like this is never lost to the AI calling it "no bet".
+const RACE_LINE = /^\s*(\d{1,2})[:.](\d{2})\s*[-–—:|]?\s*(.+?)\s+(\d+\s*\/\s*\d+|evens?|evs|\d+\.\d+)\s*(?:\(?\s*(e\/?w|each[\s-]?way)\s*\)?)?(?:\s+\S.*)?$/i;
+const COURSE_LINE = /^[^\p{L}\d]*(\p{L}[\p{L} '’.-]{2,30}?)[^\p{L}\d]*$/u;
+export function parseRaceCard(text) {
+  const bets = [];
+  let course = '';
+  for (const line of String(text || '').split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const m = line.match(RACE_LINE);
+    if (m) {
+      const odds = toDecimalOdds(m[4].replace(/\s+/g, ''));
+      const name = m[3].replace(/[\s\-–—:|]+$/, '').trim();
+      if (!(odds > 1) || name.length < 2 || /\d{2}[:.]\d{2}/.test(name)) continue;
+      const time = `${m[1].padStart(2, '0')}:${m[2]}`;
+      bets.push({
+        selection: name,
+        event: course ? `${course} ${time}` : time,
+        sport: 'Horse Racing',
+        bet_type: 'Single',
+        odds,
+        stake: 0,
+        stake_units: 0,
+        status: 'pending',
+        legs: [],
+        ...(m[5] ? { each_way: true, ew_fraction: '1/5', ew_places: '' } : {}),
+      });
+      continue;
+    }
+    const c = line.match(COURSE_LINE);
+    if (c) course = c[1].trim();
+  }
+  return bets;
+}
+
 // Fix up the AI's bets using the text. Returns { bets, ambiguous } where `ambiguous` means the post
 // has unit sizes we can't confidently pair with the bets, so a person should look before it's added.
 // If the post gives as many unit sizes as the one bet the AI found has selections, the tipster means
