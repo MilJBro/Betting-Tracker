@@ -13,7 +13,7 @@ const oracle = (cases) => {
     const c = byText.get(text);
     const bets = c.bets.map((e) => ({
       selection: (e.sel.source.replace(/\\/g, '') || 'x') + ' ' + text.slice(0, 20), odds: e.odds || 0, stake_units: e.units || 0,
-      each_way: !!e.ew, bet_type: e.type || 'Single', event: '',
+      each_way: !!e.ew, boost: e.boost || 0, bet_type: e.type || 'Single', event: '',
     }));
     return { bets, skipped: [], unsure: false };
   };

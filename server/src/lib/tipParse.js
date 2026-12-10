@@ -215,6 +215,23 @@ function fixFractionOdds(bets, text) {
   });
 }
 
+// A percentage WINNINGS boost written in a line: "25% boost", "50% winnings boost", "profit boost 30%", "+20% WB",
+// "acca boost 40%". A price boost ("boosted to 5/1", "25% odds boost") is already in the odds and isn't one.
+const BOOST_RES = [
+  /(?<![\w.])\+?(\d{1,3}(?:\.\d+)?)\s*%\s*(?:(?:winnings?|profit|acca|accumulator|bet\s*builder|bb)\s*)?(?:boost(?:ed)?|wb)\b/i,
+  /\b(?:winnings?|profit|acca|accumulator)\s*boost(?:ed)?\s*(?:of|by|at|to|:|-|–)?\s*\+?(\d{1,3}(?:\.\d+)?)\s*%/i,
+  /\b(?:wb|boost)\s*[:\-–]?\s*\+(\d{1,3}(?:\.\d+)?)\s*%/i,
+  /\bwb\s*[:\-–]?\s*(\d{1,3}(?:\.\d+)?)\s*%/i,
+];
+export function boostPercentIn(line) {
+  const t = String(line || '');
+  for (const re of BOOST_RES) {
+    const m = t.match(re);
+    if (m) { const n = Number(m[1]); if (n > 0 && n <= 300) return n; }
+  }
+  return 0;
+}
+
 // The line of the post a bet came from: by its whole selection, else by its first leg, else its first two words.
 function lineOfBet(b, lines) {
   const norm = (x) => String(x || '').toLowerCase().replace(/[’']/g, "'");
@@ -251,9 +268,35 @@ function fixBetType(bets, text) {
   });
 }
 
+// Give each bet the winnings boost written on its own line, or the one every bet in the post shares ("all with 25% boost").
+function applyBoost(bets, text) {
+  const lines = String(text || '').split(/\r?\n/);
+  // A boost line that says it covers everything ("all", "every", "each") applies to bets that have none of their own.
+  const shared = lines.map((l) => (/\b(?:all|every|each|both)\b/i.test(l) ? boostPercentIn(l) : 0)).find((n) => n > 0) || 0;
+  return bets.map((b) => {
+    let line = lineOfBet(b, lines) || (bets.length === 1 ? String(text || '') : '');
+    if (line.includes('&')) {
+      const sel = String(b.selection || '').toLowerCase();
+      line = line.split(/\s*&\s*/).find((x) => sel && x.toLowerCase().includes(sel.split(/\s+/).slice(0, 2).join(' '))) || line;
+    }
+    let own = boostPercentIn(line);
+    if (!(own > 0) && line) {
+      // "Haaland anytime 2/1" with "+25% winnings boost" on the line after it: that boost belongs to this bet.
+      const at = lines.indexOf(line);
+      const next = at >= 0 ? lines.slice(at + 1).find((l) => l.trim()) : '';
+      if (next && !bets.some((o) => o !== b && o.selection && next.toLowerCase().includes(String(o.selection).toLowerCase()))) own = boostPercentIn(next);
+    }
+    // The only bet in the post: a boost stated anywhere in it (a heading, a separate line) is its boost.
+    if (!(own > 0) && bets.length === 1) own = boostPercentIn(String(text || ''));
+    if (own > 0) return { ...b, boost: Math.min(3, own / 100) };
+    if (!(b.boost > 0) && shared > 0) return { ...b, boost: Math.min(3, shared / 100) };
+    return b;
+  });
+}
+
 export function reconcile(rawBets, text, { textOnly = false } = {}) {
   const units = unitTokens(text);
-  const bets = applyEachWay(fixFractionOdds(fixBetType(splitBundled(rawBets, units), text), text), text, textOnly);
+  const bets = applyBoost(applyEachWay(fixFractionOdds(fixBetType(splitBundled(rawBets, units), text), text), text, textOnly), text);
   const n = bets.length;
   const prices = oddsTokens(text);
   let ambiguous = false;

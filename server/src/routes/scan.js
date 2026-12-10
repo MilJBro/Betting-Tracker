@@ -289,6 +289,17 @@ export function extractJson(text) {
 // Tipster posts (Telegram) can hold several separate bets, or no bet at all. This asks the model for a list.
 const MANY_ADDENDUM = `
 
+THE IMAGE MAY NOT BE A BOOKMAKER SLIP. It can be a screenshot of a post from X/Twitter, Instagram, Facebook, Discord, Telegram or a
+tipster's website, with the tip written in the post's text (and sometimes a slip picture inside the post). Read the tip from that text and
+from any slip in it. Ignore the app's furniture (handles, profile pictures, likes, replies, reposts, views, timestamps, "Show more").
+If the image contains a post's written text, ALSO return it at the top level as "post_text": the tip text transcribed as written (line
+breaks kept, no handles or counters), so it can be cross-checked. Use "" when the image is only a bookmaker slip.
+
+WINNINGS BOOSTS: a post or slip may say a bet has a percentage boost, for example "25% boost", "50% winnings boost", "profit boost 30%",
+"+20% WB", "acca boost 40%". Put that percentage as a plain number in "boost_percent" for THAT bet (0 if it has none). Only a percentage added
+to the WINNINGS counts. A price/odds boost ("boosted to 5/1", "was 4/1, now 5/1", "price boost") is already in the odds: leave boost_percent 0.
+If the post says the boost applies to every bet in it, give each of those bets the percentage.
+
 THIS IS A TIPSTER POST. It may contain ONE bet, SEVERAL SEPARATE bets, or NO bet. Decide:
 - NO BET: if the post is only chat, an advert, or a RESULT/recap of bets already settled (a slip marked
   Won/Lost, ✅/❌ ticks, "WINNER", "cashed out", profit/units-up updates), it is not a tip. Return {"bets": []}.
@@ -313,7 +324,7 @@ THIS IS A TIPSTER POST. It may contain ONE bet, SEVERAL SEPARATE bets, or NO bet
 - SYSTEM and LAY bets are not supported. For a system/permutation bet (Trixie, Yankee, Lucky 15, Lucky 31,
   Lucky 63, Patent, Heinz, Super Heinz, Goliath, Canadian and similar) add "unsupported": "system" to that
   entry; for an exchange LAY bet add "unsupported": "lay". Still fill in its selection text.
-Return ONLY a JSON object of the form {"bets": [ <one bet object as described above>, ... ]}, with exactly
+Return ONLY a JSON object of the form {"bets": [ <one bet object as described above>, ... ], "post_text": "<the post's text, or empty>"}, with exactly
 one entry when there is a single bet and {"bets": []} when there is no bet at all.
 In every entry:
 - "stake_units": the tipster's stake for THAT bet in units, as a plain number. Units may be written u, unit(s),
@@ -410,7 +421,7 @@ export async function readBet({ images = [], text = '', many = false, oneSlip = 
           };
         })
         .filter((b) => b.selection);
-      return { bets, bet: bets[0] || null, confidence, currency: parsed.currency || null };
+      return { bets, bet: bets[0] || null, confidence, currency: parsed.currency || null, postText: typeof parsed.post_text === 'string' ? parsed.post_text.slice(0, 4000) : '' };
     }
     const bet = normalizeBet(parsed);
     return { bet, confidence, currency: parsed.currency || null };

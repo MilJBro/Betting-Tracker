@@ -12,7 +12,7 @@ const { reconcile } = await import('../src/lib/tipParse.js');
 const perfect = ({ text }) => {
   const c = TIP_CASES.find((x) => x.text === text);
   if (c.none) return { bets: [], skipped: c.skipped ? [{ reason: c.skipped, selection: 'x' }] : [] };
-  return { bets: c.bets.map((e) => ({ selection: e.sel ? e.sel.source.replace(/\\/g, '').replace(/\?/g, '') : 'x', event: '', odds: e.odds ?? 0, stake_units: e.units ?? 0, each_way: !!e.ew, bet_type: e.type || 'Single' })), skipped: [] };
+  return { bets: c.bets.map((e) => ({ selection: e.sel ? e.sel.source.replace(/\\/g, '').replace(/\?/g, '') : 'x', event: '', odds: e.odds ?? 0, stake_units: e.units ?? 0, each_way: !!e.ew, boost: e.boost || 0, bet_type: e.type || 'Single' })), skipped: [] };
 };
 
 test('every fixture is satisfied by a perfect reading, so the checker agrees with the expectations', async () => {

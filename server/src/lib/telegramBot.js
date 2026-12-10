@@ -63,7 +63,7 @@ function describe(bet, stakeText) {
   const lines = [bet.selection];
   const meta = [bet.sport, bet.event, bet.each_way ? 'Each way' : (bet.bet_type && bet.bet_type !== 'Single' ? bet.bet_type : '')].filter(Boolean).join(' · ');
   if (meta) lines.push(meta);
-  lines.push([bet.odds > 1 ? `Odds ${bet.odds}` : 'Odds: not given (add them in the app)', stakeText].filter(Boolean).join(' · '));
+  lines.push([bet.odds > 1 ? `Odds ${bet.odds}` : 'Odds: not given (add them in the app)', Number(bet.boost) > 0 ? `+${Math.round(Number(bet.boost) * 1000) / 10}% boost` : '', stakeText].filter(Boolean).join(' · '));
   return lines.join('\n');
 }
 function stakeLine(userId, bet) {
