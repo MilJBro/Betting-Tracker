@@ -12,6 +12,7 @@ import SettleControls from '../components/SettleControls.jsx';
 import PendingReminder from '../components/PendingReminder.jsx';
 import { settlePayout } from '../settle.js';
 import { getCached, setCached, subscribeInvalidate } from '../dataCache.js';
+import { queueBet } from '../offline.js';
 import Spinner from '../components/Spinner.jsx';
 import Icon from '../components/Icon.jsx';
 import { formatStake, formatOdds, formatDate, amountParts, unitSizeAt } from '../format.js';
@@ -323,6 +324,12 @@ export default function Bets() {
       if (editingNow) await api.put(`/bets/${editingNow.id}`, form);
       else await api.post('/bets', { ...form, tracker_id: activeId });
     } catch (e) {
+      if (e?.network && !editingNow) {
+        // No signal: keep it on this phone and send it when we're back online.
+        queueBet({ ...form, tracker_id: activeId });
+        toast('Saved on this phone — it’ll be added when you’re back online', 'success');
+        return;
+      }
       toast(e.message, 'error');
       throw e; // keep the form open so the user can retry
     }

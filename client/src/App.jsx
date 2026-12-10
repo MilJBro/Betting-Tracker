@@ -21,6 +21,7 @@ import Pricing from './pages/Pricing.jsx';
 import Community from './pages/Community.jsx';
 import { useCommunityUnread } from './communityUnread.js';
 import InstallGate from './components/InstallGate.jsx';
+import OfflineBar from './components/OfflineBar.jsx';
 import PullToRefresh from './components/PullToRefresh.jsx';
 import { onRefreshRequest } from './refresh.js';
 import { invalidateData } from './dataCache.js';
@@ -129,6 +130,7 @@ function AppBody() {
         <Sidebar />
         <div className="content-col">
           <TrackerBar />
+          <OfflineBar />
           <Routes key={rk}>
             <Route path="/" element={<Dashboard />} />
             <Route path="/bets" element={<Bets />} />

@@ -1,9 +1,14 @@
 // Thin fetch wrapper that attaches the auth token and unwraps JSON errors.
+import { setOffline } from './offline.js';
+
 const BASE = '/api';
 
 let token = localStorage.getItem('bt_token') || null;
 
 export function setToken(t) {
+  // A different person (or signing out) must never see the previous account's
+  // saved offline data.
+  if (t !== token && typeof caches !== 'undefined') { try { caches.delete('bb-api-v1'); } catch { /* ignore */ } }
   token = t;
   if (t) localStorage.setItem('bt_token', t);
   else localStorage.removeItem('bt_token');
@@ -36,10 +41,15 @@ async function request(path, { method = 'GET', body, timeoutMs = 20000 } = {}) {
       e.timeout = true;
       throw e;
     }
-    throw err;
+    setOffline(true); // no HTTP answer at all
+    const e = new Error('Can’t reach Betbooks right now — check your connection and try again.');
+    e.network = true;
+    throw e;
   } finally {
     clearTimeout(timer);
   }
+  // The service worker answers from saved data when the network is down.
+  setOffline(res.headers.get('X-From-Cache') === '1');
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || `Request failed (${res.status})`);
