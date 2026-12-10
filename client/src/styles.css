@@ -1533,3 +1533,6 @@ html.ios-standalone .app-shell { min-height: 0; height: var(--app-h, 100dvh); }
   border-bottom: 1px solid var(--border);
 }
 .offline-bar.syncing { background: color-mix(in srgb, var(--primary) 18%, var(--surface)); }
+
+/* Telegram: free tip reads left */
+.tg-allowance { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 12px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); font-size: 13px; }

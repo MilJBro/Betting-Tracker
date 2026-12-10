@@ -4,7 +4,7 @@ import { config } from './config.js';
 import { say, editText, tg, downloadFile, react, botUsername } from './telegram.js';
 import { readTips } from './tipReader.js';
 import { insertBet } from '../routes/bets.js';
-import { canScan, recordScan } from './plan.js';
+import { canReadTip, recordTip, telegramAllowance, FREE_TELEGRAM_LIMIT } from './plan.js';
 import { mergeSettings } from './defaults.js';
 import { settlePayout } from './settle.js';
 
@@ -145,8 +145,8 @@ async function handleTip(link, msg, source = null) {
   const chat = String(msg.chat.id);
   if (!config.anthropic.apiKey) { await say(chat, 'Reading tips isn’t switched on yet. Sorry!'); return false; }
   if (limited(chat)) { await say(chat, 'That’s a lot of tips at once. Give it a few minutes and send the rest.'); return false; }
-  if (!canScan(link.user_id)) {
-    await say(chat, 'You’ve used all your free tip reads this month. Upgrade to Pro on Betbooks for unlimited.');
+  if (!canReadTip(link.user_id)) {
+    await say(chat, `You’ve used your ${FREE_TELEGRAM_LIMIT} free tip reads for this month, so I can’t add this one. Go Pro for unlimited: ${config.appUrl}/pricing\n\nYour free reads come back at the start of next month.`);
     return false;
   }
   const text = msg.text || msg.caption || '';
@@ -187,7 +187,7 @@ async function handleTip(link, msg, source = null) {
     if (!skipped.length) await say(chat, 'I couldn’t find a bet in that. Send a tip as text, or a screenshot of a bet slip.');
     return false;
   }
-  recordScan(link.user_id); // one read, however many bets are in the post
+  recordTip(link.user_id); // one read, however many bets are in the post
   const wantsAuto = !!db.prepare('SELECT auto_add FROM telegram_links WHERE user_id = ?').get(link.user_id)?.auto_add;
   // If the reader wasn't sure, a person checks first even when automatic adding is on.
   const auto = wantsAuto && !unsure;
@@ -210,6 +210,13 @@ async function handleTip(link, msg, source = null) {
     if (sent?.message_id) db.prepare('UPDATE telegram_tips SET prompt_message_id = ? WHERE id = ?').run(sent.message_id, id);
     else db.prepare(`DELETE FROM telegram_tips WHERE id = ?`).run(id); // couldn't reach them: nothing to answer
     if (i === 0 && !sent?.message_id) return null;
+  }
+  // Free accounts: say when the allowance is nearly or fully used, so the limit is never a surprise.
+  const left = telegramAllowance(link.user_id);
+  if (!left.unlimited && left.remaining <= 1) {
+    await say(chat, left.remaining === 1
+      ? `That’s 1 free tip read left this month. Go Pro for unlimited: ${config.appUrl}/pricing`
+      : `That was your last free tip read this month. Go Pro for unlimited: ${config.appUrl}/pricing`);
   }
   return true;
 }
@@ -239,12 +246,13 @@ async function handleAnswer(link, msg) {
 const HELP = 'Send me a tip as text, or a screenshot of a bet slip, and I’ll add it to Betbooks as a pending bet. Tap Undo if I read it wrongly. If you’d rather be asked “Track this bet?” first, send /auto off.\n\nIf a post has several bets with their own unit sizes (like 1.5u and 0.25u), I’ll add each one and use that many of your units.\n\nIn a group you’re allowed to add me to, reply to a tip with /track and I’ll add it for you privately.\n\nIf you’d like me to ask you to settle tracked bets that are still open (Won, Lost or Void), send /reminders on. They’re off unless you ask.\n\n/stop disconnects this chat.';
 
 // The short hello sent when someone connects. /help has the longer version.
-export const welcomeText = (username) =>
+export const welcomeText = (username, freeReads = null) =>
   `Connected to ${username || 'your Betbooks account'} ✅\n\n` +
   'Here’s what I do:\n\n' +
   '📩 Send me a tip as text, or a screenshot of a bet slip, and I’ll add it to your Betbooks as a pending bet.\n' +
   '↩️ Read it wrong? Tap Undo, or fix it in the app.\n' +
   '👥 In a group, reply to a tip with /track and I’ll add it for you privately.\n\n' +
+  (freeReads ? `🎁 Free accounts get ${freeReads} tip reads a month. Pro is unlimited.\n\n` : '') +
   'Try it now: send me a tip.\n\n' +
   '/help for more · /stop to disconnect';
 
@@ -265,7 +273,8 @@ async function command(cmd, arg, msg, link) {
     db.prepare('INSERT INTO telegram_links (user_id, chat_id, name, linked_at, reminders) VALUES (?, ?, ?, ?, 0)').run(row.user_id, chat, name, new Date().toISOString());
     db.prepare('DELETE FROM telegram_link_tokens WHERE user_id = ?').run(row.user_id);
     const who = db.prepare('SELECT username FROM users WHERE id = ?').get(row.user_id);
-    await say(chat, welcomeText(who?.username));
+    const allowance = telegramAllowance(row.user_id);
+    await say(chat, welcomeText(who?.username, allowance.unlimited ? null : allowance.limit));
     return;
   }
   if (!link) {
