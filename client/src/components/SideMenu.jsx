@@ -10,6 +10,7 @@ import { amountParts } from '../format.js';
 import Icon from './Icon.jsx';
 import Logo from './Logo.jsx';
 import { useCommunityUnread } from '../communityUnread.js';
+import { FEATURES } from '../features.js';
 import { requestRefresh } from '../refresh.js';
 
 // 'MilesBrown' / 'Miles Brown' -> 'MB', otherwise the first two letters.
@@ -168,21 +169,8 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker, onDel
         </button>
       </div>
 
-      {/* Make it yours + share */}
-      <div className="drawer-list" style={{ marginTop: 10 }}>
-        <button type="button" className="drawer-item" onClick={go('/account?open=display,app')}>
-          <span className="di-ic"><Icon name="sliders" size={18} /></span>
-          <span className="di-main"><span className="di-name">Customise</span><span className="di-sub">Theme, colours, currency, odds</span></span>
-          <Icon name="chevron" size={16} className="sm-chev" />
-        </button>
-        <button type="button" className="drawer-item" onClick={go('/account?open=sharing')}>
-          <span className="di-ic"><Icon name="share" size={18} /></span>
-          <span className="di-main"><span className="di-name">Sharing</span><span className="di-sub">Your public page and listing</span></span>
-          <Icon name="chevron" size={16} className="sm-chev" />
-        </button>
-      </div>
-
-      {/* Community: follow other punters */}
+      {/* Community: follow other punters (switched off for now, see features.js) */}
+      {FEATURES.community && (
       <div className="drawer-list" style={{ marginTop: 10 }}>
         <button type="button" className="drawer-item" onClick={go('/community')}>
           <span className="di-ic"><Icon name="users" size={18} /></span>
@@ -191,6 +179,7 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker, onDel
           <Icon name="chevron" size={16} className="sm-chev" />
         </button>
       </div>
+      )}
 
       {/* Owner-only link to the private Insights page */}
       {user?.isAdmin && (
