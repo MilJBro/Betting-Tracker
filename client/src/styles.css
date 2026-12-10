@@ -1537,17 +1537,25 @@ html.ios-standalone .app-shell { min-height: 0; height: var(--app-h, 100dvh); }
 /* Telegram: free tip reads left */
 .tg-allowance { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 12px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); font-size: 13px; }
 
-/* Swipe a row left to reveal a bin (bets lists) */
+/* Swipe a row: round bin on the left-swipe, round W / L on the right-swipe (bets lists).
+   --pl / --pr (0 to 1) are how far each side is revealed; the buttons grow and fade in with them. */
 .swd { position: relative; overflow: hidden; border-radius: var(--swd-r, 0); }
-.swd-fg { position: relative; touch-action: pan-y; }
+.swd-fg { position: relative; touch-action: pan-y; will-change: transform; }
 .swd.solid .swd-fg { background: var(--surface); }
-.swd-bin { position: absolute; top: 0; right: 0; bottom: 0; width: 72px; display: grid; place-items: center; border: 0; background: var(--loss); color: #fff; border-radius: var(--swd-r, 0); cursor: pointer; }
-.swd-bin:active { filter: brightness(.9); }
-.swd-acts { position: absolute; top: 0; left: 0; bottom: 0; display: flex; }
-.swd-act { border-radius: 0; width: 64px; display: grid; place-items: center; border: 0; color: #fff; font-size: 20px; font-weight: 800; cursor: pointer; }
+.swd.swd-anim .swd-fg { transition: transform .34s cubic-bezier(.22, 1, .36, 1); }
+.swd-bin, .swd-act {
+  display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%;
+  color: #fff; font-weight: 800; font-size: 19px; cursor: pointer; box-shadow: 0 6px 16px rgba(0, 0, 0, .28);
+  -webkit-tap-highlight-color: transparent;
+}
+.swd-bin { position: absolute; top: 50%; right: 13px; background: var(--loss);
+  opacity: var(--pr); transform: translateY(-50%) scale(calc(.55 + .45 * var(--pr))); pointer-events: none; }
+.swd-acts { position: absolute; top: 50%; left: 13px; display: flex; gap: 10px; transform: translateY(-50%); pointer-events: none; }
+.swd-act { opacity: var(--pl); transform: scale(calc(.55 + .45 * var(--pl))); }
 .swd-act.won { background: var(--win); }
 .swd-act.lost { background: var(--loss); }
-.swd-act:first-child { border-radius: var(--swd-r, 0) 0 0 var(--swd-r, 0); }
-.swd-act:active { filter: brightness(.9); }
+.swd.swd-anim .swd-bin, .swd.swd-anim .swd-act { transition: opacity .3s ease, transform .34s cubic-bezier(.22, 1, .36, 1); }
+.swd[data-side="right"] .swd-bin, .swd[data-side="left"] .swd-acts { pointer-events: auto; }
+.swd-bin:active, .swd-act:active { filter: brightness(.92); transform-origin: center; }
 .act-list > .swd .act-row, .act-list > .swd .act-row:first-child { border-top: 1px solid var(--border); }
 .act-list > .swd:first-child .act-row { border-top: 0; }
