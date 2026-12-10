@@ -20,6 +20,7 @@
     "jsonwebtoken": "^9.0.2",
     "nanoid": "^5.0.9",
     "nodemailer": "^10.0.0",
-    "stripe": "^22.6.1"
+    "stripe": "^22.6.1",
+    "web-push": "^4.0.0"
   }
 }

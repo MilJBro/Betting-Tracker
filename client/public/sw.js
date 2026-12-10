@@ -140,3 +140,33 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(assetFirst(req));
   }
 });
+
+// ---- Push notifications -------------------------------------------------------------------
+// Works whether or not the caching above is active.
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch { /* plain text */ }
+  event.waitUntil(self.registration.showNotification(d.title || 'Betbooks', {
+    body: d.body || '',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: d.tag || undefined,
+    data: { url: d.url || '/' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href;
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const w of wins) {
+      if (w.url.startsWith(self.location.origin)) {
+        await w.focus();
+        if ('navigate' in w) { try { await w.navigate(target); } catch { /* ignore */ } }
+        return;
+      }
+    }
+    await self.clients.openWindow(target);
+  })());
+});
