@@ -113,20 +113,19 @@ function BottomNav() {
 function AppBody() {
   const { refresh: refreshTrackers } = useTracker();
   const [rk, setRk] = useState(0);
-  const [busy, setBusy] = useState(false);
+  const loc = useLocation();
+  // Home, My bets and Stats re-read their data in place when it's invalidated, so they just update where
+  // they are. Any other page is reopened (a new `key`) so it loads fresh too.
+  const reloadsItself = ['/', '/bets', '/analytics'].includes(loc.pathname);
   const soft = useCallback(async () => {
-    setBusy(true);
     invalidateData();
     try { await refreshTrackers(); } catch { /* the page's own loading will show any problem */ }
-    setRk((k) => k + 1);
-    // The page now shows its own loading spinner, so hand over to it: one spinner on screen, not two.
-    setBusy(false);
-  }, [refreshTrackers]);
+    if (!reloadsItself) setRk((k) => k + 1);
+  }, [refreshTrackers, reloadsItself]);
   useEffect(() => onRefreshRequest(soft), [soft]);
 
   // The home-screen icon's long-press shortcut "Add a bet" opens the app at /?add=1.
   const { openAddBet } = useAddBet();
-  const loc = useLocation();
   const nav = useNavigate();
   useEffect(() => {
     const q = new URLSearchParams(loc.search);
@@ -139,7 +138,7 @@ function AppBody() {
 
   return (
     <>
-      <PullToRefresh onRefresh={soft} busy={busy} />
+      <PullToRefresh onRefresh={soft} />
       <div className="app-shell">
         <Sidebar />
         <div className="content-col">
