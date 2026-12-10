@@ -43,6 +43,57 @@ export default function TrackerBar() {
     wasOpen.current = drawer;
   }, [drawer]);
 
+  // Swipe right with your thumb (starting in the left part of the screen) to open the menu.
+  // Left alone when it would clash with something else: a text field, a sheet, a chart, or a
+  // row that scrolls sideways. The very edge is left for iOS's own "back" swipe.
+  const openRef = useRef(openDrawer);
+  openRef.current = openDrawer;
+  const drawerOpenRef = useRef(false);
+  drawerOpenRef.current = drawer;
+  useEffect(() => {
+    const narrow = window.matchMedia('(max-width: 820px)');
+    let g = null;
+    const scrollsSideways = (el) => {
+      for (let n = el; n && n !== document.body; n = n.parentElement) {
+        if (n.scrollWidth > n.clientWidth + 2) {
+          const ox = getComputedStyle(n).overflowX;
+          if (ox === 'auto' || ox === 'scroll') return true;
+        }
+      }
+      return false;
+    };
+    const onStart = (e) => {
+      g = null;
+      if (!narrow.matches || drawerOpenRef.current || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      if (t.clientX < 18 || t.clientX > 120) return; // not the left thumb zone
+      const el = e.target;
+      if (!(el instanceof Element)) return;
+      if (el.closest('input, textarea, select, .modal-overlay, .drawer-overlay, .recharts-wrapper, .csv-menu-backdrop, .data-menu-backdrop')) return;
+      if (document.querySelector('.modal-overlay, .drawer-overlay')) return;
+      if (scrollsSideways(el)) return;
+      g = { x: t.clientX, y: t.clientY };
+    };
+    const onMove = (e) => {
+      if (!g) return;
+      const t = e.touches[0];
+      const dx = t.clientX - g.x, dy = t.clientY - g.y;
+      if (Math.abs(dy) > 28 && Math.abs(dy) > Math.abs(dx)) { g = null; return; } // it's a scroll
+      if (dx > 56 && dx > Math.abs(dy) * 2) { g = null; openRef.current(); }
+    };
+    const end = () => { g = null; };
+    document.addEventListener('touchstart', onStart, { passive: true });
+    document.addEventListener('touchmove', onMove, { passive: true });
+    document.addEventListener('touchend', end, { passive: true });
+    document.addEventListener('touchcancel', end, { passive: true });
+    return () => {
+      document.removeEventListener('touchstart', onStart);
+      document.removeEventListener('touchmove', onMove);
+      document.removeEventListener('touchend', end);
+      document.removeEventListener('touchcancel', end);
+    };
+  }, []);
+
   if (!active) return null;
   const sym = currencySymbol(settings?.currency || 'GBP');
 
@@ -55,6 +106,7 @@ export default function TrackerBar() {
   function finish() { setManage(false); setView('list'); }
 
   function openDrawer() { setView('list'); setDrawer(true); }
+
 
   async function saveActive() {
     setBusy(true);
