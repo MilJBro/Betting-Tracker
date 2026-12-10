@@ -35,12 +35,38 @@ export function queueBet(body) {
   write(list);
   emit();
 }
+// Bets saved on this phone but not sent yet, shaped like the ones from the server so
+// they can sit in the list (marked _queued) until they're added for real.
+export function queuedBetsFor(trackerId) {
+  return [...read(), ...justSent]
+    .filter((q) => !trackerId || q.body.tracker_id === trackerId)
+    .map((q) => {
+      const b = q.body || {};
+      const stake = Number(b.stake) || 0;
+      const odds = Number(b.odds) || 0;
+      const payout = b.payout === '' || b.payout == null ? null : Number(b.payout);
+      return {
+        boost: 0, tags: [], legs: [], each_way: false, ...b,
+        id: 'q-' + q.id,
+        placed_at: /^\d{4}-\d{2}-\d{2}/.test(String(b.placed_at || '')) ? String(b.placed_at).slice(0, 10) : new Date(q.at).toISOString().slice(0, 10),
+        stake, odds,
+        status: b.status || 'pending',
+        payout: b.status === 'lost' ? 0 : b.status === 'won' && !b.each_way && !payout ? Number((stake * odds).toFixed(2)) : payout,
+        created_at: new Date(q.at).toISOString(),
+        _queued: true,
+        _sent: justSent.includes(q),
+      };
+    });
+}
 export function clearOutbox() { write([]); emit(); }
 
 // A fetch that never got an HTTP answer (no signal, DNS, server unreachable).
 export const isNetworkError = (err) => !!err && !err.status && !err.timeout;
 
 let flushing = false;
+// Bets just sent: kept in the list until the page has re-read the server's list, so they never blink out.
+let justSent = [];
+export function clearJustSent() { if (justSent.length) { justSent = []; emit(); } }
 // Sends queued bets one by one. `post` is the API's POST; resolves to
 // { sent, failed: [message] }. Stops quietly if we're still offline.
 export async function flushOutbox(post) {
@@ -54,6 +80,7 @@ export async function flushOutbox(post) {
       if (!item) break;
       try {
         await post('/bets', item.body);
+        justSent.push(item);
         sent += 1;
       } catch (err) {
         if (isNetworkError(err) || err?.timeout || err?.status >= 500) break; // try again later

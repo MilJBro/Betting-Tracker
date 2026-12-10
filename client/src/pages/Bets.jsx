@@ -12,7 +12,7 @@ import SettleControls from '../components/SettleControls.jsx';
 import PendingReminder from '../components/PendingReminder.jsx';
 import { settlePayout } from '../settle.js';
 import { getCached, setCached, subscribeInvalidate } from '../dataCache.js';
-import { queueBet } from '../offline.js';
+import { queueBet, queuedBetsFor, subscribeOffline, clearJustSent } from '../offline.js';
 import Spinner from '../components/Spinner.jsx';
 import Icon from '../components/Icon.jsx';
 import { formatStake, formatOdds, formatDate, amountParts, unitSizeAt } from '../format.js';
@@ -70,7 +70,11 @@ export default function Bets() {
   // Where to return when the Add-bet form is closed (set when opened from
   // another tab's "+"), so closing takes you back where you were.
   const returnToRef = useRef(null);
-  const [bets, setBets] = useState(() => getCached('bets:' + activeId)?.bets ?? []);
+  const [serverBets, setBets] = useState(() => getCached('bets:' + activeId)?.bets ?? []);
+  // Bets added while offline sit in the list (marked "Waiting to send") until they've been sent.
+  const [qTick, setQTick] = useState(0);
+  useEffect(() => subscribeOffline(() => setQTick((n) => n + 1)), []);
+  const bets = useMemo(() => [...queuedBetsFor(activeId), ...serverBets], [serverBets, activeId, qTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const [loading, setLoading] = useState(() => !getCached('bets:' + activeId));
   const [error, setError] = useState('');
   const [editing, setEditing] = useState(null);
@@ -98,7 +102,7 @@ export default function Bets() {
   const load = () =>
     api
       .get('/bets' + (activeId ? `?tracker=${activeId}` : ''))
-      .then((d) => { setBets(d.bets); setError(''); setCached('bets:' + activeId, { bets: d.bets }); })
+      .then((d) => { setBets(d.bets); setError(''); setCached('bets:' + activeId, { bets: d.bets }); clearJustSent(); })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   // Show cached bets instantly (no spinner) and refresh in the background;
@@ -308,7 +312,7 @@ export default function Bets() {
     });
   }
   async function bulkSettle(status) {
-    const targets = bets.filter((b) => selected.has(b.id) && b.status === 'pending');
+    const targets = bets.filter((b) => selected.has(b.id) && b.status === 'pending' && !b._queued);
     if (!targets.length) return;
     try {
       await Promise.all(targets.map((b) => api.put(`/bets/${b.id}`, { ...b, status, payout: settlePayout(b, status) })));
@@ -343,7 +347,9 @@ export default function Bets() {
     // your saved bets (see BetForm), so there's nothing extra to remember here.
   }
 
+  const waiting = () => toast('That bet is still waiting to send. You can change it once you’re back online.');
   async function remove(id) {
+    if (String(id).startsWith('q-')) return waiting();
     if (!confirm('Delete this bet?')) return;
     try {
       await api.del(`/bets/${id}`);
@@ -357,6 +363,7 @@ export default function Bets() {
   // Quick-settle a pending bet without opening the form. The payout is worked
   // out client-side (settlePayout) so each-way returns are correct.
   async function settle(bet, status) {
+    if (bet._queued) return waiting();
     try {
       await api.put(`/bets/${bet.id}`, { ...bet, status, payout: settlePayout(bet, status) });
       await load();
@@ -368,7 +375,7 @@ export default function Bets() {
   }
 
   function openNew() { setEditing(null); setPrefill(null); setShowForm(true); }
-  function openEdit(b) { setEditing(b); setPrefill(null); setShowForm(true); }
+  function openEdit(b) { if (b._queued) return waiting(); setEditing(b); setPrefill(null); setShowForm(true); }
 
   const isPro = !!ent?.pro;
   const slug = (s) => (s || 'bets').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'bets';
@@ -379,7 +386,7 @@ export default function Bets() {
     if (!isPro) { toast('Exporting to CSV is a Pro feature', 'info'); navigate('/account'); return; }
     if (!bets.length) { toast('No bets to export yet'); return; }
     const date = new Date().toISOString().slice(0, 10);
-    downloadCsv(`${slug(active?.name)}-${date}.csv`, betsToCsv(bets));
+    downloadCsv(`${slug(active?.name)}-${date}.csv`, betsToCsv(bets.filter((b) => !b._queued)));
     toast(`Exported ${bets.length} bet${bets.length !== 1 ? 's' : ''}`, 'success');
   }
 
@@ -437,7 +444,7 @@ export default function Bets() {
         {col('sport') && <td>{b.sport || '—'}</td>}
         {col('selection') && (
           <td>
-            <div style={{ fontWeight: 600 }}>{b.selection || b.event || '—'}</div>
+            <div style={{ fontWeight: 600 }}>{b.selection || b.event || '—'}{b._queued && <span className="muted" style={{ fontWeight: 700, fontSize: 11.5 }}> · {b._sent ? 'Just added' : 'Waiting to send'}</span>}</div>
             {b.event && b.selection && <div className="muted" style={{ fontSize: 12 }}>{b.event}</div>}
           </td>
         )}
@@ -470,6 +477,7 @@ export default function Bets() {
     // Accumulators have no single event, so name them by their selections.
     const title = (b.event && b.event.trim()) || (isMulti && b.selection) || (col('sport') && b.sport) || b.bet_type || 'Bet';
     const meta = [
+      b._queued ? (b._sent ? 'Just added' : 'Waiting to send') : null,
       col('sport') && b.sport && b.sport !== title ? b.sport : null,
       isMulti ? b.bet_type : null,
       col('bookmaker') && b.bookmaker ? b.bookmaker : null,
@@ -517,7 +525,7 @@ export default function Bets() {
             )}
           </span>
         </button>
-        {b.status === 'pending' && !selectMode && (
+        {b.status === 'pending' && !selectMode && !b._queued && (
           <div className="bet2-settle">
             <SettleControls bet={b} onSettle={(s) => settle(b, s)} />
           </div>
