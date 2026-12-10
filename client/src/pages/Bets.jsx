@@ -12,6 +12,7 @@ import SettleControls from '../components/SettleControls.jsx';
 import PendingReminder from '../components/PendingReminder.jsx';
 import { settlePayout } from '../settle.js';
 import { getCached, setCached, subscribeInvalidate } from '../dataCache.js';
+import { NEED_TRACKER_MSG, promptNewTracker } from '../needTracker.js';
 import { queueBet, queuedBetsFor, subscribeOffline, clearJustSent } from '../offline.js';
 import Spinner from '../components/Spinner.jsx';
 import Icon from '../components/Icon.jsx';
@@ -60,7 +61,7 @@ const SORTS = [
 
 export default function Bets() {
   const { settings, update: updateSettings } = useSettings();
-  const { activeId, active } = useTracker();
+  const { activeId, active, hasTracker } = useTracker();
   const { ent } = usePlan();
   const toast = useToast();
   const { maybeSuggestScan } = useAddBet();
@@ -123,7 +124,8 @@ export default function Bets() {
   useEffect(() => {
     if (params.get('new')) {
       setEditing(null);
-      setShowForm(true);
+      if (hasTracker) setShowForm(true);
+      else { toast(NEED_TRACKER_MSG, 'info'); promptNewTracker(); }
       returnToRef.current = location.state?.returnTo || null;
       params.delete('new');
       setParams(params, { replace: true });
@@ -374,7 +376,10 @@ export default function Bets() {
     }
   }
 
-  function openNew() { setEditing(null); setPrefill(null); setShowForm(true); }
+  function openNew() {
+    if (!hasTracker) { toast(NEED_TRACKER_MSG, 'info'); promptNewTracker(); return; }
+    setEditing(null); setPrefill(null); setShowForm(true);
+  }
   function openEdit(b) { if (b._queued) return waiting(); setEditing(b); setPrefill(null); setShowForm(true); }
 
   const isPro = !!ent?.pro;

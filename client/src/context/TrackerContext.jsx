@@ -54,9 +54,12 @@ export function TrackerProvider({ children }) {
   }, [load]);
 
   const active = trackers.find((t) => t.id === activeId) || trackers[0] || null;
+  // True until the list has loaded, so nothing is blocked while we're still finding out. After you delete
+  // your last tracker only a hidden stand-in remains, and that doesn't count.
+  const hasTracker = loading || trackers.length === 0 || trackers.some((t) => !t.placeholder);
 
   return (
-    <TrackerContext.Provider value={{ trackers, pro, active, activeId: active?.id || null, loading, refresh: load, switchTo, create, update, remove }}>
+    <TrackerContext.Provider value={{ trackers, pro, hasTracker, active, activeId: active?.id || null, loading, refresh: load, switchTo, create, update, remove }}>
       {children}
     </TrackerContext.Provider>
   );
