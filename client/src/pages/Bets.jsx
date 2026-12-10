@@ -512,7 +512,7 @@ export default function Bets() {
       col('odds') && Number(b.odds) > 0 ? `@ ${formatOdds(b.odds, oddsFormat)}` : null,
     ].filter(Boolean).join(' ');
     return (
-      <SwipeDelete key={b.id} radius={12} disabled={selectMode || !!b._queued} onDelete={() => setDelBet(b)} label="Delete bet">
+      <SwipeDelete key={b.id} radius={12} disabled={selectMode || !!b._queued} onDelete={() => setDelBet(b)} onSettle={b.status === 'pending' ? (st) => settle(b, st) : undefined} label="Delete bet">
       <div className={`bet2 s-${b.status}` + (selected.has(b.id) ? ' sel' : '')}>
         <button
           type="button"

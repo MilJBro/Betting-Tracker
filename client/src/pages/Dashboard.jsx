@@ -539,7 +539,7 @@ export default function Dashboard() {
               const title = b.event || b.selection || b.sport || 'Bet';
               const sub = b.event ? (b.selection || b.bet_type || b.sport) : (b.bet_type || b.sport || '');
               return (
-                <SwipeDelete key={b.id} solid onDelete={() => setDelBet(b)} label="Delete bet">
+                <SwipeDelete key={b.id} solid onDelete={() => setDelBet(b)} onSettle={b.status === 'pending' ? (st) => settle(b, st) : undefined} label="Delete bet">
                 <button type="button" className="act-row" onClick={() => setPreview(b)}>
                   <span className="act-ic">{(b.sport || '?').slice(0, 1).toUpperCase()}</span>
                   <span className="act-mid">
@@ -573,7 +573,7 @@ export default function Dashboard() {
           </div>
           <div className="stack">
             {pending.slice(0, 6).map((b) => (
-              <SwipeDelete key={b.id} solid onDelete={() => setDelBet(b)} label="Delete bet">
+              <SwipeDelete key={b.id} solid onDelete={() => setDelBet(b)} onSettle={(st) => settle(b, st)} label="Delete bet">
               <div className="row spread" style={{ flexWrap: 'wrap', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 10 }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 600 }}>{b.selection || b.event || b.sport || 'Bet'}</div>
