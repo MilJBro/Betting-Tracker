@@ -75,7 +75,19 @@ export function reconcile(bets, text) {
       }
     });
   }
-  return { bets: out, ambiguous };
+
+  // A sanity check on the pairing: tipsters usually stake LESS on longer prices. If a higher price has
+  // been given a bigger unit size than a shorter one, the units may have gone to the wrong bets (or the
+  // pictures were sent in a different order), so a person should look before it's added.
+  let oddsOrder = false;
+  const priced = out.filter((b) => b.odds > 1 && b.stake_units > 0);
+  for (let i = 0; i < priced.length && !oddsOrder; i++) {
+    for (let j = i + 1; j < priced.length; j++) {
+      const a = priced[i], c = priced[j];
+      if ((a.odds - c.odds) * (a.stake_units - c.stake_units) > 0) { oddsOrder = true; break; }
+    }
+  }
+  return { bets: out, ambiguous, oddsOrder };
 }
 
 // A post that is about a bet already settled ("WINNER ✅", "+1.1u", "smashed it") rather than a new tip.

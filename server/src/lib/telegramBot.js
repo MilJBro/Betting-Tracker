@@ -181,7 +181,7 @@ async function handleTip(link, msg, source = null) {
     await say(chat, e.message || 'I couldn’t read that. Try again in a moment.');
     return false;
   }
-  const { bets, skipped, unsure } = out;
+  const { bets, skipped, unsure, oddsOrder } = out;
   // Things that aren't tips to follow are said so, not silently dropped.
   for (const sk of skipped) {
     const what = sk.selection ? `“${sk.selection.length > 60 ? `${sk.selection.slice(0, 57)}…` : sk.selection}”` : 'That';
@@ -199,7 +199,11 @@ async function handleTip(link, msg, source = null) {
   const wantsAuto = !!db.prepare('SELECT auto_add FROM telegram_links WHERE user_id = ?').get(link.user_id)?.auto_add;
   // If the reader wasn't sure, a person checks first even when automatic adding is on.
   const auto = wantsAuto && !unsure;
-  if (wantsAuto && unsure) await say(chat, 'I’m not completely sure I read that one right, so please check it before I add it.');
+  if (wantsAuto && unsure) {
+    await say(chat, oddsOrder
+      ? 'The unit sizes look the wrong way round for the prices (longer prices usually get smaller stakes), so please check each one before I add it.'
+      : 'I’m not completely sure I read that one right, so please check it before I add it.');
+  }
   if (bets.length > 1) await say(chat, auto
     ? `I found ${bets.length} separate bets in that.`
     : `I found ${bets.length} separate bets in that. I'll ask about each one.`);

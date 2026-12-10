@@ -27,7 +27,7 @@ async function readAlbum(images) {
 //   3. results, system bets and lay bets are set aside, not tracked.
 export async function readTips({ images = [], text = '' }) {
   const out = images.length > 1 ? await readAlbum(images) : await readBet({ images, text, many: true });
-  const { bets: fixed, ambiguous } = reconcile(out.bets || [], text);
+  const { bets: fixed, ambiguous, oddsOrder } = reconcile(out.bets || [], text);
   const bets = [];
   const skipped = [];
   for (const b of fixed) {
@@ -38,6 +38,6 @@ export async function readTips({ images = [], text = '' }) {
   // Nothing to add and nothing flagged, but the post reads like a result: say so, rather than "no bet found".
   if (!bets.length && !skipped.length && looksLikeResult(text)) skipped.push({ reason: 'result', selection: '' });
   const confidence = out.confidence;
-  const unsure = ambiguous || (confidence != null && confidence < MIN_CONFIDENCE);
-  return { bets, skipped, confidence, unsure, ambiguous };
+  const unsure = ambiguous || oddsOrder || (confidence != null && confidence < MIN_CONFIDENCE);
+  return { bets, skipped, confidence, unsure, ambiguous, oddsOrder };
 }
