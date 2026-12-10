@@ -119,7 +119,8 @@ function AppBody() {
     invalidateData();
     try { await refreshTrackers(); } catch { /* the page's own loading will show any problem */ }
     setRk((k) => k + 1);
-    setTimeout(() => setBusy(false), 700);
+    // The page now shows its own loading spinner, so hand over to it: one spinner on screen, not two.
+    setBusy(false);
   }, [refreshTrackers]);
   useEffect(() => onRefreshRequest(soft), [soft]);
 
