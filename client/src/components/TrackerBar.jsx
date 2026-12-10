@@ -29,19 +29,22 @@ export default function TrackerBar() {
   const wasOpen = useRef(false);
   const overlayRef = useRef(null);
   const closingRef = useRef(false);
+  const keyClose = useRef(false);
   const drag = useRef(null);
 
   // Esc closes the menu; focus moves into it on open and back to the menu
   // button on close, so keyboard and screen-reader users aren't left stranded.
   useEffect(() => {
     if (!drawer) return undefined;
-    const onKey = (e) => { if (e.key === 'Escape') closeDrawer(); };
+    const onKey = (e) => { if (e.key === 'Escape') { keyClose.current = true; closeDrawer(); } };
     window.addEventListener('keydown', onKey);
     drawerRef.current?.focus({ preventScroll: true }); // into the panel, with no ring on any one button
     return () => window.removeEventListener('keydown', onKey);
   }, [drawer, view]);
   useEffect(() => {
-    if (wasOpen.current && !drawer) menuBtn.current?.focus({ preventScroll: true });
+    // Only hand focus back to the button after a keyboard close; after a touch it would leave a ring on it.
+    if (wasOpen.current && !drawer && keyClose.current) menuBtn.current?.focus({ preventScroll: true });
+    if (!drawer) keyClose.current = false;
     wasOpen.current = drawer;
   }, [drawer]);
 
