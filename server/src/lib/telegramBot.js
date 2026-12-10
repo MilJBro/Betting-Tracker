@@ -151,16 +151,24 @@ async function handleTip(link, msg, source = null) {
   }
   const text = msg.text || msg.caption || '';
   const images = [];
-  const fileId = msg.photo?.length ? msg.photo[msg.photo.length - 1].file_id
-    : /^image\/(jpeg|png|webp|gif)$/.test(msg.document?.mime_type || '') ? msg.document.file_id : null;
-  if (fileId) {
-    try {
-      const f = await downloadFile(fileId);
-      images.push({ data: f.data, media: f.media });
-    } catch {
+  // One picture, or several from an album (see the album buffering below), in the order they were sent.
+  const fileIds = msg._fileIds || [msg.photo?.length ? msg.photo[msg.photo.length - 1].file_id
+    : /^image\/(jpeg|png|webp|gif)$/.test(msg.document?.mime_type || '') ? msg.document.file_id : null].filter(Boolean);
+  let unopened = 0;
+  for (const fileId of fileIds.slice(0, 6)) {
+    let f = null;
+    for (let attempt = 0; attempt < 2 && !f; attempt++) {
+      try { f = await downloadFile(fileId); } catch { /* try once more */ }
+    }
+    if (f) images.push({ data: f.data, media: f.media }); else unopened++;
+  }
+  if (unopened) {
+    if (!images.length) {
       await say(chat, 'I couldn’t open that image. Try sending it again, or paste the tip as text.');
       return false;
     }
+    // Some opened, some didn't: the order no longer lines up with the caption, so say so.
+    await say(chat, `I couldn’t open ${unopened === 1 ? 'one of the images' : `${unopened} of the images`}, so please check what I add.`);
   }
   if (!images.length && text.trim().length < 3) {
     await say(chat, 'Send me a tip as text, or a screenshot of the bet.');
@@ -396,7 +404,30 @@ export async function handleUpdate(update) {
   if (m) { await command(m[1].toLowerCase(), (m[3] || '').trim(), msg, link); return; }
   if (!link) { await command('/help', '', msg, null); return; }
   if (text && await handleAnswer(link, msg)) return;
+  if (msg.media_group_id && (msg.photo?.length || msg.document)) { bufferAlbum(link, msg); return; }
   await handleTip(link, msg);
+}
+
+// An album (several pictures sent together) reaches us as one message per picture, all sharing a
+// media_group_id, with the caption on just one of them. Gather them, then read the lot as ONE post.
+const albums = new Map(); // 'chat:group' -> { msgs, timer }
+export const ALBUM_WAIT_MS = Number(process.env.TELEGRAM_ALBUM_WAIT_MS) || 1500;
+function bufferAlbum(link, msg) {
+  const key = `${msg.chat.id}:${msg.media_group_id}`;
+  const a = albums.get(key) || { msgs: [], timer: null };
+  a.msgs.push(msg);
+  clearTimeout(a.timer);
+  a.timer = setTimeout(() => {
+    albums.delete(key);
+    const msgs = a.msgs.slice().sort((x, y) => x.message_id - y.message_id); // the order they were sent
+    const first = msgs[0];
+    const caption = msgs.map((x) => x.caption || '').find((c) => c.trim()) || '';
+    const fileIds = msgs.map((x) => (x.photo?.length ? x.photo[x.photo.length - 1].file_id
+      : /^image\/(jpeg|png|webp|gif)$/.test(x.document?.mime_type || '') ? x.document.file_id : null)).filter(Boolean);
+    handleTip(link, { ...first, caption, text: undefined, _fileIds: fileIds })
+      .catch((e) => console.error('[telegram] album failed:', e));
+  }, ALBUM_WAIT_MS);
+  albums.set(key, a);
 }
 
 // ---- settle reminders ----------------------------------------------------------------------

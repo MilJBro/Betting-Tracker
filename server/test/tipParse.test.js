@@ -83,3 +83,7 @@ test('posts that read like results are recognised', () => {
   assert.equal(looksLikeResult('Good morning lads, big day of football today!'), false);
   assert.equal(looksLikeResult('Arsenal to win @ 2.1 1u'), false);
 });
+test('four bets from a post with three unit sizes is flagged, even if each bet got a size that appears in the post', () => {
+  const r = reconcile([bet({ stake_units: 1 }), bet({ stake_units: 0.25 }), bet({ stake_units: 0.1 }), bet({ stake_units: 0.1 })], '1u\n0.25u\n0.1u');
+  assert.equal(r.ambiguous, true);
+});

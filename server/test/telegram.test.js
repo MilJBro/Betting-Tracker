@@ -30,12 +30,27 @@ before(async () => {
     req.on('data', (c) => (body += c));
     req.on('end', () => {
       const send = (o) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(o)); };
-      if (req.url.startsWith('/file/')) { res.setHeader('content-type', 'image/jpeg'); return res.end(Buffer.from('fakejpeg')); }
+      if (req.url.startsWith('/file/')) { res.setHeader('content-type', 'image/jpeg'); return res.end(Buffer.from('IMG:' + req.url)); }
       if (req.url.startsWith('/v1/messages')) {
         const j = JSON.parse(body || '{}');
         const parts = j.messages?.[0]?.content || [];
         const text = parts.filter((p) => p.type === 'text').map((p) => p.text).join(' ');
         aiSeen.push({ text, images: parts.filter((p) => p.type === 'image').length });
+        // An album picture: answer with the bet that picture shows (the fake file bytes name the picture).
+        const img = parts.find((p) => p.type === 'image');
+        const which = img ? (Buffer.from(img.source.data, 'base64').toString().match(/alb(\d)/) || [])[1] : null;
+        if (which) {
+          const slips = {
+            1: { selection: 'Luca Williams-Barnett Player 2+ Fouls Won / James Maddison Player 2+ Fouls Won', bet_type: 'Accumulator', odds: 2.59,
+              parts: [{ type: 'single', odds: 0, event: 'Tottenham v Arsenal', sport: 'Football', selections: ['Luca Williams-Barnett Player 2+ Fouls Won'] }, { type: 'single', odds: 0, event: 'Tottenham v Arsenal', sport: 'Football', selections: ['James Maddison Player 2+ Fouls Won'] }] },
+            2: { selection: 'James Maddison: 3+ Fouls Won / Luca Williams-Barnet: 3+ Fouls Won / Both Teams to Receive 2+ Cards', bet_type: 'Bet builder', odds: 10.25,
+              parts: [{ type: 'builder', odds: 10.25, event: 'Tottenham v Arsenal', sport: 'Football', selections: ['James Maddison: 3+ Fouls Won', 'Luca Williams-Barnet: 3+ Fouls Won', 'Both Teams to Receive 2+ Cards'] }] },
+            3: { selection: 'James Maddison: 4+ Fouls Won / Luca Williams-Barnet: 4+ Fouls Won / Tottenham Over 2 Cards / Arsenal Over 2 Cards', bet_type: 'Bet builder', odds: 0,
+              parts: [{ type: 'builder', odds: 0, event: 'Tottenham v Arsenal', sport: 'Football', selections: ['James Maddison: 4+ Fouls Won', 'Luca Williams-Barnet: 4+ Fouls Won', 'Tottenham Over 2 Cards', 'Arsenal Over 2 Cards'] }] },
+          };
+          const one = { event: 'Tottenham v Arsenal', sport: 'Football', stake: 0, status: 'pending', ...slips[which] };
+          return send({ id: 'msg_a', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'text', text: JSON.stringify({ bets: [one], confidence: 0.9 }) }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } });
+        }
         if (/multi/i.test(text)) {
           const one = (sel, units) => ({ selection: sel, event: 'Barcelona v Man City', sport: 'Football', bet_type: 'Single', parts: [{ type: 'single', odds: 0, event: 'Barcelona v Man City', sport: 'Football', selections: [sel] }], odds: 0, stake: 0, stake_units: units });
           return send({ id: 'msg_m', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'text', text: JSON.stringify({ bets: [one('Haaland To Score in 90mins', 1.5), one('Haaland To Score a Brace', 0.25), one('Haaland Hat Trick', 0.1)], confidence: 0.9 }) }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } });
@@ -50,7 +65,7 @@ before(async () => {
       calls.push({ method, ...payload });
       if (method === 'getMe') return send({ ok: true, result: { username: 'BetbooksTestBot' } });
       if (method === 'sendMessage') { const id = ++msgId; calls[calls.length - 1].id = id; return send({ ok: true, result: { message_id: id } }); }
-      if (method === 'getFile') return send({ ok: true, result: { file_path: 'photos/a.jpg', file_size: 8 } });
+      if (method === 'getFile') return send({ ok: true, result: { file_path: `photos/${payload.file_id}.jpg`, file_size: 8 } });
       send({ ok: true, result: true });
     });
   });
@@ -389,4 +404,30 @@ test('automatic adding with nothing to size the stake by asks for it, then adds 
   const added = await waitFor(() => calls.slice(from).find((c) => c.chat_id === '695' && /Added to Betbooks/.test(c.text || '') && /£12\.00/.test(c.text)));
   assert.ok(added); assert.ok(added.reply_markup.inline_keyboard[0][0].callback_data.startsWith('u:'));
   assert.equal((await call('/api/bets', { token: u.token })).j.bets[0].stake, 12);
+});
+
+test('an album of three slips is three bets, one per picture, with the caption units in the order sent', async () => {
+  const u = await linked('albumist', 780, { defaults: { stake: 10 } }, true);
+  const from = calls.length;
+  // Telegram sends one message per picture; the caption rides on one of them. Order sent: big, small left, small right.
+  const photo = (id, mid, extra = {}) => msg(780, { message_id: mid, media_group_id: 'grp1', photo: [{ file_id: id }], ...extra });
+  await hook(photo('alb1', 41));
+  await hook(photo('alb3', 43, { caption: '1u\n0.25u\n0.1u' }));
+  await hook(photo('alb2', 42)); // arrives out of order: message ids put it back
+  const added = await waitFor(async () => { const b = (await call('/api/bets', { token: u.token })).j.bets; return b.length >= 3 ? b : null; }, 6000)
+    ?? await (async () => { for (let i = 0; i < 80; i++) { const b = (await call('/api/bets', { token: u.token })).j.bets; if (b.length >= 3) return b; await new Promise((r) => setTimeout(r, 60)); } return (await call('/api/bets', { token: u.token })).j.bets; })();
+  assert.equal(added.length, 3, 'three pictures, three bets, not four');
+  const by = (re) => added.find((b) => re.test(b.selection));
+  const double = by(/Luca Williams-Barnett Player 2\+/), b2 = by(/3\+ Fouls/), b3 = by(/4\+ Fouls/);
+  assert.ok(double && b2 && b3, 'each picture became one bet, none split into its legs');
+  assert.equal(double.odds, 2.59);
+  assert.equal(b2.odds, 10.25);
+  // 1u, 0.25u, 0.1u go to the first, second and third picture. (Unit size is £10 here.)
+  assert.equal(double.stake, 10);
+  assert.equal(b2.stake, 2.5);
+  assert.equal(b3.stake, 1);
+  // The AI was asked about each picture on its own, not told they were one slip.
+  const asked = aiSeen.slice(-3);
+  assert.ok(asked.every((x) => x.images === 1), 'one picture per read');
+  void from;
 });
