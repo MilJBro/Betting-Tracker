@@ -4,6 +4,7 @@ import { db } from '../lib/db.js';
 import { requireAuth } from '../lib/auth.js';
 import { isPro, requirePro } from '../lib/plan.js';
 import { resolveTrackerId, getTracker } from '../lib/trackers.js';
+import { multiTypeFor } from '../lib/betTypes.js';
 import { computeStats, computeAnalytics } from '../lib/stats.js';
 import { loadStaking, withUnits } from '../lib/units.js';
 
@@ -52,7 +53,7 @@ function sanitise(body) {
   const status = STATUSES.includes(body.status) ? body.status : 'pending';
 
   // Multi-selection bets carry their picks in `legs`.
-  //  · Accumulator: selections from different games — combined odds are the
+  //  · Double / Treble / Accumulator (2, 3, or 4+ selections from different games) — combined odds are the
   //    product of each leg's odds.
   //  · Bet builder: selections within the SAME game, priced by the bookmaker as
   //    one combined price, so we keep the odds the user entered.
@@ -68,7 +69,7 @@ function sanitise(body) {
     // the combined price keeps that price (multiplying unpriced legs would turn it into 1.00).
     if (legs.every((l) => l.odds > 1) || !(odds > 1)) odds = Number(legs.reduce((p, l) => p * (l.odds || 1), 1).toFixed(3));
     if (!selection) selection = legs.map((l) => l.selection).filter(Boolean).join(' / ');
-    bet_type = 'Accumulator';
+    bet_type = multiTypeFor(legs.length);
   } else if (isBuilder) {
     // Odds stay as the single combined price the user entered.
     if (!selection) selection = legs.map((l) => l.selection).filter(Boolean).join(' / ');

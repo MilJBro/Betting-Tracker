@@ -11,6 +11,7 @@ import { usePlan } from '../usePlan.js';
 import { scanBetSlip } from '../scan.js';
 import { getCached, invalidateData } from '../dataCache.js';
 import { queueBet } from '../offline.js';
+import { isAccaType, multiTypeFor } from '../betTypes.js';
 import { NEED_TRACKER_MSG, promptNewTracker } from '../needTracker.js';
 import Icon from '../components/Icon.jsx';
 import { shouldShowScanTip, recordScanTipShown, hideScanTipForever, recordScanUsed } from '../scanTip.js';
@@ -71,11 +72,11 @@ export function AddBetProvider({ children }) {
     // fill — the Return recalculates from their stake, boost included.
     clean.stake = '';
     clean.payout = '';
-    // Normalise the various names for a multiple to the app's "Accumulator".
-    if (['Double', 'Treble', 'Fourfold', 'Fivefold', 'Multiple', 'Acca'].includes(clean.bet_type)) {
+    // Other names for a multiple (Fourfold, Acca...) become "Accumulator"; Double and Treble are types of their own.
+    if (['Fourfold', 'Fivefold', 'Multiple', 'Acca'].includes(clean.bet_type)) {
       clean.bet_type = 'Accumulator';
     }
-    const isMulti = clean.bet_type === 'Accumulator' || clean.bet_type === 'Bet builder';
+    const isMulti = isAccaType(clean.bet_type) || clean.bet_type === 'Bet builder';
 
     // Prefer the model's per-leg breakdown; otherwise recover legs from the
     // joined selection ("A / B / C") the scanner produces for multiples.
@@ -96,13 +97,14 @@ export function AddBetProvider({ children }) {
       // the combined price, park it on the first leg so the product still
       // equals the shown odds and nothing is lost when saved.
       if (
-        clean.bet_type === 'Accumulator' &&
+        isAccaType(clean.bet_type) &&
         Number(clean.odds) > 1 &&
         !legs.some((l) => l.odds > 1)
       ) {
         legs = legs.map((l, i) => (i === 0 ? { ...l, odds: Number(clean.odds) } : l));
       }
       clean.legs = legs;
+      if (isAccaType(clean.bet_type)) clean.bet_type = multiTypeFor(legs.length); // Double, Treble or Accumulator
     } else {
       // Not enough to build a multiple — fall back to a single so the odds and
       // selection stay put rather than opening an empty multi-leg form.

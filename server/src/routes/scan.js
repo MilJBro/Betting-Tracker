@@ -4,6 +4,7 @@ import { requireAuth } from '../lib/auth.js';
 import { db } from '../lib/db.js';
 import { config } from '../lib/config.js';
 import { isOutOfCredit, notifyOutOfCredit } from '../lib/aiAlert.js';
+import { multiTypeFor, isMultiEventType } from '../lib/betTypes.js';
 import { canScan, recordScan, entitlements } from '../lib/plan.js';
 
 const router = Router();
@@ -57,10 +58,11 @@ Only call it a bet builder when every selection belongs to the same single match
   Rugby, Darts, Snooker, American Football, Baseball, Ice Hockey, Motorsport, Esports.
   For any other sport write its common English name. "" if unknown.
 - bet_type (string): the KIND of bet, by the key rule above. Use exactly one of: "Single",
+  "Double" (two selections from DIFFERENT matches), "Treble" (three from different matches),
+  "Accumulator" (FOUR OR MORE selections from different matches — Fourfold, Fivefold etc.), or
   "Bet builder" (selections within ONE match — also called Same Game Multi, BetBuilder,
-  #YourOdds), "Accumulator" (parts across DIFFERENT matches — includes Double, Treble,
-  Fourfold etc., and an accumulator whose parts are themselves bet builders).
-  "" only if you genuinely cannot tell.
+  #YourOdds). The count decides: two parts is a Double, three a Treble, four or more an Accumulator
+  (a part that is itself a bet builder counts as one part). "" only if you genuinely cannot tell.
 - parts (array): the PRICED parts of the slip, top to bottom. This is how the slip is
   structured and what the total odds are made from. One object per part:
   { "type": "single" | "builder", "odds": number, "event": string, "sport": string, "selections": [string] }
@@ -214,7 +216,7 @@ function fromParts(parsed, stake, payout, boostPct) {
   // One sport if every part agrees; otherwise it's a mixed-sport accumulator.
   const sports = [...new Set(parts.map((p) => p.sport).filter(Boolean))];
   return {
-    bet_type: 'Accumulator',
+    bet_type: multiTypeFor(legs.length),
     event: '',
     sport: sports.length > 1 ? 'Multi-sport' : sports[0] || '',
     selection: legs.map((l) => l.selection).join(' / '),
@@ -239,17 +241,19 @@ export function normalizeBet(parsed) {
   // for selections in one match, so selections that each carry their own price
   // are separate matches multiplied together: an accumulator.
   let betType = built ? built.bet_type : String(parsed.bet_type || '').trim();
+  if (!built && isMultiEventType(betType) && legs.length >= 2) betType = multiTypeFor(legs.length);
+  if (!built && betType === 'Acca') betType = legs.length >= 2 ? multiTypeFor(legs.length) : 'Accumulator';
   // Each-way only applies to a single selection; keep the terms the slip shows.
   const isSingle = betType === 'Single' || (!betType && legs.length < 2);
   const eachWay = isSingle && (parsed.each_way === true || parsed.each_way === 'true');
   const ewFraction = eachWay ? String(parsed.ew_fraction || '').trim().replace(/\s+/g, '') : '';
   const ewPlaces = eachWay ? Math.max(0, Math.round(coerceNumber(parsed.ew_places))) : 0;
-  if (!built && /builder/i.test(betType) && legs.filter((l) => l.odds > 1).length >= 2) betType = 'Accumulator';
+  if (!built && /builder/i.test(betType) && legs.filter((l) => l.odds > 1).length >= 2) betType = multiTypeFor(legs.length);
   return {
     selection: built ? built.selection : String(parsed.selection || '').trim(),
     // An accumulator spans several matches, so it has no single event.
     event: built
-      ? (built.event || (built.bet_type === 'Accumulator' ? '' : normalizeEvent(parsed.event)))
+      ? (built.event || (isMultiEventType(built.bet_type) ? '' : normalizeEvent(parsed.event)))
       : normalizeEvent(parsed.event),
     sport: (built && built.sport) || canonicalSport(parsed.sport),
     bet_type: betType,
@@ -299,8 +303,9 @@ THIS IS A TIPSTER POST. It may contain ONE bet, SEVERAL SEPARATE bets, or NO bet
   after a price means each-way (set "each_way": true). Two runners joined by "&" on one line ("Ninja D'Aubrelle 4/1 &
   Katarakt 7/1 EW") are TWO bets, each with its own price; an EW marker belongs to the runner whose price it follows. A tip needs only a selection: a missing stake or unit size
   never makes it "no bet".
-- "Double", "Treble", "Fourfold", "Acca" or "Accumulator" in the post means an ACCUMULATOR: selections from DIFFERENT matches
-  that share one price. A bet builder is only for selections from ONE match. Never call a double across two teams a bet builder.
+- "Double", "Treble", "Fourfold", "Acca" or "Accumulator" in the post means selections from DIFFERENT matches that share one
+  price: two is a Double, three a Treble, four or more an Accumulator. A bet builder is only for selections from ONE match.
+  Never call a double across two teams a bet builder.
 - A slip with a "Stake" box beside each selection, each selection with its own price, is several SINGLE bets
   waiting to be placed, not one bet builder, even when the slip is built from one match.
 - ONE BET: selections that share ONE combined price and ONE stake (an accumulator, double, treble, a priced

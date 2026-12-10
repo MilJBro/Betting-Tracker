@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom';
+import { isAccaType } from '../betTypes.js';
 import { formatStake, formatOdds, formatDate } from '../format.js';
 
 // Read-only look at a bet — opened by tapping a bet in the list — so the full
@@ -7,7 +8,7 @@ import { formatStake, formatOdds, formatDate } from '../format.js';
 export default function BetPreview({ bet, currency, staking, oddsFormat = 'decimal', profit, onEdit, onDelete, onClose }) {
   if (!bet) return null;
   const legs = Array.isArray(bet.legs) ? bet.legs : [];
-  const isMulti = bet.bet_type === 'Accumulator' || bet.bet_type === 'Bet builder';
+  const isMulti = isAccaType(bet.bet_type) || bet.bet_type === 'Bet builder';
   const showLegs = isMulti && legs.length > 0;
 
   const Row = ({ label, value }) =>
@@ -33,7 +34,7 @@ export default function BetPreview({ bet, currency, staking, oddsFormat = 'decim
               {legs.map((l, i) => (
                 <div key={i} className="row spread" style={{ gap: 10, borderBottom: i < legs.length - 1 ? '1px solid var(--border)' : 'none', paddingBottom: i < legs.length - 1 ? 6 : 0 }}>
                   <span style={{ fontWeight: 600 }}>{l.selection}</span>
-                  {bet.bet_type === 'Accumulator' && Number(l.odds) > 0 && (
+                  {isAccaType(bet.bet_type) && Number(l.odds) > 0 && (
                     <span className="muted" style={{ whiteSpace: 'nowrap' }}>{formatOdds(l.odds, oddsFormat)}</span>
                   )}
                 </div>

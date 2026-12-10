@@ -76,7 +76,7 @@ const horse = {
     },
   ],
   acca: [
-    (r, h) => { const a = pick(r, [2.5, 3, 4, 5.5, 6]), b = pick(r, [2, 3.5, 4, 5]); const u = pick(r, UNITS); return { name: 'horse: double of two horses', text: `Double: ${h[0]} & ${h[1]} @ ${r2(a * b)} ${unitText(r, u)}`, bets: [{ sel: word(h[0]), odds: r2(a * b), units: u, type: 'Accumulator' }] }; },
+    (r, h) => { const a = pick(r, [2.5, 3, 4, 5.5, 6]), b = pick(r, [2, 3.5, 4, 5]); const u = pick(r, UNITS); return { name: 'horse: double of two horses', text: `Double: ${h[0]} & ${h[1]} @ ${r2(a * b)} ${unitText(r, u)}`, bets: [{ sel: word(h[0]), odds: r2(a * b), units: u, type: 'Double' }] }; },
   ],
 };
 
@@ -93,8 +93,8 @@ const football = {
     (r) => { const pl = pick(r, PLAYERS); const d = pick(r, DECS); const u = pick(r, UNITS); return { name: 'football: player to be carded, no event', text: `${pl} to be shown a card ${d} ${unitText(r, u)}`, bets: [{ sel: word(pl), odds: d, units: u }] }; },
   ],
   acca: [
-    (r) => { const t = shuffle(r, TEAMS).slice(0, 2).map((x) => x[0]); const [a, b] = [pick(r, DECS), pick(r, DECS)]; const u = pick(r, UNITS); return { name: 'football: double, combined price', text: `Double: ${t[0]} to win & ${t[1]} to win @ ${r2(a * b)} ${unitText(r, u)}`, bets: [{ sel: word(t[0]), odds: r2(a * b), units: u, type: 'Accumulator' }] }; },
-    (r) => { const t = shuffle(r, TEAMS).slice(0, 3).map((x) => x[0]); const ds = [2, 1.5, 2.5].map((x) => x); const u = pick(r, UNITS); const tot = r2(ds[0] * ds[1] * ds[2]); return { name: 'football: treble, legs listed', text: `Treble: ${t.join(', ')} all to win @ ${tot} ${unitText(r, u)}`, bets: [{ sel: word(t[0]), odds: tot, units: u, type: 'Accumulator' }] }; },
+    (r) => { const t = shuffle(r, TEAMS).slice(0, 2).map((x) => x[0]); const [a, b] = [pick(r, DECS), pick(r, DECS)]; const u = pick(r, UNITS); return { name: 'football: double, two different matches', text: `Double: ${t[0]} to win & ${t[1]} to win @ ${r2(a * b)} ${unitText(r, u)}`, bets: [{ sel: word(t[0]), odds: r2(a * b), units: u, type: 'Double' }] }; },
+    (r) => { const t = shuffle(r, TEAMS).slice(0, 3).map((x) => x[0]); const ds = [2, 1.5, 2.5].map((x) => x); const u = pick(r, UNITS); const tot = r2(ds[0] * ds[1] * ds[2]); return { name: 'football: treble, legs listed', text: `Treble: ${t.join(', ')} all to win @ ${tot} ${unitText(r, u)}`, bets: [{ sel: word(t[0]), odds: tot, units: u, type: 'Treble' }] }; },
     (r) => { const t = shuffle(r, TEAMS).slice(0, 4); const u = pick(r, UNITS); const tot = pick(r, [12.5, 18, 22.5, 30]); return { name: 'football: fourfold with mixed markets', text: `Acca (4 legs)\n${t[0][0]} to win\nOver 2.5 goals ${t[1][0]} v ${t[1][1]}\nBTTS ${t[2][0]} v ${t[2][1]}\n${t[3][0]} DNB\nOdds ${tot} · ${unitText(r, u)}`, bets: [{ sel: word(t[0][0]), odds: tot, units: u, type: 'Accumulator' }] }; },
   ],
   builder: [
@@ -106,7 +106,7 @@ const football = {
     (r) => { const ts = shuffle(r, TEAMS).slice(0, 3).map((x) => x[0]); const us = shuffle(r, UNITS).slice(0, 3); const ds = [pick(r, DECS), pick(r, DECS), pick(r, DECS)];
       return { name: 'football: three separate bets, three unit sizes', text: ts.map((t, i) => `${t} to win @ ${ds[i]} ${us[i]}u`).join('\n'), bets: ts.map((t, i) => ({ sel: word(t), odds: ds[i], units: us[i], type: 'Single' })) }; },
     (r) => { const pl = shuffle(r, PLAYERS).slice(0, 3); const us = [1, 0.25, 0.1]; return { name: 'football: same player markets, units listed underneath', text: `${pl[0]} to score\n${pl[0]} to score 2+\n${pl[0]} hat-trick\n\n${us.map((u) => `${u}u`).join('\n')}`, bets: [{ sel: /score(?!\s*2)/i, units: us[0] }, { sel: /2\+|brace/i, units: us[1] }, { sel: /hat/i, units: us[2] }] }; },
-    (r) => { const ts = shuffle(r, TEAMS).slice(0, 2); const u1 = pick(r, UNITS), u2 = pick(r, UNITS); const d1 = pick(r, DECS), d2 = pick(r, DECS); return { name: 'football: a single and a double in one post', text: `1) ${ts[0][0]} to win @ ${d1} ${u1}u\n2) Double: ${ts[0][1]} & ${ts[1][0]} to win @ ${r2(d2 * 2)} ${u2}u`, bets: [{ sel: word(ts[0][0]), odds: d1, units: u1, type: 'Single' }, { sel: word(ts[0][1]), odds: r2(d2 * 2), units: u2, type: 'Accumulator' }] }; },
+    (r) => { const ts = shuffle(r, TEAMS).slice(0, 2); const u1 = pick(r, UNITS), u2 = pick(r, UNITS); const d1 = pick(r, DECS), d2 = pick(r, DECS); return { name: 'football: a single and a double in one post', text: `1) ${ts[0][0]} to win @ ${d1} ${u1}u\n2) Double: ${ts[0][1]} & ${ts[1][0]} to win @ ${r2(d2 * 2)} ${u2}u`, bets: [{ sel: word(ts[0][0]), odds: d1, units: u1, type: 'Single' }, { sel: word(ts[0][1]), odds: r2(d2 * 2), units: u2, type: 'Double' }] }; },
   ],
 };
 
@@ -120,7 +120,7 @@ const other = {
     (r) => { const p = pick(r, FRACS); const u = pick(r, UNITS); return { name: 'golf: each-way outright', text: `Scheffler to win The Masters ${p} EW (1/5 odds, 6 places) ${unitText(r, u)}`, bets: [{ sel: /scheffler/i, odds: dec(p), units: u, ew: true }] }; },
   ],
   acca: [
-    (r) => { const u = pick(r, UNITS); return { name: 'mixed-sport double', text: `Double: Sinner to win & Celtics to win @ 3.4 ${unitText(r, u)}`, bets: [{ sel: /sinner/i, odds: 3.4, units: u, type: 'Accumulator' }] }; },
+    (r) => { const u = pick(r, UNITS); return { name: 'mixed-sport double', text: `Double: Sinner to win & Celtics to win @ 3.4 ${unitText(r, u)}`, bets: [{ sel: /sinner/i, odds: 3.4, units: u, type: 'Double' }] }; },
   ],
   multi: [
     (r) => { const u1 = pick(r, UNITS), u2 = pick(r, UNITS); return { name: 'two sports in one post, a unit size each', text: `Sinner to win 1.45 ${u1}u. Celtics -4.5 1.91 ${u2}u`, bets: [{ sel: /sinner/i, odds: 1.45, units: u1 }, { sel: /celtics/i, odds: 1.91, units: u2 }] }; },

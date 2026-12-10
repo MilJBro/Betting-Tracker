@@ -278,3 +278,12 @@ CREATE TABLE IF NOT EXISTS ai_reads (
 );
 CREATE INDEX IF NOT EXISTS idx_ai_reads_at ON ai_reads(at);
 `);
+
+// Doubles and trebles used to be stored as "Accumulator". Relabel them once by how many selections they have.
+if (!db.prepare("SELECT 1 FROM app_kv WHERE key = 'bet_types_v2'").get()) {
+  db.prepare(
+    `UPDATE bets SET bet_type = CASE json_array_length(legs) WHEN 2 THEN 'Double' ELSE 'Treble' END
+      WHERE bet_type = 'Accumulator' AND legs IS NOT NULL AND json_valid(legs) AND json_array_length(legs) IN (2, 3)`
+  ).run();
+  db.prepare("INSERT INTO app_kv (key, value) VALUES ('bet_types_v2', '1')").run();
+}

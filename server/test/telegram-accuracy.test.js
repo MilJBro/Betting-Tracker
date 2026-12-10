@@ -129,7 +129,7 @@ test('accumulators and bet builders keep their type, legs and combined price', a
   const u = await linked('types', 803, { defaults: { stake: 10 } });
   await hook(msg(803, { text: 'ACCACASE double Arsenal + Chelsea @ 3.6 2u' }));
   let b = await firstBet(u);
-  assert.equal(b.bet_type, 'Accumulator'); assert.equal(b.odds, 3.6); assert.equal(b.legs.length, 2); assert.equal(b.stake, 20);
+  assert.equal(b.bet_type, 'Double'); assert.equal(b.odds, 3.6); assert.equal(b.legs.length, 2); assert.equal(b.stake, 20);
   await hook(msg(803, { text: 'BUILDERCASE Saka to score + over 2.5 goals BB @ 6.5 1u' }));
   const all = await waitFor(async () => { const l = (await call('/api/bets', { token: u.token })).j.bets; return l.length === 2 ? l : null; });
   b = all.find((x) => x.bet_type === 'Bet builder');
