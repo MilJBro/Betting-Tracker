@@ -23,21 +23,41 @@ Don't let it slip.
 
 Add Betbooks to your home screen and logging a bet is one tap away.`;
 
-// Owner-only: run realistic sample tips through the real AI reader and see which it got right.
+// Owner-only: run sample tips through the real AI reader and see which it got right. Either the fixed
+// standard set, or samples built to order: a category (horse racing, football...), how many, and which
+// kinds of bet (singles, accumulators, bet builders...).
 function TipReaderCheck() {
   const [info, setInfo] = useState(null);
   const [open, setOpen] = useState(false);
+  const [category, setCategory] = useState('standard');
+  const [count, setCount] = useState(20);
+  const [picked, setPicked] = useState({}); // category -> { typeKey: bool }, all on until switched off
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState(null);
+  const [showAll, setShowAll] = useState(false);
   const [err, setErr] = useState('');
+  const [reuseSeed, setReuseSeed] = useState(null);
   useEffect(() => { if (open && !info) api.get('/admin/tip-selftest').then(setInfo).catch((e) => setErr(e.message)); }, [open, info]);
-  async function run() {
-    setBusy(true); setErr(''); setRes(null);
-    try { setRes(await api.post('/admin/tip-selftest', { confirm: true }, { timeoutMs: 150000 })); setConfirming(false); }
-    catch (e) { setErr(e.message || 'The test couldn’t run'); }
+
+  const cat = info?.categories?.find((c) => c.key === category);
+  const fixed = !cat || cat.fixed;
+  const typeOn = (k) => picked[category]?.[k] !== false;
+  const chosen = fixed ? [] : cat.types.filter((t) => typeOn(t.key)).map((t) => t.key);
+  const n = fixed ? info?.cases : Math.max(1, Math.min(info?.max || 40, Math.round(Number(count) || 1)));
+  const flip = (k) => setPicked((p) => ({ ...p, [category]: { ...(p[category] || {}), [k]: !typeOn(k) } }));
+
+  async function run(seed) {
+    setBusy(true); setErr(''); setRes(null); setShowAll(false);
+    try {
+      const body = fixed ? { confirm: true } : { confirm: true, category, count: n, types: chosen, ...(seed ? { seed } : {}) };
+      setRes(await api.post('/admin/tip-selftest', body, { timeoutMs: 240000 }));
+      setConfirming(false);
+    } catch (e) { setErr(e.message || 'The test couldn’t run'); }
     setBusy(false);
   }
+  const canRun = info?.ai && (fixed || chosen.length > 0);
+
   return (
     <div className="card perf-card" style={{ marginBottom: 14 }}>
       <button type="button" className="perf-card-head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
@@ -47,22 +67,60 @@ function TipReaderCheck() {
       {open && (
         <div className="email-composer">
           <p className="muted" style={{ fontSize: 13, margin: '0 0 10px', lineHeight: 1.5 }}>
-            Runs {info?.cases ?? 'a set of'} realistic sample tips (singles, each-way, accumulators, several bets in one post, results, system bets) through the real AI reader and shows which it got right. It checks selections, odds, unit sizes and bet types.
+            Runs sample tips through the real AI reader and shows which it got right: selections, odds, unit sizes, each-way and bet types. Pick the standard set, or build your own mix.
           </p>
           {err && <div className="error-banner">{err}</div>}
           {info && !info.ai && <div className="error-banner">AI reading isn’t switched on on this server.</div>}
-          {!confirming && !busy && <button type="button" className="btn-primary" disabled={!info?.ai} onClick={() => setConfirming(true)}>Run the check</button>}
+
+          {info && (
+            <div className="tc-opts">
+              <label className="tc-row">
+                <span>What to test</span>
+                <select value={category} onChange={(e) => { setCategory(e.target.value); setConfirming(false); }} disabled={busy}>
+                  {info.categories.map((c) => <option key={c.key} value={c.key}>{c.label}{c.fixed ? ` (${info.cases} samples)` : ''}</option>)}
+                </select>
+              </label>
+              {!fixed && (
+                <>
+                  <label className="tc-row">
+                    <span>How many tips</span>
+                    <input type="number" min="1" max={info.max} value={count} onChange={(e) => { setCount(e.target.value); setConfirming(false); }} disabled={busy} />
+                  </label>
+                  <div className="tc-row tc-types">
+                    <span>Kinds of bet</span>
+                    <div>
+                      {cat.types.map((t) => (
+                        <button key={t.key} type="button" className={'tc-chip' + (typeOn(t.key) ? ' on' : '')} aria-pressed={typeOn(t.key)} disabled={busy}
+                          onClick={() => { flip(t.key); setConfirming(false); }}>
+                          {typeOn(t.key) ? '✓ ' : ''}{t.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <p className="muted" style={{ fontSize: 12, margin: '2px 0 0' }}>Each tip is laid out differently (prices as fractions, decimals or American, units written several ways, EW in different places). Up to {info.max} at a time.</p>
+                </>
+              )}
+            </div>
+          )}
+
+          {!confirming && !busy && <button type="button" className="btn-primary" style={{ marginTop: 10 }} disabled={!canRun} onClick={() => setConfirming(true)}>Run the check</button>}
           {confirming && !busy && (
-            <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <span style={{ fontSize: 13 }}>This uses {info?.cases} AI reads and takes about a minute.</span>
-              <button type="button" className="btn-primary btn-sm" onClick={run}>Run now</button>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 10 }}>
+              <span style={{ fontSize: 13 }}>This uses {n} AI reads and takes about {Math.max(1, Math.round(n / 20))} minute{n > 30 ? 's' : ''}.</span>
+              <button type="button" className="btn-primary btn-sm" onClick={() => run(reuseSeed)}>Run now</button>
               <button type="button" className="btn-ghost btn-sm" onClick={() => setConfirming(false)}>Cancel</button>
             </div>
           )}
-          {busy && <p className="muted" style={{ margin: 0 }}>Reading {info?.cases} sample tips… about a minute.</p>}
+          {busy && <p className="muted" style={{ margin: '10px 0 0' }}>Reading {n} sample tips… this can take a minute or two.</p>}
+
           {res && (
             <div style={{ marginTop: 12 }}>
               <div style={{ fontWeight: 800, fontSize: 17 }} className={res.failures.length ? 'neg' : 'pos'}>{res.passed} of {res.total} read correctly</div>
+              {res.seed && (
+                <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
+                  Sample set #{res.seed}. <button type="button" className="link-btn" onClick={() => { setReuseSeed(res.seed); setConfirming(true); }}>Run these same samples again</button>
+                </div>
+              )}
               {res.failures.length === 0 && <p className="muted" style={{ margin: '4px 0 0' }}>Every sample came out right.</p>}
               {res.failures.map((f) => (
                 <div key={f.name} className="tip-fail">
@@ -72,6 +130,18 @@ function TipReaderCheck() {
                   {f.read.length > 0 && <div className="muted" style={{ fontSize: 12 }}>It read: {f.read.join(' | ')}</div>}
                 </div>
               ))}
+              {res.results && res.results.length > res.failures.length && (
+                <>
+                  <button type="button" className="link-btn" style={{ marginTop: 10 }} onClick={() => setShowAll((v) => !v)}>{showAll ? 'Hide the ones it got right' : `Show all ${res.total} samples`}</button>
+                  {showAll && res.results.filter((x) => !x.problems.length).map((x) => (
+                    <div key={x.name} className="tip-ok">
+                      <strong>✓ {x.name}</strong>
+                      <div className="muted tf-post">“{x.text}”</div>
+                      {x.read.length > 0 && <div className="muted" style={{ fontSize: 12 }}>Read: {x.read.join(' | ')}</div>}
+                    </div>
+                  ))}
+                </>
+              )}
             </div>
           )}
         </div>

@@ -3,6 +3,7 @@ import { db } from '../lib/db.js';
 import { requireAuth } from '../lib/auth.js';
 import { requireAdmin, isAdminEmail } from '../lib/admin.js';
 import { runTipSelfTest, TIP_CASES } from '../lib/tipFixtures.js';
+import { generateCases, TIP_CATEGORIES, MAX_GENERATED } from '../lib/tipGenerator.js';
 import { config } from '../lib/config.js';
 import { cancelAllSubscriptions } from '../lib/stripe.js';
 import { emailEnabled, sendMail } from '../lib/mailer.js';
@@ -630,15 +631,29 @@ router.get('/email/status', (_req, res) => res.json({ job: jobStatus() }));
 // Runs a set of realistic sample posts through the REAL AI reader and says which it got right and wrong.
 // Uses one AI read per sample, so it asks first and can't be run twice in quick succession.
 let selfTest = { running: false, last: 0 };
-router.get('/tip-selftest', (_req, res) => res.json({ cases: TIP_CASES.length, ai: !!config.anthropic.apiKey }));
+router.get('/tip-selftest', (_req, res) => res.json({
+  cases: TIP_CASES.length, ai: !!config.anthropic.apiKey, max: MAX_GENERATED,
+  categories: TIP_CATEGORIES.map((c) => ({ key: c.key, label: c.label, fixed: !!c.fixed, types: c.types.map(([key, label]) => ({ key, label })) })),
+}));
 router.post('/tip-selftest', async (req, res) => {
   if (!config.anthropic.apiKey) return res.status(400).json({ error: 'AI reading isn’t switched on on this server.' });
   if (req.body?.confirm !== true) return res.status(400).json({ error: 'Confirm to run it.' });
   if (selfTest.running) return res.status(409).json({ error: 'A test is already running.' });
   if (Date.now() - selfTest.last < 30_000) return res.status(429).json({ error: 'Give it half a minute before running it again.' });
+  // Either the fixed set, or samples built to order: a category, how many, and which kinds of bet.
+  // A bad request is refused here, before anything is read or the cool-down starts.
+  const { category, count, types, seed } = req.body || {};
+  const custom = category && category !== 'standard';
+  const sd = Number.isFinite(Number(seed)) && Number(seed) > 0 ? Math.floor(Number(seed)) : Date.now() % 1_000_000_000;
+  let cases = null;
+  if (custom) {
+    try { cases = generateCases({ category, count, types, seed: sd }); }
+    catch (e) { return res.status(400).json({ error: e.message }); }
+  }
   selfTest.running = true;
   try {
-    res.json(await runTipSelfTest());
+    if (!custom) return res.json({ ...(await runTipSelfTest()), category: 'standard' });
+    res.json({ ...(await runTipSelfTest({ cases, concurrency: 5 })), category, seed: sd });
   } catch (e) {
     console.error('[admin] tip self-test failed', e);
     res.status(500).json({ error: 'The test couldn’t run.' });
