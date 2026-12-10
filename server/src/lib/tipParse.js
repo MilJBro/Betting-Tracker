@@ -61,7 +61,9 @@ export function reconcile(bets, text) {
     // More or fewer unit sizes than bets: pair only what the AI already agrees with; otherwise flag it.
     const given = out.map((b) => b.stake_units).filter((u) => u > 0);
     const allKnown = given.length === n && given.every((u) => units.includes(u));
-    if (!allKnown) ambiguous = true;
+    // More bets than unit sizes (say four bets from a post with three sizes) means the split is wrong
+    // somewhere, so a person checks it. An extra unit mention that every bet already agrees with is fine.
+    if (n > units.length || !allKnown) ambiguous = true;
   }
 
   // Prices: one clearly marked price per bet, in order. Fill a gap, or correct a different reading.

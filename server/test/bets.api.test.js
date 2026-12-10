@@ -98,3 +98,12 @@ test('a junk currency in settings falls back to GBP', async () => {
   const saved = await call('/api/settings', { method: 'PUT', token: alice, body: { settings: { ...settings, currency: '<script>' } } });
   assert.equal(saved.j.settings.currency, 'GBP');
 });
+
+test('a double whose slip shows only the combined price keeps that price (it is not multiplied into 1.00)', async () => {
+  const two = await add({ selection: 'A / B', bet_type: 'Accumulator', odds: 2.59, stake: 10, legs: [{ selection: 'A', odds: 0 }, { selection: 'B', odds: 0 }] });
+  assert.equal(two.s, 201);
+  assert.equal(two.j.bet.odds, 2.59);
+  // When every leg has a price, the total is still worked out from them.
+  const priced = await add({ selection: 'C / D', bet_type: 'Accumulator', odds: 1, stake: 10, legs: [{ selection: 'C', odds: 2 }, { selection: 'D', odds: 3 }] });
+  assert.equal(priced.j.bet.odds, 6);
+});

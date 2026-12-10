@@ -317,7 +317,7 @@ In every entry:
 // `status` and a user-safe message when the model call fails.
 const fail = (status, message) => Object.assign(new Error(message), { status, ours: true });
 
-export async function readBet({ images = [], text = '', many = false }) {
+export async function readBet({ images = [], text = '', many = false, oneSlip = false }) {
   if (!config.anthropic.apiKey) {
     throw fail(503, 'Bet scanning isn’t enabled on this server. Set ANTHROPIC_API_KEY to turn it on.');
   }
@@ -339,6 +339,8 @@ export async function readBet({ images = [], text = '', many = false }) {
     let instruction;
     if (images.length > 1) {
       instruction = `These ${images.length} images are screenshots of the SAME bet slip, captured in parts because it was too long to fit one screen (roughly top to bottom, possibly overlapping). Combine them into ONE bet: merge every selection/leg across all the images, in order, and do NOT duplicate a leg that appears in more than one image. Return a single JSON object as instructed.`;
+    } else if (images.length === 1 && oneSlip) {
+      instruction = 'This image is ONE bet slip, so return exactly ONE bet for it. A Double, Treble, accumulator or bet builder with a single combined price is ONE bet: never split it into its separate selections. Only return more than one bet if the image clearly shows several completely separate bets, each with its own price.';
     } else if (images.length === 1) {
       instruction = 'Extract the bet from this slip.';
     } else {

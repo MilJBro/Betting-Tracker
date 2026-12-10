@@ -64,7 +64,9 @@ function sanitise(body) {
   let selection = String(body.selection || '').trim().slice(0, 300);
   let bet_type = requestedType;
   if (isAcca) {
-    odds = Number(legs.reduce((p, l) => p * (l.odds || 1), 1).toFixed(3));
+    // Multiply the legs' prices only when every leg has one. A double or treble whose slip shows just
+    // the combined price keeps that price (multiplying unpriced legs would turn it into 1.00).
+    if (legs.every((l) => l.odds > 1) || !(odds > 1)) odds = Number(legs.reduce((p, l) => p * (l.odds || 1), 1).toFixed(3));
     if (!selection) selection = legs.map((l) => l.selection).filter(Boolean).join(' / ');
     bet_type = 'Accumulator';
   } else if (isBuilder) {
