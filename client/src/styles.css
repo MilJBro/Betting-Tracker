@@ -1506,3 +1506,8 @@ html.ios-standalone .app-shell { min-height: 0; height: var(--app-h, 100dvh); }
 .tip-fail { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13.5px; }
 .tip-fail .tf-post { font-size: 12.5px; margin: 2px 0 4px; overflow-wrap: anywhere; white-space: pre-line; }
 .tip-fail ul { margin: 4px 0; padding-left: 18px; color: var(--loss); }
+
+/* Pull to refresh */
+.ptr { position: fixed; left: 50%; z-index: 55; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); color: var(--primary); border: 1px solid var(--border); box-shadow: 0 6px 20px rgba(0,0,0,.25); pointer-events: none; }
+.ptr-spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid color-mix(in srgb, var(--primary) 25%, transparent); border-top-color: var(--primary); animation: ptrspin .7s linear infinite; }
+@keyframes ptrspin { to { transform: rotate(360deg); } }

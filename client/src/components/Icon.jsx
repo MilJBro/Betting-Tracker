@@ -195,6 +195,12 @@ const PATHS = {
       <path d="M9.5 12.9L21 3" />
     </>
   ),
+  refresh: (
+    <>
+      <path d="M20 12a8 8 0 1 1-2.4-5.7" />
+      <path d="M20 4v5h-5" />
+    </>
+  ),
   trash: (
     <>
       <path d="M4 7h16" />
