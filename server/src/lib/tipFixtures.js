@@ -61,14 +61,15 @@ export function checkCase(c, got) {
   return problems;
 }
 
-// Run every case through the real reader, a few at a time.
-export async function runTipSelfTest({ reader = readTips, concurrency = 4 } = {}) {
-  const results = new Array(TIP_CASES.length);
+// Run cases through the real reader, a few at a time. Defaults to the fixed set; the owner can pass
+// generated samples (see tipGenerator.js) instead.
+export async function runTipSelfTest({ reader = readTips, concurrency = 4, cases = TIP_CASES } = {}) {
+  const results = new Array(cases.length);
   let next = 0;
   async function worker() {
-    while (next < TIP_CASES.length) {
+    while (next < cases.length) {
       const i = next++;
-      const c = TIP_CASES[i];
+      const c = cases[i];
       try {
         const got = await reader({ text: c.text });
         results[i] = { name: c.name, text: c.text, problems: checkCase(c, got), read: got.bets.map((b) => `${b.selection} @ ${b.odds || '–'} · ${b.stake_units || 0}u${b.each_way ? ' e/w' : ''}`) };
@@ -77,7 +78,7 @@ export async function runTipSelfTest({ reader = readTips, concurrency = 4 } = {}
       }
     }
   }
-  await Promise.all(Array.from({ length: concurrency }, worker));
+  await Promise.all(Array.from({ length: Math.min(concurrency, cases.length) }, worker));
   const failures = results.filter((r) => r.problems.length);
-  return { total: results.length, passed: results.length - failures.length, failures };
+  return { total: results.length, passed: results.length - failures.length, failures, results };
 }
