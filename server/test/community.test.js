@@ -136,12 +136,16 @@ test('after deleting your last tracker you have none until you create one (free 
   // ...but a second tracker is still a Pro feature.
   assert.equal((await call('/api/trackers', { method: 'POST', token: u.token, body: { name: 'B' } })).s, 402);
 
-  // If a bet goes into the stand-in instead, it becomes a normal tracker.
+  // With no tracker, adding a bet is refused until one is created.
   const v = await reg('usesitanyway');
   const t0 = (await call('/api/trackers', { token: v.token })).j.trackers[0];
   await call(`/api/trackers/${t0.id}`, { method: 'DELETE', token: v.token });
-  await bet(v.token, { selection: 'Straight in' });
-  const after = (await call('/api/trackers', { token: v.token })).j.trackers;
-  assert.equal(after.length, 1);
-  assert.equal(after[0].placeholder, false, 'now it is a real tracker');
+  const refused = await bet(v.token, { selection: 'Straight in' });
+  assert.equal(refused.s, 409);
+  assert.equal(refused.j.noTracker, true);
+  assert.match(refused.j.error, /Create one first/);
+  const imp = await call('/api/bets/import', { method: 'POST', token: v.token, body: { bets: [{ selection: 'x', odds: 2, stake: 1 }] } });
+  assert.ok(imp.s === 409 || imp.s === 402, 'import is refused too (Pro-only, or no tracker)');
+  await call('/api/trackers', { method: 'POST', token: v.token, body: { name: 'Back again' } });
+  assert.equal((await bet(v.token, { selection: 'Now it works' })).s, 201);
 });

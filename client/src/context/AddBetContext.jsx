@@ -11,6 +11,7 @@ import { usePlan } from '../usePlan.js';
 import { scanBetSlip } from '../scan.js';
 import { getCached, invalidateData } from '../dataCache.js';
 import { queueBet } from '../offline.js';
+import { NEED_TRACKER_MSG, promptNewTracker } from '../needTracker.js';
 import Icon from '../components/Icon.jsx';
 import { shouldShowScanTip, recordScanTipShown, hideScanTipForever, recordScanUsed } from '../scanTip.js';
 
@@ -30,7 +31,7 @@ export const useAddBet = () => useContext(AddBetContext);
 // cached data so the tab you're on refreshes to include the new bet.
 export function AddBetProvider({ children }) {
   const { settings, update: updateSettings } = useSettings();
-  const { activeId } = useTracker();
+  const { activeId, hasTracker } = useTracker();
   const toast = useToast();
   const navigate = useNavigate();
   const { ent, refresh: refreshPlan } = usePlan();
@@ -48,6 +49,7 @@ export function AddBetProvider({ children }) {
   const scanInputRef = useRef(null);
 
   const openAddBet = () => {
+    if (!hasTracker) { toast(NEED_TRACKER_MSG, 'info'); promptNewTracker(); return; }
     setInitialBet(null);
     scannedRef.current = false;
     setTip(false);

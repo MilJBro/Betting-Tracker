@@ -111,7 +111,7 @@ function BottomNav() {
 // A soft refresh drops cached data and re-opens the page on screen (a new `key`), so whichever page you're
 // on loads fresh data, whatever it was or wasn't already listening for.
 function AppBody() {
-  const { refresh: refreshTrackers } = useTracker();
+  const { refresh: refreshTrackers, loading: trackersLoading } = useTracker();
   const [rk, setRk] = useState(0);
   const loc = useLocation();
   // Home, My bets and Stats re-read their data in place when it's invalidated, so they just update where
@@ -128,13 +128,14 @@ function AppBody() {
   const { openAddBet } = useAddBet();
   const nav = useNavigate();
   useEffect(() => {
+    if (trackersLoading) return; // wait to know whether there's a tracker to add to
     const q = new URLSearchParams(loc.search);
     if (q.get('add') !== '1') return;
     q.delete('add');
     const rest = q.toString();
     nav(loc.pathname + (rest ? `?${rest}` : ''), { replace: true });
     openAddBet();
-  }, [loc.search]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loc.search, trackersLoading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>

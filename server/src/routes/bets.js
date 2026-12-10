@@ -3,7 +3,7 @@ import { nanoid } from 'nanoid';
 import { db } from '../lib/db.js';
 import { requireAuth } from '../lib/auth.js';
 import { isPro, requirePro } from '../lib/plan.js';
-import { resolveTrackerId } from '../lib/trackers.js';
+import { resolveTrackerId, getTracker } from '../lib/trackers.js';
 import { computeStats, computeAnalytics } from '../lib/stats.js';
 import { loadStaking, withUnits } from '../lib/units.js';
 
@@ -166,6 +166,7 @@ router.get('/analytics', (req, res) => {
 
 // Validate and save one bet for a user. Shared by the API and the Telegram bot so a
 // bet is checked and stored the same way wherever it comes from. Returns { bet } or { error }.
+export const NO_TRACKER = 'You have no tracker yet. Create one first (menu → New tracker), then add your bets.';
 export function insertBet(userId, raw, requestedTracker) {
   const b = sanitise(raw || {});
   const problem = validateBet(b);
@@ -173,6 +174,8 @@ export function insertBet(userId, raw, requestedTracker) {
   const id = nanoid();
   const now = new Date().toISOString();
   const trackerId = resolveTrackerId(userId, requestedTracker);
+  // After deleting your last tracker only a hidden stand-in is left: no bets until you create a real one.
+  if (getTracker(userId, trackerId)?.placeholder) return { error: NO_TRACKER, noTracker: true };
   db.prepare(
     `INSERT INTO bets (id, user_id, tracker_id, placed_at, sport, event, selection, bet_type,
        bookmaker, tipster, stake, odds, status, payout, notes, tags, legs, each_way, ew_fraction, ew_places, boost, created_at, updated_at)
@@ -184,6 +187,7 @@ export function insertBet(userId, raw, requestedTracker) {
 
 router.post('/', (req, res) => {
   const r = insertBet(req.userId, req.body || {}, (req.body || {}).tracker_id || req.query.tracker);
+  if (r.noTracker) return res.status(409).json({ error: r.error, noTracker: true });
   if (r.error) return res.status(400).json({ error: r.error });
   res.status(201).json({ bet: r.bet });
 });
@@ -199,6 +203,7 @@ router.post('/import', requirePro, (req, res) => {
     return res.status(400).json({ error: `Too many rows — import up to ${IMPORT_MAX} at a time.` });
   }
   const trackerId = resolveTrackerId(req.userId, (req.body || {}).tracker_id || req.query.tracker);
+  if (getTracker(req.userId, trackerId)?.placeholder) return res.status(409).json({ error: NO_TRACKER, noTracker: true });
   const now = new Date().toISOString();
   const stmt = db.prepare(
     `INSERT INTO bets (id, user_id, tracker_id, placed_at, sport, event, selection, bet_type,

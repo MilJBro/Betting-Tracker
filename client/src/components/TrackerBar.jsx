@@ -48,6 +48,13 @@ export default function TrackerBar() {
     wasOpen.current = drawer;
   }, [drawer]);
 
+  // Something that needs a tracker (like adding a bet with none) asks for the "New tracker" form.
+  useEffect(() => {
+    const open = () => { setNewName(''); setNewBankroll(''); setView('new'); setDrawer(true); };
+    window.addEventListener('bt-new-tracker', open);
+    return () => window.removeEventListener('bt-new-tracker', open);
+  }, []);
+
   // Swipe right with your thumb (starting anywhere in the left two-thirds of the screen) to open the menu.
   // Left alone when it would clash with something else: a text field, a sheet, a chart, or a
   // row that scrolls sideways. The very edge is left for iOS's own "back" swipe.
