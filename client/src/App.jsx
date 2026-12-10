@@ -123,6 +123,19 @@ function AppBody() {
   }, [refreshTrackers]);
   useEffect(() => onRefreshRequest(soft), [soft]);
 
+  // The home-screen icon's long-press shortcut "Add a bet" opens the app at /?add=1.
+  const { openAddBet } = useAddBet();
+  const loc = useLocation();
+  const nav = useNavigate();
+  useEffect(() => {
+    const q = new URLSearchParams(loc.search);
+    if (q.get('add') !== '1') return;
+    q.delete('add');
+    const rest = q.toString();
+    nav(loc.pathname + (rest ? `?${rest}` : ''), { replace: true });
+    openAddBet();
+  }, [loc.search]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <>
       <PullToRefresh onRefresh={soft} busy={busy} />
