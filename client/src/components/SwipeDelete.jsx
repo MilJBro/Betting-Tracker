@@ -6,7 +6,7 @@ const ACT = 34;                       // diameter of the round W and L buttons
 const GAP = 8;
 const BIN_W = BIN + 26;               // room revealed on the right for the bin
 const LEFT_W = ACT * 2 + GAP + 28;    // room revealed on the left for W and L
-const FLICK = 0.45;                   // px per ms: a quick flick opens a row even if it didn't travel far
+const FLICK = 0.6;                    // px per ms: a quick flick opens or closes a row even if it didn't travel far
 
 // Only one row is open at a time: opening one tells the others to slide shut.
 const subs = new Set();
@@ -68,16 +68,24 @@ export default function SwipeDelete({ onDelete, onSettle, children, disabled = f
     const p = e.touches[0];
     const dx = p.clientX - s.x, dy = p.clientY - s.y;
     if (!s.on) {
-      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { g.current = null; return; } // scrolling the page
-      if (Math.abs(dx) < 8) return;
-      s.on = true; s.x += dx > 0 ? 8 : -8; // start from where the swipe was recognised, so the row doesn't jump
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { g.current = null; return; } // scrolling the page
+      if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.5) return;                  // not clearly sideways yet
+      s.on = true; s.x += dx > 0 ? 12 : -12; // start from where the swipe was recognised, so the row doesn't jump
+      // One swipe stays on one side: a row that's open can only be pulled back, and a closed row goes the way
+      // you first pulled it. It can never fly across to the other side.
+      s.dir = s.base > 0 ? 'left' : s.base < 0 ? 'right' : dx > 0 ? 'left' : 'right';
       setOpenKey(key);
     }
     moved.current = true;
-    const next = s.base + (p.clientX - s.x);
-    const max = onSettle ? LEFT_W : 0;
-    // A little give past either end, like a rubber band.
-    draw(next > max ? max + (next - max) * 0.18 : next < -BIN_W ? -BIN_W + (next + BIN_W) * 0.22 : next, false);
+    const raw = s.base + (p.clientX - s.x);
+    let next;
+    if (s.dir === 'left') {
+      const max = onSettle ? LEFT_W : 0;
+      next = raw > max ? max + (raw - max) * 0.18 : raw < 0 ? raw * 0.12 : raw;  // a touch of give at both ends
+    } else {
+      next = raw < -BIN_W ? -BIN_W + (raw + BIN_W) * 0.22 : raw > 0 ? raw * 0.12 : raw;
+    }
+    draw(next, false);
   };
   const end = (e) => {
     const s = g.current; g.current = null;
@@ -85,9 +93,18 @@ export default function SwipeDelete({ onDelete, onSettle, children, disabled = f
     const cur = x.current;
     const t = e.changedTouches?.[0];
     const v = t ? (t.clientX - s.x) / Math.max(1, Date.now() - s.t) : 0; // px/ms, + = rightward
-    const wantsLeft = !!onSettle && (cur > LEFT_W * 0.4 || (v > FLICK && cur > 8));
-    const wantsRight = cur < -BIN_W * 0.4 || (v < -FLICK && cur < -8);
-    rest(wantsLeft ? 'left' : wantsRight ? 'right' : null);
+    const wasOpen = s.base !== 0;
+    // It takes a decent pull to open, and a row that's already open stays open unless you clearly pull it back.
+    const need = wasOpen ? 0.65 : 0.5;
+    let to = null;
+    if (s.dir === 'left' && onSettle) {
+      if (cur > LEFT_W * need || (v > FLICK && cur > 16)) to = 'left';
+    } else if (s.dir === 'right') {
+      if (-cur > BIN_W * need || (v < -FLICK && cur < -16)) to = 'right';
+    }
+    // A flick back towards the edge closes it whatever the distance.
+    if (wasOpen && ((s.dir === 'left' && v < -FLICK) || (s.dir === 'right' && v > FLICK))) to = null;
+    rest(to);
   };
   // A swipe isn't a tap; tapping an open row only closes it.
   const clickCapture = (e) => {
