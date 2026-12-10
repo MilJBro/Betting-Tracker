@@ -221,6 +221,14 @@ CREATE INDEX IF NOT EXISTS idx_tg_tips_status ON telegram_tips(status, created_a
 `);
 ensureColumn('telegram_tips', 'source', 'TEXT'); // group message a /track reply came from (stops double-tracking)
 ensureColumn('telegram_links', 'reminders', 'INTEGER NOT NULL DEFAULT 1');
+// Settle reminders became opt-in: switch everyone's off once. After this, only people who turn them on get them.
+if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'app_kv'").get()) {
+  db.exec('CREATE TABLE IF NOT EXISTS app_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+}
+if (!db.prepare("SELECT 1 FROM app_kv WHERE key = 'tg_reminders_opt_in'").get()) {
+  db.prepare('UPDATE telegram_links SET reminders = 0').run();
+  db.prepare("INSERT INTO app_kv (key, value) VALUES ('tg_reminders_opt_in', '1')").run();
+}
 db.exec(`
 CREATE TABLE IF NOT EXISTS telegram_reminders (
   bet_id   TEXT PRIMARY KEY REFERENCES bets(id) ON DELETE CASCADE,

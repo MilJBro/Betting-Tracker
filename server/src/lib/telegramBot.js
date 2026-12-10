@@ -236,7 +236,7 @@ async function handleAnswer(link, msg) {
 }
 
 // ---- commands -----------------------------------------------------------------------------
-const HELP = 'Send me a tip as text, or a screenshot of a bet slip, and I’ll add it to Betbooks as a pending bet. Tap Undo if I read it wrongly. If you’d rather be asked “Track this bet?” first, send /auto off.\n\nIf a post has several bets with their own unit sizes (like 1.5u and 0.25u), I’ll add each one and use that many of your units.\n\nIn a group you’re allowed to add me to, reply to a tip with /track and I’ll add it for you privately.\n\nOnce a tip is tracked I’ll ask you to settle it later (Won, Lost or Void). Turn that on or off with /reminders.\n\n/stop disconnects this chat.';
+const HELP = 'Send me a tip as text, or a screenshot of a bet slip, and I’ll add it to Betbooks as a pending bet. Tap Undo if I read it wrongly. If you’d rather be asked “Track this bet?” first, send /auto off.\n\nIf a post has several bets with their own unit sizes (like 1.5u and 0.25u), I’ll add each one and use that many of your units.\n\nIn a group you’re allowed to add me to, reply to a tip with /track and I’ll add it for you privately.\n\nIf you’d like me to ask you to settle tracked bets that are still open (Won, Lost or Void), send /reminders on. They’re off unless you ask.\n\n/stop disconnects this chat.';
 
 export function missedFor(userId, limit = 50) {
   return db.prepare(`SELECT id, bet, created_at FROM telegram_tips WHERE user_id = ? AND status = 'missed' ORDER BY created_at DESC LIMIT ?`)
@@ -251,7 +251,8 @@ async function command(cmd, arg, msg, link) {
     if (!row) { await say(chat, 'That link has expired. Open Betbooks → You → Telegram and tap Connect again.'); return; }
     db.prepare('DELETE FROM telegram_links WHERE chat_id = ? OR user_id = ?').run(chat, row.user_id);
     const name = [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' ') || msg.from?.username || '';
-    db.prepare('INSERT INTO telegram_links (user_id, chat_id, name, linked_at) VALUES (?, ?, ?, ?)').run(row.user_id, chat, name, new Date().toISOString());
+    // Settle reminders are opt-in (/reminders on): nobody gets nudged about open bets unless they ask.
+    db.prepare('INSERT INTO telegram_links (user_id, chat_id, name, linked_at, reminders) VALUES (?, ?, ?, ?, 0)').run(row.user_id, chat, name, new Date().toISOString());
     db.prepare('DELETE FROM telegram_link_tokens WHERE user_id = ?').run(row.user_id);
     const who = db.prepare('SELECT username FROM users WHERE id = ?').get(row.user_id);
     await say(chat, `Connected to ${who?.username || 'your account'} ✅\n\n${HELP}`);

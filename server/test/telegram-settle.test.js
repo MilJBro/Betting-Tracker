@@ -55,13 +55,14 @@ const press = (chat, data) => ({ callback_query: { id: 'cb' + upd, data, message
 const waitFor = async (fn, ms = 6000) => { const t = Date.now(); while (Date.now() - t < ms) { const v = await fn(); if (v) return v; await new Promise((r) => setTimeout(r, 50)); } return null; };
 const reminders = (chat, from = 0) => calls.slice(from).filter((c) => c.method === 'sendMessage' && c.chat_id === String(chat) && /Settle this bet\?/.test(c.text || ''));
 const reg = async (n) => (await call('/api/auth/register', { method: 'POST', body: { email: `${n}@example.com`, username: n, password: 'correct-horse-9' } })).j;
-async function linked(name, chat) {
+async function linked(name, chat, { reminders = true } = {}) {
   const u = await reg(name);
   await call('/api/settings', { method: 'PUT', token: u.token, body: { defaults: { stake: 10 } } });
   const link = (await call('/api/telegram/link', { method: 'POST', token: u.token })).j;
   await hook(msg(chat, { text: `/start ${link.url.split('start=')[1]}` }));
   assert.ok(await waitFor(() => calls.find((c) => c.chat_id === String(chat) && /Connected/.test(c.text || ''))));
   await call('/api/telegram/auto', { method: 'POST', token: u.token, body: { on: false } }); // these tests use the ask-first flow
+  if (reminders) await call('/api/telegram/reminders', { method: 'POST', token: u.token, body: { on: true } }); // they're opt-in; most tests here are about them
   return u;
 }
 const trackedBet = async (u, chat) => {
@@ -163,4 +164,12 @@ test('a bet tracked without odds is not sent for settling until the odds are add
   await hook(press(740, `s:w:${bet.id}`));
   const won = await waitFor(async () => { const b = (await call('/api/bets', { token: u.token })).j.bets[0]; return b.status === 'won' ? b : null; });
   assert.equal(won.payout, 15);
+});
+
+test('settle reminders are off by default: a bet left open in the app is never nagged about', async () => {
+  const u = await linked('nonag', 750, { reminders: false });
+  assert.equal((await call('/api/telegram/status', { token: u.token })).j.reminders, false);
+  await call('/api/bets', { method: 'POST', token: u.token, body: { selection: 'Still open', odds: 2, stake: 5, tags: ['telegram'] } });
+  await new Promise((r) => setTimeout(r, 2500));
+  assert.equal(reminders(750).length, 0, 'no reminder unless they turn them on');
 });
