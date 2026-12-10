@@ -43,7 +43,7 @@ export default function TrackerBar() {
     wasOpen.current = drawer;
   }, [drawer]);
 
-  // Swipe right with your thumb (starting in the left part of the screen) to open the menu.
+  // Swipe right with your thumb (starting anywhere in the left two-thirds of the screen) to open the menu.
   // Left alone when it would clash with something else: a text field, a sheet, a chart, or a
   // row that scrolls sideways. The very edge is left for iOS's own "back" swipe.
   const openRef = useRef(openDrawer);
@@ -66,7 +66,7 @@ export default function TrackerBar() {
       g = null;
       if (!narrow.matches || drawerOpenRef.current || e.touches.length !== 1) return;
       const t = e.touches[0];
-      if (t.clientX < 18 || t.clientX > 120) return; // not the left thumb zone
+      if (t.clientX < 18 || t.clientX > window.innerWidth * 0.65) return; // not the left two-thirds (the very edge is iOS's back swipe)
       const el = e.target;
       if (!(el instanceof Element)) return;
       if (el.closest('input, textarea, select, .modal-overlay, .drawer-overlay, .recharts-wrapper, .csv-menu-backdrop, .data-menu-backdrop')) return;
