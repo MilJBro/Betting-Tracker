@@ -231,3 +231,26 @@ CREATE TABLE IF NOT EXISTS telegram_reminders (
 ensureColumn('telegram_tips', 'ask_message_id', 'INTEGER'); // the "what odds / stake?" question, so a reply can be matched to its bet
 ensureColumn('telegram_tips', 'asked_at', 'INTEGER');
 ensureColumn('telegram_links', 'auto_add', 'INTEGER NOT NULL DEFAULT 1'); // add tips straight away (1) or ask Track this bet? first (0)
+
+// Push notifications: one row per device that turned them on, a one-row-per-user
+// record of the last reminder, and a tiny key/value table for the VAPID keys.
+db.exec(`
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id         TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  endpoint   TEXT NOT NULL UNIQUE,
+  p256dh     TEXT NOT NULL,
+  auth       TEXT NOT NULL,
+  reminders  INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_push_user ON push_subscriptions(user_id);
+CREATE TABLE IF NOT EXISTS push_state (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  last_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS app_kv (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+`);

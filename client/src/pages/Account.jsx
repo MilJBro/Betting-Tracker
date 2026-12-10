@@ -16,6 +16,7 @@ import InstallStatus from '../components/InstallStatus.jsx';
 import PasswordInput from '../components/PasswordInput.jsx';
 import SharingSettings from '../components/SharingSettings.jsx';
 import TelegramSettings from '../components/TelegramSettings.jsx';
+import PushSettings from '../components/PushSettings.jsx';
 
 const PRO_FEATURE_LABELS = [
   'Full stats & analytics — breakdowns, filters & streaks',
@@ -559,6 +560,11 @@ export default function Account() {
           <TelegramSettings onChange={setTg} />
         </SetCard>
       )}
+
+      {/* Notifications on this device */}
+      <SetCard id="notifications" icon="bell" title="Notifications" desc="Get a nudge on this device when bets need settling." open={isOpen('notifications')} onToggle={() => toggleSet('notifications')}>
+        <PushSettings />
+      </SetCard>
 
       {/* Emails: account emails (password resets etc.) always send; tips/reminders can be switched off */}
       <SetCard id="emails" icon="account" title="Emails" desc="Choose which emails we send you." open={isOpen('emails')} onToggle={() => toggleSet('emails')}>

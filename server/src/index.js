@@ -22,6 +22,8 @@ import communityRoutes from './routes/community.js';
 import telegramRoutes from './routes/telegram.js';
 import { setupTelegram } from './lib/telegram.js';
 import { expireTips, remindSettle } from './lib/telegramBot.js';
+import pushRoutes from './routes/push.js';
+import { remindOpenBets } from './lib/push.js';
 import trackRoutes from './routes/track.js';
 import adminRoutes from './routes/admin.js';
 import unsubscribeRoutes from './routes/unsubscribe.js';
@@ -113,6 +115,7 @@ app.use('/api/settings', settingsRoutes);
 app.use('/api/share', shareRoutes);
 app.use('/api/community', communityRoutes);
 app.use('/api/telegram', telegramRoutes);
+app.use('/api/push', pushRoutes);
 
 // Usage tracking beacon — high-frequency (a heartbeat per open tab), so give it
 // a generous but bounded rate limit to blunt abuse.
@@ -138,6 +141,8 @@ app.use((err, _req, res, _next) => {
 
 app.listen(config.port, () => {
   console.log(`Betbooks API running on http://localhost:${config.port}`);
+  // Push notifications: nudge people about bets that are still open (checked every 10 minutes).
+  setInterval(() => { remindOpenBets().catch((e) => console.error('[push] reminders failed:', e.message)); }, 10 * 60_000).unref();
   // Telegram bot: register the webhook, then sweep for unanswered tips once a minute.
   if (config.telegram.token) {
     setupTelegram();
