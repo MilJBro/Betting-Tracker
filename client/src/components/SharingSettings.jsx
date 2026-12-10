@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { FEATURES } from '../features.js';
 import { api } from '../api.js';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
@@ -64,14 +65,14 @@ export default function SharingSettings() {
               <a className="btn-ghost btn-sm" href={url} target="_blank" rel="noreferrer" style={{ display: 'inline-block' }}>Open</a>
               <button type="button" className="btn-danger btn-sm" onClick={disable}>Stop sharing</button>
             </div>
-            <div style={{ marginTop: 14 }}>
+            {FEATURES.community && <div style={{ marginTop: 14 }}>
               <Toggle
                 label="List me in the community"
                 description="Appear in the Community directory so other users can find and follow you. Followers see your recent bets if “Show recent bets” is on."
                 checked={!!share.listed}
                 onChange={setListed}
               />
-            </div>
+            </div>}
           </>
         ) : (
           <button type="button" className="btn-primary" onClick={enable}>Create a share link</button>

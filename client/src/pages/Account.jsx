@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { FEATURES } from '../features.js';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { api, setToken, getToken } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -548,7 +549,7 @@ export default function Account() {
       </SetCard>
 
       {/* Sharing & community: public page, and the community directory */}
-      <SetCard id="sharing" icon="share" title="Sharing &amp; community" desc="Your public page, and who can find you." open={isOpen('sharing')} onToggle={() => toggleSet('sharing')}>
+      <SetCard id="sharing" icon="share" title={FEATURES.community ? 'Sharing & community' : 'Sharing'} desc={FEATURES.community ? 'Your public page, and who can find you.' : 'Your public page.'} open={isOpen('sharing')} onToggle={() => toggleSet('sharing')}>
         <SharingSettings />
       </SetCard>
 

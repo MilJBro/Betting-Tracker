@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { FEATURES } from '../features.js';
 import { useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -31,7 +32,7 @@ export default function Share() {
   }, [publicId]);
 
   useEffect(() => {
-    if (!user) { setFollow(null); return; }
+    if (!user || !FEATURES.community) { setFollow(null); return; }
     api.get(`/community/state/${publicId}`).then((d) => setFollow(d.available ? d : null)).catch(() => setFollow(null));
   }, [publicId, user]);
   useEffect(() => { if (profile) setFollowers(profile.followers || 0); }, [profile]);
@@ -67,7 +68,7 @@ export default function Share() {
       <div className="page-head">
         <div>
           <h1>{profile.displayName}</h1>
-          <p>Betting performance · shared publicly · {followers} follower{followers === 1 ? '' : 's'}</p>
+          <p>Betting performance · shared publicly{FEATURES.community ? ` · ${followers} follower${followers === 1 ? '' : 's'}` : ''}</p>
         </div>
         <div className="follow-row">
           {follow && !follow.you && (
@@ -75,7 +76,7 @@ export default function Share() {
               {follow.following ? 'Following' : 'Follow'}
             </button>
           )}
-          {!user && <a href="/" className="btn-primary" style={LINK_BTN}>Sign up to follow</a>}
+          {FEATURES.community && !user && <a href="/" className="btn-primary" style={LINK_BTN}>Sign up to follow</a>}
           <a href="/" className="btn-ghost" style={LINK_BTN}>{user ? 'Back to Betbooks' : 'Track your own →'}</a>
         </div>
       </div>
