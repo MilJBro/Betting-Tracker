@@ -89,7 +89,11 @@ async function linked(name, chat, settings, auto = false) {
   assert.match(link.j.url, /^https:\/\/t\.me\/BetbooksTestBot\?start=/);
   await hook(msg(chat, { text: `/start ${link.j.url.split('start=')[1]}` }));
   await waitFor(async () => true);
-  assert.ok(await waitFor(() => calls.find((c) => c.method === 'sendMessage' && c.chat_id === String(chat) && /Connected/.test(c.text))), 'bot confirms the link');
+  const welcome = await waitFor(() => calls.find((c) => c.method === 'sendMessage' && c.chat_id === String(chat) && /Connected/.test(c.text)));
+  assert.ok(welcome, 'bot confirms the link');
+  assert.match(welcome.text, /screenshot of a bet slip/, 'the welcome says what the bot does');
+  assert.match(welcome.text, /Undo/); assert.match(welcome.text, /\/track/); assert.match(welcome.text, /\/help/);
+  assert.ok(welcome.text.length < 700, 'and stays short');
   assert.equal((await call('/api/telegram/status', { token: u.token })).j.autoAdd, true, 'adding straight away is the default');
   if (!auto) await call('/api/telegram/auto', { method: 'POST', token: u.token, body: { on: false } }); // most tests below cover the ask-first flow
   return u;
