@@ -4,7 +4,8 @@ import { config } from './config.js';
 import { say, editText, tg, downloadFile, react, botUsername } from './telegram.js';
 import { readTips } from './tipReader.js';
 import { insertBet } from '../routes/bets.js';
-import { canReadTip, recordTip, telegramAllowance, FREE_TELEGRAM_LIMIT } from './plan.js';
+import { canReadTip, recordTip, telegramAllowance, FREE_TELEGRAM_LIMIT, isPro } from './plan.js';
+import { isAdmin } from './admin.js';
 import { mergeSettings } from './defaults.js';
 import { settlePayout } from './settle.js';
 
@@ -134,19 +135,31 @@ async function finishOrAsk(tip, patch = {}) {
 }
 
 // ---- incoming tips -----------------------------------------------------------------------
-const recent = new Map(); // chat -> timestamps, to cap how fast one chat can spend scans
-function limited(chatId) {
+const recent = new Map(); // chat -> timestamps, to cap how fast one chat can spend AI reads
+const warnedAt = new Map(); // chat -> when we last said "slow down", so it's said once, not once per message
+// An hour's allowance: 20 for a free account, three times that for Pro, ten times for the owner (who tests with piles of tips).
+const BASE_PER_HOUR = Number(process.env.TELEGRAM_TIPS_PER_HOUR) || 20;
+const perHour = (userId) => (isAdmin(userId) ? BASE_PER_HOUR * 10 : isPro(userId) ? BASE_PER_HOUR * 3 : BASE_PER_HOUR);
+function limited(chatId, userId) {
   const now = Date.now();
   const list = (recent.get(chatId) || []).filter((t) => now - t < 3600_000);
-  if (list.length >= 20) { recent.set(chatId, list); return true; }
+  if (list.length >= perHour(userId)) { recent.set(chatId, list); return { waitMin: Math.max(1, Math.ceil((list[0] + 3600_000 - now) / 60_000)) }; }
   list.push(now); recent.set(chatId, list);
-  return false;
+  return null;
 }
 
 async function handleTip(link, msg, source = null) {
   const chat = String(msg.chat.id);
   if (!config.anthropic.apiKey) { await say(chat, 'Reading tips isn’t switched on yet. Sorry!'); return false; }
-  if (limited(chat)) { await say(chat, 'That’s a lot of tips at once. Give it a few minutes and send the rest.'); return false; }
+  const slow = limited(chat, link.user_id);
+  if (slow) {
+    // Say it once (not once per message) with how long to wait.
+    if (Date.now() - (warnedAt.get(chat) || 0) > 10 * 60_000) {
+      warnedAt.set(chat, Date.now());
+      await say(chat, `That’s a lot of tips in a short time, so I’m pausing for about ${slow.waitMin} minute${slow.waitMin === 1 ? '' : 's'}. Send the rest after that.`);
+    }
+    return false;
+  }
   if (!canReadTip(link.user_id)) {
     await say(chat, `You’ve used your ${FREE_TELEGRAM_LIMIT} free tip reads for this month, so I can’t add this one. Go Pro for unlimited: ${config.appUrl}/pricing\n\nYour free reads come back at the start of next month.`);
     return false;
