@@ -1647,3 +1647,43 @@ html.ios-standalone .app-shell { min-height: 0; height: var(--app-h, 100dvh); }
 .rc-nr .rc-horse, .rc-nr .rc-no { text-decoration: line-through; color: var(--muted); }
 .rc-nr-tag { text-decoration: none; display: inline-block; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 6px; background: color-mix(in srgb, var(--loss) 20%, transparent); color: var(--loss); }
 .rc-foot { padding: 10px 16px 6px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); }
+
+/* ---- Calculators ---- */
+.calc-card { display: flex; flex-direction: column; gap: 14px; padding: 18px; }
+.calc-field { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.calc-label { font-size: 13px; font-weight: 700; color: var(--muted); }
+.calc-hint { font-size: 12px; color: var(--muted); font-weight: 500; }
+.calc-field input[aria-invalid="true"] { border-color: var(--loss); }
+.calc-money { display: flex; align-items: center; gap: 0; position: relative; }
+.calc-money i { font-style: normal; color: var(--muted); font-weight: 700; padding: 0 4px; }
+.calc-money input { flex: 1; min-width: 0; }
+.calc-check { display: flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 600; color: var(--text); margin: 0; }
+.calc-check input { width: auto; margin: 0; }
+.calc-leg { display: flex; align-items: flex-end; gap: 10px; }
+.calc-leg-odds { flex: 1; min-width: 0; }
+.calc-leg .calc-field select { width: 96px; }
+.calc-x { flex: none; width: 36px; height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; margin-bottom: 18px; }
+.calc-out { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 6px 16px; }
+.calc-row { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 10px 0; border-top: 1px solid var(--border); font-size: 14px; }
+.calc-row:first-child { border-top: 0; }
+.calc-row span { color: var(--muted); }
+.calc-row b { font-variant-numeric: tabular-nums; font-size: 15px; text-align: right; }
+.calc-big span { color: var(--text); font-weight: 700; }
+.calc-big b { font-size: 21px; }
+.calc-empty { padding: 14px; border-radius: 12px; background: var(--surface-2); border: 1px dashed var(--border); color: var(--muted); font-size: 13.5px; text-align: center; }
+.calc-banner { padding: 11px 14px; border-radius: 12px; font-weight: 700; font-size: 14px; }
+.calc-ok { background: color-mix(in srgb, var(--win) 16%, transparent); color: var(--win); }
+.calc-no { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+.calc-table-wrap { overflow-x: auto; }
+.calc-table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.calc-table th, .calc-table td { text-align: left; padding: 8px 10px 8px 0; border-top: 1px solid var(--border); white-space: nowrap; }
+.calc-table th { color: var(--muted); font-size: 12px; border-top: 0; }
+.calc-h2 { font-size: 19px; margin: 26px 0 8px; }
+.calc-p { color: var(--muted); line-height: 1.6; margin: 0 0 10px; font-size: 14.5px; }
+.card.calc-promo { margin: 24px 0 4px; padding: 20px; text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.calc-promo h2 { margin: 0; font-size: 19px; }
+.calc-promo p { margin: 0; color: var(--muted); font-size: 14px; max-width: 460px; }
+.calc-more { display: flex; flex-wrap: wrap; gap: 8px; }
+.calc-more a { padding: 7px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--text); text-decoration: none; font-size: 13px; font-weight: 600; }
+.calc-promo .btn-primary, .calc-page .btn-ghost { display: inline-block; text-decoration: none; padding: 10px 18px; border-radius: var(--radius-sm); font-weight: 700; font-size: 14px; }
+.calc-page .btn-ghost.btn-sm { padding: 7px 11px; font-size: 13px; }
