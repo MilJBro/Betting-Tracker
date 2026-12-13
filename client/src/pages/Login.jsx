@@ -25,6 +25,13 @@ const FEATURES = [
   },
 ];
 
+// Real screens from the app (sample bets), cropped to the top in CSS.
+const SCREENS = [
+  { src: '/screenshots/bets-narrow.png' },
+  { src: '/screenshots/home-narrow.png', main: true },
+  { src: '/screenshots/add-bet-narrow.png' },
+];
+
 const STEPS = [
   'Add a bet in seconds — sport, selection, stake and odds.',
   "Mark it won or lost with one tap when the result's in.",
@@ -39,61 +46,62 @@ function FeatureIcon({ children }) {
   );
 }
 
-// Swipeable row of review cards (one and a bit visible, so the next peeks in),
-// with dots underneath. Real reviews only — see reviews.js.
+// One review at a time, swipeable, with arrows (on wider screens) and dots that always match the card shown.
+// Real reviews only, see reviews.js.
 function ReviewCarousel({ reviews }) {
   const scroller = useRef(null);
   const [active, setActive] = useState(0);
+  const GAP = 14;
+  const step = () => (scroller.current ? scroller.current.clientWidth + GAP : 1);
 
   const onScroll = () => {
     const el = scroller.current;
     if (!el) return;
-    let best = 0, bestDist = Infinity;
-    for (let i = 0; i < el.children.length; i++) {
-      const d = Math.abs(el.children[i].offsetLeft - el.scrollLeft - 20);
-      if (d < bestDist) { best = i; bestDist = d; }
-    }
-    setActive(best);
+    setActive(Math.max(0, Math.min(reviews.length - 1, Math.round(el.scrollLeft / step()))));
   };
   const goTo = (i) => {
     const el = scroller.current;
-    const child = el?.children[i];
-    if (child) el.scrollTo({ left: child.offsetLeft - 20, behavior: 'smooth' });
+    if (el) el.scrollTo({ left: i * step(), behavior: 'smooth' });
   };
 
   return (
-    <>
+    <div className="lp-carousel">
       <div className="lp-review-row" ref={scroller} onScroll={onScroll}>
         {reviews.map((r) => (
           <figure className="lp-review" key={r.name + r.quote.slice(0, 24)}>
+            <span className="lp-quote-mark" aria-hidden="true">“</span>
             {r.rating >= 1 && (
               <div className="lp-stars" role="img" aria-label={`${r.rating} out of 5 stars`}>
                 {'★'.repeat(Math.min(5, Math.round(r.rating)))}
               </div>
             )}
-            <blockquote>“{r.quote}”</blockquote>
+            <blockquote>{r.quote}</blockquote>
             <figcaption>
               <span className="lp-review-name">{r.name}</span>
-              {r.detail && <span className="lp-review-detail"> · {r.detail}</span>}
+              {r.detail && <span className="lp-review-detail">{r.detail}</span>}
             </figcaption>
           </figure>
         ))}
       </div>
       {reviews.length > 1 && (
-        <div className="lp-review-dots" role="tablist" aria-label="Reviews">
-          {reviews.map((r, i) => (
-            <button
-              key={r.name + i}
-              type="button"
-              className={active === i ? 'on' : ''}
-              onClick={() => goTo(i)}
-              aria-label={`Review ${i + 1} of ${reviews.length}`}
-              aria-selected={active === i}
-            />
-          ))}
+        <div className="lp-review-nav">
+          <button type="button" className="lp-arrow" onClick={() => goTo(Math.max(0, active - 1))} disabled={active === 0} aria-label="Previous review">‹</button>
+          <div className="lp-review-dots" role="tablist" aria-label="Reviews">
+            {reviews.map((r, i) => (
+              <button
+                key={r.name + i}
+                type="button"
+                className={active === i ? 'on' : ''}
+                onClick={() => goTo(i)}
+                aria-label={`Review ${i + 1} of ${reviews.length}`}
+                aria-selected={active === i}
+              />
+            ))}
+          </div>
+          <button type="button" className="lp-arrow" onClick={() => goTo(Math.min(reviews.length - 1, active + 1))} disabled={active === reviews.length - 1} aria-label="Next review">›</button>
         </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -130,43 +138,62 @@ export default function Login() {
       <div className="landing">
         <div className="lp-topbar">
           <Logo />
+          <button type="button" className="lp-login" onClick={() => goAuth('login')}>Log in</button>
         </div>
 
-        <div className="lp-hero reveal">
-          <div className="lp-eyebrow">Betting Tracker</div>
-          <h1>The betting tracker<br /><span className="lp-h-accent">for serious punters.</span></h1>
-          <p className="sub">
-            Log bets in seconds and see your profit, ROI and win rate across every sport,
-            bookmaker and tipster. Your full betting record, in one place.
-          </p>
-          <div className="lp-trust">No ads · No gambling promotions · Free to use</div>
-        </div>
+        <section className="lp-hero reveal">
+          <div className="lp-hero-text">
+            <div className="lp-eyebrow">Betting Tracker</div>
+            <h1>The betting tracker<br /><span className="lp-h-accent">for serious punters.</span></h1>
+            <p className="sub">
+              Log bets in seconds and see your profit, ROI and win rate across every sport,
+              bookmaker and tipster. Your full betting record, in one place.
+            </p>
+            <div className="lp-cta">
+              <button type="button" className="btn-primary lp-cta-main" onClick={() => goAuth('register')}>Start free</button>
+              <button type="button" className="btn-ghost lp-cta-alt" onClick={() => goAuth('login')}>Log in</button>
+            </div>
+            <ul className="lp-trust">
+              <li>No ads</li><li>No gambling promotions</li><li>Free to use</li>
+            </ul>
+          </div>
+          <div className="lp-showcase" aria-hidden="true">
+            <div className="lp-phones">
+              {SCREENS.map((sc) => (
+                <img key={sc.src} className={'lp-phone' + (sc.main ? ' lp-phone-main' : '')} src={sc.src} alt="" width="780" height="1100" loading={sc.main ? 'eager' : 'lazy'} />
+              ))}
+            </div>
+            <div className="lp-sample">Sample data</div>
+          </div>
+        </section>
 
-        <div className="lp-featrow">
+        <section className="lp-featrow">
           {FEATURES.map((f, i) => (
             <div key={f.title} className="lp-feat3 reveal" style={{ transitionDelay: `${i * 0.08}s` }}>
               <div className="lp-feat3-ic"><FeatureIcon>{f.icon}</FeatureIcon></div>
-              <h3>{f.title}</h3>
-              <p>{f.body}</p>
+              <div className="lp-feat3-txt">
+                <h3>{f.title}</h3>
+                <p>{f.body}</p>
+              </div>
             </div>
           ))}
-        </div>
+        </section>
 
-        <div className="reveal">
-          <div className="section-title lp-h">How it works</div>
+        <section className="lp-sec reveal">
+          <div className="lp-sec-title">How it works</div>
           <div className="lp-steps">
             {STEPS.map((s, i) => (
               <div key={i} className="lp-step"><div className="lp-n">{i + 1}</div><div className="lp-t">{s}</div></div>
             ))}
           </div>
-        </div>
+        </section>
 
-        {/* Reviews — real user quotes only (see reviews.js). Hidden while empty. */}
+        {/* Reviews: real user quotes only (see reviews.js). Hidden while empty. */}
         {REVIEWS.length > 0 && (
-          <div className="lp-reviews reveal">
-            <div className="section-title lp-h">What people say</div>
+          <section className="lp-sec lp-reviews reveal">
+            <div className="lp-sec-title">What people say</div>
             <ReviewCarousel reviews={REVIEWS} />
-          </div>
+          </section>
         )}
 
         <div className="lp-pricing reveal">
@@ -190,8 +217,10 @@ export default function Login() {
           />
         </div>
 
-        <div className="section-title lp-h" id="get-started">Get started</div>
-        <AuthPanel mode={mode} onMode={setMode} />
+        <section className="lp-sec lp-auth" id="get-started">
+          <div className="lp-sec-title">Get started</div>
+          <AuthPanel mode={mode} onMode={setMode} />
+        </section>
 
         <InstallLink />
 
