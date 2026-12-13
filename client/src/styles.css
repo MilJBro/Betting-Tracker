@@ -1575,7 +1575,6 @@ html.ios-standalone .app-shell { min-height: 0; height: var(--app-h, 100dvh); }
 
 /* ---- Racing ---- */
 .center-pad { padding: 28px 8px; text-align: center; }
-.rc-page { padding-bottom: 40px; }
 .rc-demo { display: flex; gap: 9px; align-items: flex-start; padding: 10px 12px; margin-bottom: 14px; border-radius: 12px; font-size: 13px; line-height: 1.4; color: var(--text); background: color-mix(in srgb, var(--pending) 14%, transparent); border: 1px solid color-mix(in srgb, var(--pending) 40%, transparent); }
 .rc-demo svg { flex: none; margin-top: 2px; color: var(--pending); }
 .rc-tabs { margin-bottom: 12px; }
@@ -1698,7 +1697,6 @@ html.ios-standalone .app-shell { min-height: 0; height: var(--app-h, 100dvh); }
 .calc-item .di-name { overflow: visible; white-space: normal; }
 .calc-back, .calc-back:hover { display: inline-flex; align-items: center; gap: 2px; color: var(--muted); font-weight: 700; font-size: 14px; text-decoration: none; margin-bottom: 10px; }
 .calc-back-ic { transform: rotate(90deg); }
-.calc-app { padding-bottom: 40px; }
 .calc-app .calc-h2 { margin-top: 22px; }
 .calc-money { display: block; position: relative; }
 .calc-money input { width: 100%; }
@@ -1706,3 +1704,4 @@ html.ios-standalone .app-shell { min-height: 0; height: var(--app-h, 100dvh); }
 .calc-money i:first-child + input { padding-left: 30px; }
 .calc-money input + i { left: auto; right: 14px; }
 .calc-money input:has(+ i) { padding-right: 32px; }
+.calc-page .btn-ghost.calc-backbtn, .calc-app .btn-ghost.calc-backbtn, .calc-backbtn { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; margin-top: 22px; padding: 12px 16px; border-radius: var(--radius-sm); text-decoration: none; font-weight: 700; font-size: 14.5px; }

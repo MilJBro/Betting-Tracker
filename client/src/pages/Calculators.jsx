@@ -398,6 +398,7 @@ export function CalculatorPage() {
       <h2 className="calc-h2">How it works</h2>
       {calc.how.map((t, i) => <p key={i} className="calc-p">{t}</p>)}
       <Promo />
+      {user && <Link to="/calculators" className="btn-ghost calc-backbtn"><Icon name="chevron" size={16} className="calc-back-ic" /> Back to calculators</Link>}
       {!user && (
         <>
           <h2 className="calc-h2">More calculators</h2>
