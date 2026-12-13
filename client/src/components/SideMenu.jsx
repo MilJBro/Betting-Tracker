@@ -169,6 +169,17 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker, onDel
         </button>
       </div>
 
+      {/* Racing: the day's horse races */}
+      {FEATURES.racing && (
+      <div className="drawer-list" style={{ marginTop: 10 }}>
+        <button type="button" className="drawer-item" onClick={go('/racing')}>
+          <span className="di-ic"><Icon name="racing" size={18} /></span>
+          <span className="di-main"><span className="di-name">Racing</span><span className="di-sub">Today’s races and prices</span></span>
+          <Icon name="chevron" size={16} className="sm-chev" />
+        </button>
+      </div>
+      )}
+
       {/* Community: follow other punters (switched off for now, see features.js) */}
       {FEATURES.community && (
       <div className="drawer-list" style={{ marginTop: 10 }}>

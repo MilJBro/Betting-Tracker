@@ -61,6 +61,28 @@ export function AddBetProvider({ children }) {
   };
   const close = () => { setOpen(false); setInitialBet(null); };
 
+  // Open the slip with a runner already filled in (from the racing page): course and time, horse, price and
+  // the race's each-way terms. Stake is left for the person to enter, like a scanned bet.
+  const trackRunner = (fill) => {
+    openAddBet();
+    if (!hasTracker) return;
+    const bet = {
+      sport: 'Horse Racing',
+      event: fill.event || '',
+      selection: fill.selection || '',
+      odds: Number(fill.odds) > 0 ? Number(fill.odds) : '',
+      bet_type: '',
+      each_way: !!fill.each_way,
+      ew_fraction: fill.ew_fraction || '',
+      ew_places: fill.ew_places || '',
+      bookmaker: settings?.defaults?.bookmaker || '',
+      placed_at: fill.placed_at || '',
+    };
+    if (!bet.placed_at) delete bet.placed_at;
+    setInitialBet(bet);
+    setFormKey((k) => k + 1);
+  };
+
   // A scanned bet was read: re-mount the slip pre-filled with the extracted
   // fields for the user to confirm. We keep the detected bet type (single /
   // bet builder / accumulator) accurate and build the legs so a bet builder
@@ -237,7 +259,7 @@ export function AddBetProvider({ children }) {
   }, [settings, bets]);
 
   return (
-    <AddBetContext.Provider value={{ openAddBet, maybeSuggestScan }}>
+    <AddBetContext.Provider value={{ openAddBet, trackRunner, maybeSuggestScan }}>
       {children}
       {open && settings && (
         <BetForm
