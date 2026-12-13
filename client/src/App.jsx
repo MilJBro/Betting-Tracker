@@ -19,6 +19,7 @@ import AdminStats from './pages/AdminStats.jsx';
 import AdminUsers from './pages/AdminUsers.jsx';
 import Pricing from './pages/Pricing.jsx';
 import Community from './pages/Community.jsx';
+import Racing from './pages/Racing.jsx';
 import { useCommunityUnread } from './communityUnread.js';
 import { FEATURES } from './features.js';
 import InstallGate from './components/InstallGate.jsx';
@@ -39,12 +40,13 @@ const NAV_ALL = [
   { to: '/', end: true, icon: 'house', label: 'Dashboard', short: 'Home' },
   { to: '/bets', icon: 'bets', label: 'My bets', short: 'Bets' },
   { to: '/analytics', icon: 'analytics', label: 'Analytics', short: 'Stats' },
+  { to: '/racing', icon: 'racing', label: 'Racing', short: 'Racing' },
   { to: '/community', icon: 'users', label: 'Community', short: 'Community' },
   { to: '/pricing', icon: 'zap', label: 'Plans', short: 'Plans' },
   { to: '/account', icon: 'account', label: 'Account', short: 'You' },
 ];
 
-const NAV = NAV_ALL.filter((n) => FEATURES.community || n.to !== '/community');
+const NAV = NAV_ALL.filter((n) => (FEATURES.community || n.to !== '/community') && (FEATURES.racing || n.to !== '/racing'));
 
 // The mobile bottom bar: Home · Bets · [+ add] · Stats · You. Customise
 // (Style) lives inside the You/Account page there to keep the bar to five.
@@ -152,6 +154,7 @@ function AppBody() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/bets" element={<Bets />} />
             <Route path="/analytics" element={<Analytics />} />
+            <Route path="/racing" element={FEATURES.racing ? <Racing /> : <Navigate to="/" replace />} />
             <Route path="/customise" element={<Navigate to="/account?open=display,app" replace />} />
             <Route path="/community" element={FEATURES.community ? <Community /> : <Navigate to="/" replace />} />
             <Route path="/pricing" element={<Pricing />} />

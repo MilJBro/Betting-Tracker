@@ -23,6 +23,7 @@ import telegramRoutes from './routes/telegram.js';
 import { setupTelegram } from './lib/telegram.js';
 import { expireTips, remindSettle } from './lib/telegramBot.js';
 import pushRoutes from './routes/push.js';
+import racingRoutes from './routes/racing.js';
 import { remindOpenBets } from './lib/push.js';
 import trackRoutes from './routes/track.js';
 import adminRoutes from './routes/admin.js';
@@ -127,6 +128,7 @@ app.use('/api/share', shareRoutes);
 app.use('/api/community', communityRoutes);
 app.use('/api/telegram', telegramRoutes);
 app.use('/api/push', pushRoutes);
+app.use('/api/racing', racingRoutes);
 
 // Usage tracking beacon — high-frequency (a heartbeat per open tab), so give it
 // a generous but bounded rate limit to blunt abuse.
