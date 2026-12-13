@@ -1658,10 +1658,6 @@ html.ios-standalone .app-shell { min-height: 0; height: var(--app-h, 100dvh); }
 .calc-money input { flex: 1; min-width: 0; }
 .calc-check { display: flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 600; color: var(--text); margin: 0; }
 .calc-check input { width: auto; margin: 0; }
-.calc-leg { display: flex; align-items: flex-end; gap: 10px; }
-.calc-leg-odds { flex: 1; min-width: 0; }
-.calc-leg .calc-field select { width: 96px; }
-.calc-x { flex: none; width: 36px; height: 40px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; margin-bottom: 18px; }
 .calc-out { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 6px 16px; }
 .calc-row { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 10px 0; border-top: 1px solid var(--border); font-size: 14px; }
 .calc-row:first-child { border-top: 0; }
@@ -1705,3 +1701,16 @@ html.ios-standalone .app-shell { min-height: 0; height: var(--app-h, 100dvh); }
 .calc-money input + i { left: auto; right: 14px; }
 .calc-money input:has(+ i) { padding-right: 32px; }
 .calc-page .btn-ghost.calc-backbtn, .calc-app .btn-ghost.calc-backbtn, .calc-backbtn { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; margin-top: 22px; padding: 12px 16px; border-radius: var(--radius-sm); text-decoration: none; font-weight: 700; font-size: 14.5px; }
+
+.calc-legs { display: flex; flex-direction: column; gap: 10px; }
+.calc-leg { display: grid; grid-template-columns: 26px minmax(0, 1fr) 96px 40px; align-items: center; gap: 8px; }
+.calc-n { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); font-size: 12px; font-weight: 800; }
+.calc-legodds { position: relative; display: block; min-width: 0; }
+.calc-legodds input, .calc-leg select { height: 44px; box-sizing: border-box; width: 100%; margin: 0; }
+.calc-legodds em { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 12px; color: var(--muted); pointer-events: none; font-variant-numeric: tabular-nums; }
+.calc-legodds input[aria-invalid="true"] { border-color: var(--loss); }
+.calc-res-win { color: var(--win); font-weight: 700; }
+.calc-res-lose { color: var(--loss); font-weight: 700; }
+.calc-res-void { color: var(--muted); font-weight: 700; }
+.calc-x { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); cursor: pointer; }
+.calc-x:active { background: var(--surface); }
