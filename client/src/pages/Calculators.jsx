@@ -128,17 +128,30 @@ function Accumulator() {
   const settled = legs.some((l) => l.result !== 'win');
   return (
     <>
-      {legs.map((l, i) => (
-        <div key={i} className="calc-leg">
-          <div className="calc-leg-odds"><OddsIn label={`Selection ${i + 1} odds`} value={l.odds} onChange={(v) => set(i, { odds: v })} /></div>
-          <Field label="Result">
-            <select value={l.result} onChange={(e) => set(i, { result: e.target.value })}>
-              <option value="win">Win</option><option value="void">Void</option><option value="lose">Lose</option>
-            </select>
-          </Field>
-          {legs.length > 2 && <button type="button" className="calc-x" onClick={() => setLegs((a) => a.filter((_, j) => j !== i))} aria-label={`Remove selection ${i + 1}`}>×</button>}
-        </div>
-      ))}
+      <div className="calc-legs">
+        {legs.map((l, i) => {
+          const d = parseAnyOdds(l.odds);
+          const isDec = /^\d+(\.\d+)?$/.test(l.odds.trim());
+          return (
+            <div key={i} className="calc-leg">
+              <span className="calc-n">{i + 1}</span>
+              <span className="calc-legodds">
+                <input inputMode="text" autoCapitalize="off" autoCorrect="off" spellCheck="false" placeholder="Odds, e.g. 5/2"
+                  aria-label={`Selection ${i + 1} odds`} aria-invalid={l.odds !== '' && !d}
+                  value={l.odds} onChange={(e) => set(i, { odds: e.target.value })} />
+                {d > 1 && !isDec && <em>{d.toFixed(2)}</em>}
+              </span>
+              <select className={'calc-res calc-res-' + l.result} value={l.result} aria-label={`Selection ${i + 1} result`} onChange={(e) => set(i, { result: e.target.value })}>
+                <option value="win">Win</option><option value="void">Void</option><option value="lose">Lose</option>
+              </select>
+              <button type="button" className="calc-x" style={legs.length > 2 ? undefined : { visibility: 'hidden' }} tabIndex={legs.length > 2 ? 0 : -1}
+                onClick={() => setLegs((a) => a.filter((_, j) => j !== i))} aria-label={`Remove selection ${i + 1}`}>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+            </div>
+          );
+        })}
+      </div>
       {legs.length < 12 && <button type="button" className="btn-ghost btn-sm" onClick={() => setLegs((a) => [...a, { odds: '', result: 'win' }])}>+ Add a selection</button>}
       <MoneyIn label="Stake" value={stake} onChange={setStake} />
       <PctIn label="Winnings boost (optional)" value={boost} onChange={setBoost} />
