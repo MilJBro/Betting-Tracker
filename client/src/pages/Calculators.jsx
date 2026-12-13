@@ -4,9 +4,7 @@ import Logo from '../components/Logo.jsx';
 import Icon from '../components/Icon.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSeo } from '../useSeo.js';
-import {
-  parseAnyOdds, allFormats, singleBet, eachWay, accumulator, hedge, arbitrage, margin, expectedValue,
-} from '../calc.js';
+import { parseAnyOdds, allFormats, singleBet, eachWay, accumulator, hedge } from '../calc.js';
 
 // Free betting calculators. Public (no account), everything runs in the browser and nothing is sent anywhere.
 
@@ -185,95 +183,6 @@ function Hedge() {
   );
 }
 
-function Arbitrage() {
-  const [three, setThree] = useState(false);
-  const [odds, setOdds] = useState(['2.10', '2.05', '3.40']);
-  const [total, setTotal] = useState('100');
-  const used = three ? odds : odds.slice(0, 2);
-  const r = arbitrage({ odds: used.map(parseAnyOdds), total: num(total) });
-  return (
-    <>
-      <div className="seg-group" role="tablist">
-        <button type="button" className={'seg' + (!three ? ' on' : '')} onClick={() => setThree(false)}>Two outcomes</button>
-        <button type="button" className={'seg' + (three ? ' on' : '')} onClick={() => setThree(true)}>Three outcomes</button>
-      </div>
-      {used.map((o, i) => (
-        <OddsIn key={i} label={`Best odds for outcome ${i + 1}`} value={o} onChange={(v) => setOdds((a) => a.map((x, j) => (j === i ? v : x)))} />
-      ))}
-      <MoneyIn label="Total to stake" value={total} onChange={setTotal} />
-      {r ? (
-        <>
-          <div className={'calc-banner ' + (r.isArb ? 'calc-ok' : 'calc-no')}>
-            {r.isArb ? `Yes, this is an arbitrage: a guaranteed ${r.profitPercent}% profit.` : 'Not an arbitrage. Backing every outcome at these odds loses money.'}
-          </div>
-          <Rows rows={[
-            ...r.stakes.map((s, i) => [`Stake on outcome ${i + 1}`, gbp(s)]),
-            ['Return whichever wins', gbp(r.return)],
-            ['Profit', gbp(r.profit), tone(r.profit), true],
-            ['Book percentage', `${r.bookPercent}%`],
-          ]} />
-        </>
-      ) : <Empty />}
-    </>
-  );
-}
-
-function Margin() {
-  const [three, setThree] = useState(false);
-  const [odds, setOdds] = useState(['1.80', '2.10', '4.00']);
-  const used = three ? odds : odds.slice(0, 2);
-  const r = margin(used.map(parseAnyOdds));
-  return (
-    <>
-      <div className="seg-group" role="tablist">
-        <button type="button" className={'seg' + (!three ? ' on' : '')} onClick={() => setThree(false)}>Two outcomes</button>
-        <button type="button" className={'seg' + (three ? ' on' : '')} onClick={() => setThree(true)}>Three outcomes</button>
-      </div>
-      {used.map((o, i) => (
-        <OddsIn key={i} label={`Odds for outcome ${i + 1}`} value={o} onChange={(v) => setOdds((a) => a.map((x, j) => (j === i ? v : x)))} />
-      ))}
-      {r ? (
-        <>
-          <Rows rows={[['Bookmaker’s margin', `${r.margin}%`, '', true]]} />
-          <div className="calc-table-wrap">
-            <table className="calc-table">
-              <thead><tr><th>Outcome</th><th>Odds</th><th>Implied</th><th>Fair chance</th><th>Fair odds</th></tr></thead>
-              <tbody>{r.outcomes.map((o, i) => <tr key={i}><td>{i + 1}</td><td>{o.odds.toFixed(2)}</td><td>{o.implied}%</td><td>{o.fairProb}%</td><td><b>{o.fairOdds.toFixed(2)}</b></td></tr>)}</tbody>
-            </table>
-          </div>
-        </>
-      ) : <Empty>Enter odds for every outcome in the market.</Empty>}
-    </>
-  );
-}
-
-function ExpectedValue() {
-  const [stake, setStake] = useState('10');
-  const [odds, setOdds] = useState('2.5');
-  const [p, setP] = useState('45');
-  const [bank, setBank] = useState('');
-  const r = expectedValue({ stake: num(stake), odds: parseAnyOdds(odds), winPercent: num(p), bankroll: num(bank) });
-  return (
-    <>
-      <MoneyIn label="Stake" value={stake} onChange={setStake} />
-      <OddsIn label="Odds" value={odds} onChange={setOdds} />
-      <PctIn label="Your estimate of the chance it wins" value={p} onChange={setP} hint="Your honest estimate. The result is only as good as this number." />
-      <MoneyIn label="Your betting bank (optional, for Kelly)" value={bank} onChange={setBank} />
-      {r ? (
-        <Rows rows={[
-          ['Expected value of this bet', gbp(r.ev), tone(r.ev), true],
-          ['Expected return per £ staked', `${r.evPercent}%`, tone(r.evPercent)],
-          ['Your edge over the odds', `${r.edge}%`, tone(r.edge)],
-          ['Chance needed to break even', `${r.breakEven}%`],
-          ['Fair odds at your estimate', r.fairOdds.toFixed(2)],
-          ['Kelly stake', `${r.kellyPercent}% of your bank`],
-          ...(r.kellyStake != null ? [['Kelly stake in £', gbp(r.kellyStake)], ['Half Kelly (safer)', gbp(r.halfKellyStake)]] : []),
-        ]} />
-      ) : <Empty>Enter a chance between 0 and 100%.</Empty>}
-    </>
-  );
-}
-
 // ---------------------------------------------------------------- the list
 export const CALCULATORS = [
   {
@@ -305,24 +214,6 @@ export const CALCULATORS = [
     seo: ['Hedge bet calculator | Betbooks', 'Free hedge calculator. Lock in a profit after your bet is going well by betting the other side or laying on an exchange.'],
     blurb: 'Lock in the same result whichever way it goes.',
     how: ['If your first bet looks good, you can bet on the other outcome to make the result the same either way. The calculator shows how much to stake.', 'On an exchange you lay the outcome instead, and the exchange takes commission from your winnings. Hedging gives up some potential profit in exchange for certainty, so it is a choice and not always the right one.'],
-  },
-  {
-    slug: 'arbitrage-calculator', icon: 'trend', name: 'Arbitrage calculator', Comp: Arbitrage,
-    seo: ['Arbitrage betting calculator | Betbooks', 'Free arbitrage calculator for two or three outcome markets. Check if the best odds give a guaranteed profit and how to split your stake.'],
-    blurb: 'Check if the odds guarantee a profit, and how to split the stake.',
-    how: ['An arbitrage exists when the best odds across bookmakers add up to less than 100% once you turn each into a chance. Backing every outcome in the right amounts then pays out the same, whichever wins.', 'In practice, odds change quickly and bookmakers limit or close accounts that arb regularly. Rounded stakes and a delay between placing bets can also erase the profit.'],
-  },
-  {
-    slug: 'margin-calculator', icon: 'analytics', name: 'Margin and fair odds calculator', Comp: Margin,
-    seo: ['Bookmaker margin calculator: remove the vig | Betbooks', 'Free margin calculator. Find a bookmaker\'s overround on any market and work out the fair odds with the margin taken out.'],
-    blurb: 'How much a bookmaker is taking, and the fair odds without it.',
-    how: ['Turn the odds of every outcome into chances and add them up. In a fair market they total 100%. The amount over is the bookmaker’s margin.', 'The fair odds spread that margin evenly across the outcomes. It is a simple method, so treat the results as a guide. Bookmakers often load more of the margin onto the outsiders.'],
-  },
-  {
-    slug: 'expected-value-calculator', icon: 'pulse', name: 'Expected value and Kelly calculator', Comp: ExpectedValue,
-    seo: ['Expected value (EV) and Kelly calculator | Betbooks', 'Free EV calculator. Find the expected value of a bet from your own win chance, plus the Kelly stake for your bank.'],
-    blurb: 'Is a bet worth it? Expected value and a Kelly stake.',
-    how: ['Expected value is the average result if you could place the same bet many times. A positive number means the odds are bigger than your estimated chance justifies.', 'It depends entirely on your estimate of the chance, and most people overrate their edge. The Kelly stake gives the bank share that grows it fastest if your estimate is right, which is why many use half Kelly. Nothing here guarantees a profit.'],
   },
 ];
 
@@ -360,13 +251,13 @@ function Promo() {
 }
 
 export function CalculatorsIndex() {
-  useSeo('Free betting calculators | Betbooks', 'Free betting calculators: odds converter, each-way, accumulator, hedge, arbitrage, margin, expected value and Kelly. No sign-up, and nothing leaves your browser.');
+  useSeo('Free betting calculators | Betbooks', 'Free betting calculators: odds converter, bet returns, each-way, accumulator and hedge. No sign-up, and nothing leaves your browser.');
   return (
     <PageShell>
       <div className="page-head calc-head">
         <div>
           <h1>Calculators</h1>
-          <p>Quick tools for working out returns, odds and value. Everything runs on your device.</p>
+          <p>Quick tools for working out returns and odds. Everything runs on your device.</p>
         </div>
       </div>
       <div className="card calc-list">

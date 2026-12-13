@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAnyOdds, allFormats, singleBet, eachWay, accumulator, hedge, arbitrage, margin, expectedValue } from './calc.js';
+import { parseAnyOdds, allFormats, singleBet, eachWay, accumulator, hedge } from './calc.js';
 
 test('odds can be typed in any format', () => {
   assert.equal(parseAnyOdds('5/2'), 3.5);
@@ -64,38 +64,4 @@ test('hedge: the same profit whichever side wins', () => {
   assert.ok(l.profitEither > 0);
   // no commission lay: stake = S*A/B
   assert.equal(hedge({ backStake: 10, backOdds: 5, otherOdds: 2, mode: 'lay' }).hedgeStake, 25);
-});
-
-test('arbitrage: spots a real one and not a normal market', () => {
-  const a = arbitrage({ odds: [2.1, 2.1], total: 100 });
-  assert.equal(a.isArb, true);
-  assert.deepEqual(a.stakes, [50, 50]);
-  assert.equal(a.profit, 5);
-  const n = arbitrage({ odds: [1.9, 1.9], total: 100 });
-  assert.equal(n.isArb, false);
-  assert.ok(n.profit < 0);
-  assert.equal(arbitrage({ odds: [2, 0], total: 100 }), null);
-});
-
-test('margin and fair odds', () => {
-  const m = margin([1.9, 1.9]);
-  assert.equal(m.margin, 5.26);
-  assert.equal(m.outcomes[0].fairProb, 50);
-  assert.equal(m.outcomes[0].fairOdds, 2);
-  assert.equal(margin([2, 2]).margin, 0);
-  assert.equal(margin([2]), null);
-});
-
-test('expected value and Kelly', () => {
-  const e = expectedValue({ stake: 10, odds: 2.5, winPercent: 50, bankroll: 1000 });
-  assert.equal(e.ev, 2.5);
-  assert.equal(e.edge, 25);
-  assert.equal(e.breakEven, 40);
-  assert.equal(e.fairOdds, 2);
-  assert.equal(e.kellyPercent, 16.67);
-  assert.equal(e.kellyStake, 166.67);
-  const bad = expectedValue({ stake: 10, odds: 2, winPercent: 40 });
-  assert.equal(bad.ev, -2);
-  assert.equal(bad.kellyPercent, 0);
-  assert.equal(expectedValue({ stake: 10, odds: 2, winPercent: 100 }), null);
 });
