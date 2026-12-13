@@ -180,15 +180,6 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker, onDel
       </div>
       )}
 
-      {/* Free calculators (also public pages, good for search) */}
-      <div className="drawer-list" style={{ marginTop: 10 }}>
-        <button type="button" className="drawer-item" onClick={go('/calculators')}>
-          <span className="di-ic"><Icon name="sliders" size={18} /></span>
-          <span className="di-main"><span className="di-name">Calculators</span><span className="di-sub">Each-way, hedge, accumulator and more</span></span>
-          <Icon name="chevron" size={16} className="sm-chev" />
-        </button>
-      </div>
-
       {/* Community: follow other punters (switched off for now, see features.js) */}
       {FEATURES.community && (
       <div className="drawer-list" style={{ marginTop: 10 }}>
