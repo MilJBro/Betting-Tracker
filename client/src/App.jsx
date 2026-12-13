@@ -20,6 +20,7 @@ import AdminUsers from './pages/AdminUsers.jsx';
 import Pricing from './pages/Pricing.jsx';
 import Community from './pages/Community.jsx';
 import Racing from './pages/Racing.jsx';
+import { CalculatorsIndex, CalculatorPage } from './pages/Calculators.jsx';
 import { useCommunityUnread } from './communityUnread.js';
 import { FEATURES } from './features.js';
 import InstallGate from './components/InstallGate.jsx';
@@ -242,7 +243,7 @@ function OnboardingReady() {
 
 // Public pages have no app data to wait for, so drop the boot splash as soon as they mount
 // (otherwise a direct visit to a share link, the blog or the legal pages sits behind it).
-const PUBLIC_PREFIXES = ['/share/', '/reset-password', '/terms', '/privacy', '/blog'];
+const PUBLIC_PREFIXES = ['/share/', '/reset-password', '/terms', '/privacy', '/blog', '/calculators'];
 
 export default function App() {
   const { user, loading } = useAuth();
@@ -260,6 +261,8 @@ export default function App() {
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/terms" element={<Terms />} />
       <Route path="/privacy" element={<Privacy />} />
+      <Route path="/calculators" element={<CalculatorsIndex />} />
+      <Route path="/calculators/:slug" element={<CalculatorPage />} />
       <Route path="/blog" element={<Blog />} />
       <Route path="/blog/:slug" element={<BlogPost />} />
       <Route
