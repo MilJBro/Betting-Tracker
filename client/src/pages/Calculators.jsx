@@ -385,6 +385,7 @@ export function CalculatorsIndex() {
 
 export function CalculatorPage() {
   const { slug } = useParams();
+  const { user } = useAuth();
   const calc = CALCULATORS.find((c) => c.slug === slug);
   useSeo(calc?.seo[0], calc?.seo[1]);
   if (!calc) return <Navigate to="/calculators" replace />;
@@ -397,10 +398,14 @@ export function CalculatorPage() {
       <h2 className="calc-h2">How it works</h2>
       {calc.how.map((t, i) => <p key={i} className="calc-p">{t}</p>)}
       <Promo />
-      <h2 className="calc-h2">More calculators</h2>
-      <div className="calc-more">
-        {CALCULATORS.filter((c) => c.slug !== slug).map((c) => <Link key={c.slug} to={`/calculators/${c.slug}`}>{c.name}</Link>)}
-      </div>
+      {!user && (
+        <>
+          <h2 className="calc-h2">More calculators</h2>
+          <div className="calc-more">
+            {CALCULATORS.filter((c) => c.slug !== slug).map((c) => <Link key={c.slug} to={`/calculators/${c.slug}`}>{c.name}</Link>)}
+          </div>
+        </>
+      )}
     </PageShell>
   );
 }
