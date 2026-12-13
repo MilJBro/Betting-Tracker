@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams, Navigate } from 'react-router-dom';
 import Logo from '../components/Logo.jsx';
+import Icon from '../components/Icon.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSeo } from '../useSeo.js';
 import {
@@ -276,63 +277,65 @@ function ExpectedValue() {
 // ---------------------------------------------------------------- the list
 export const CALCULATORS = [
   {
-    slug: 'odds-converter', name: 'Odds converter', Comp: OddsConverter,
+    slug: 'odds-converter', icon: 'sliders', name: 'Odds converter', Comp: OddsConverter,
     seo: ['Odds converter: fractional, decimal and American | Betbooks', 'Free odds converter. Turn fractional odds like 5/2 into decimal or American odds and see the implied chance, instantly.'],
     blurb: 'Fractional, decimal and American odds, plus the implied chance.',
     how: ['Type odds in any style: 5/2, 3.5, +250 or evens. You get every format back, plus the chance the odds imply.', 'Decimal odds include your stake. 3.5 pays £3.50 back for every £1, which is £2.50 profit and your £1 returned. The implied chance is 1 divided by the decimal odds, so 3.5 is about 28.6%.'],
   },
   {
-    slug: 'bet-calculator', name: 'Bet returns calculator', Comp: BetReturns,
+    slug: 'bet-calculator', icon: 'coins', name: 'Bet returns calculator', Comp: BetReturns,
     seo: ['Bet calculator: returns, profit and free bets | Betbooks', 'Free single bet calculator. Work out your return and profit from any stake and odds, with winnings boosts and free bets.'],
     blurb: 'Returns and profit on a single bet, with boosts and free bets.',
     how: ['Enter your stake and odds to see what a winning bet returns. Add a winnings boost to see the extra profit. A boost raises your winnings only, never your stake.', 'A free bet never returns its stake, so a £10 free bet at 3.0 returns £20, not £30.'],
   },
   {
-    slug: 'each-way-calculator', name: 'Each-way calculator', Comp: EachWay,
+    slug: 'each-way-calculator', icon: 'ticket', name: 'Each-way calculator', Comp: EachWay,
     seo: ['Each-way bet calculator | Betbooks', 'Free each-way calculator. Enter your stake, odds and the place terms to see exactly what you get if your horse wins, places or loses.'],
     blurb: 'What an each-way bet pays if it wins, places or loses.',
     how: ['An each-way bet is two bets: one on the horse to win and one on it to place. The total cost is double the stake you enter.', 'The place part pays at a fraction of the odds, such as 1/5 for a handicap with enough runners. If the horse wins you collect both parts. If it only places you collect the place part, which may not cover the cost of both bets. Check the exact terms with your bookmaker, because they change with the number of runners.'],
   },
   {
-    slug: 'accumulator-calculator', name: 'Accumulator calculator', Comp: Accumulator,
+    slug: 'accumulator-calculator', icon: 'layers', name: 'Accumulator calculator', Comp: Accumulator,
     seo: ['Accumulator calculator: odds and returns | Betbooks', 'Free accumulator calculator. Combine up to 12 selections, add a boost, and see your combined odds and return, including void and lost legs.'],
     blurb: 'Combined odds and returns, with void and losing selections.',
     how: ['An accumulator multiplies the odds of every selection together, and every selection has to win. That is why the returns are large and the chances small.', 'If a selection is void, it is usually treated as odds of 1.0 and the rest of the bet carries on. One losing selection loses the whole bet.'],
   },
   {
-    slug: 'hedge-calculator', name: 'Hedge calculator', Comp: Hedge,
+    slug: 'hedge-calculator', icon: 'target', name: 'Hedge calculator', Comp: Hedge,
     seo: ['Hedge bet calculator | Betbooks', 'Free hedge calculator. Lock in a profit after your bet is going well by betting the other side or laying on an exchange.'],
     blurb: 'Lock in the same result whichever way it goes.',
     how: ['If your first bet looks good, you can bet on the other outcome to make the result the same either way. The calculator shows how much to stake.', 'On an exchange you lay the outcome instead, and the exchange takes commission from your winnings. Hedging gives up some potential profit in exchange for certainty, so it is a choice and not always the right one.'],
   },
   {
-    slug: 'arbitrage-calculator', name: 'Arbitrage calculator', Comp: Arbitrage,
+    slug: 'arbitrage-calculator', icon: 'trend', name: 'Arbitrage calculator', Comp: Arbitrage,
     seo: ['Arbitrage betting calculator | Betbooks', 'Free arbitrage calculator for two or three outcome markets. Check if the best odds give a guaranteed profit and how to split your stake.'],
     blurb: 'Check if the odds guarantee a profit, and how to split the stake.',
     how: ['An arbitrage exists when the best odds across bookmakers add up to less than 100% once you turn each into a chance. Backing every outcome in the right amounts then pays out the same, whichever wins.', 'In practice, odds change quickly and bookmakers limit or close accounts that arb regularly. Rounded stakes and a delay between placing bets can also erase the profit.'],
   },
   {
-    slug: 'margin-calculator', name: 'Margin and fair odds calculator', Comp: Margin,
+    slug: 'margin-calculator', icon: 'analytics', name: 'Margin and fair odds calculator', Comp: Margin,
     seo: ['Bookmaker margin calculator: remove the vig | Betbooks', 'Free margin calculator. Find a bookmaker\'s overround on any market and work out the fair odds with the margin taken out.'],
     blurb: 'How much a bookmaker is taking, and the fair odds without it.',
     how: ['Turn the odds of every outcome into chances and add them up. In a fair market they total 100%. The amount over is the bookmaker’s margin.', 'The fair odds spread that margin evenly across the outcomes. It is a simple method, so treat the results as a guide. Bookmakers often load more of the margin onto the outsiders.'],
   },
   {
-    slug: 'expected-value-calculator', name: 'Expected value and Kelly calculator', Comp: ExpectedValue,
+    slug: 'expected-value-calculator', icon: 'pulse', name: 'Expected value and Kelly calculator', Comp: ExpectedValue,
     seo: ['Expected value (EV) and Kelly calculator | Betbooks', 'Free EV calculator. Find the expected value of a bet from your own win chance, plus the Kelly stake for your bank.'],
     blurb: 'Is a bet worth it? Expected value and a Kelly stake.',
     how: ['Expected value is the average result if you could place the same bet many times. A positive number means the odds are bigger than your estimated chance justifies.', 'It depends entirely on your estimate of the chance, and most people overrate their edge. The Kelly stake gives the bank share that grows it fastest if your estimate is right, which is why many use half Kelly. Nothing here guarantees a profit.'],
   },
 ];
 
+// Signed in: sits inside the app (header, bottom bar) like any other screen. Signed out: a simple public page.
 function PageShell({ children }) {
   const { user } = useAuth();
+  if (user) return <div className="main calc-app">{children}</div>;
   return (
     <div className="legal-wrap">
       <div className="legal calc-page">
         <div className="row spread" style={{ marginBottom: 20 }}>
           <Link to="/" className="brand" style={{ fontSize: 20, textDecoration: 'none', color: 'var(--text)' }}><Logo /></Link>
-          <Link to="/" className="btn-ghost btn-sm">{user ? '← Back to app' : '← Back'}</Link>
+          <Link to="/" className="btn-ghost btn-sm">← Back</Link>
         </div>
         {children}
         <div className="legal-foot muted">
@@ -346,11 +349,12 @@ function PageShell({ children }) {
 
 function Promo() {
   const { user } = useAuth();
+  if (user) return null; // already a member, no need to sell it to them
   return (
     <div className="card calc-promo">
       <h2>Keep track of every bet</h2>
       <p>Betbooks logs your bets, works out your profit, ROI and win rate, and shows where you win and lose. It’s free to start.</p>
-      <Link to="/" className="btn-primary">{user ? 'Open Betbooks' : 'Start tracking free'}</Link>
+      <Link to="/" className="btn-primary">Start tracking free</Link>
     </div>
   );
 }
@@ -359,13 +363,18 @@ export function CalculatorsIndex() {
   useSeo('Free betting calculators | Betbooks', 'Free betting calculators: odds converter, each-way, accumulator, hedge, arbitrage, margin, expected value and Kelly. No sign-up, and nothing leaves your browser.');
   return (
     <PageShell>
-      <h1 style={{ marginBottom: 4, fontSize: 26 }}>Free betting calculators</h1>
-      <p className="muted" style={{ marginTop: 0 }}>Quick, no sign-up tools. Everything runs on your device and nothing you type is sent anywhere.</p>
-      <div className="blog-list">
+      <div className="page-head calc-head">
+        <div>
+          <h1>Calculators</h1>
+          <p>Quick tools for working out returns, odds and value. Everything runs on your device.</p>
+        </div>
+      </div>
+      <div className="card calc-list">
         {CALCULATORS.map((c) => (
-          <Link key={c.slug} to={`/calculators/${c.slug}`} className="blog-card">
-            <h2>{c.name}</h2>
-            <p className="muted">{c.blurb}</p>
+          <Link key={c.slug} to={`/calculators/${c.slug}`} className="calc-item">
+            <span className="di-ic"><Icon name={c.icon} size={18} /></span>
+            <span className="di-main"><span className="di-name">{c.name}</span><span className="di-sub">{c.blurb}</span></span>
+            <Icon name="chevron" size={16} className="sm-chev" />
           </Link>
         ))}
       </div>
@@ -382,8 +391,8 @@ export function CalculatorPage() {
   const { Comp } = calc;
   return (
     <PageShell>
-      <div className="muted" style={{ fontSize: 13, marginBottom: 6 }}><Link to="/calculators" style={{ color: 'inherit' }}>Calculators</Link> › {calc.name}</div>
-      <h1 style={{ marginBottom: 14, fontSize: 26 }}>{calc.name}</h1>
+      <Link to="/calculators" className="calc-back"><Icon name="chevron" size={16} className="calc-back-ic" /> Calculators</Link>
+      <div className="page-head calc-head"><h1>{calc.name}</h1></div>
       <div className="card calc-card"><Comp key={calc.slug} /></div>
       <h2 className="calc-h2">How it works</h2>
       {calc.how.map((t, i) => <p key={i} className="calc-p">{t}</p>)}

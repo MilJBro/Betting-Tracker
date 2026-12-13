@@ -155,6 +155,8 @@ function AppBody() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/bets" element={<Bets />} />
             <Route path="/analytics" element={<Analytics />} />
+            <Route path="/calculators" element={<CalculatorsIndex />} />
+            <Route path="/calculators/:slug" element={<CalculatorPage />} />
             <Route path="/racing" element={FEATURES.racing ? <Racing /> : <Navigate to="/" replace />} />
             <Route path="/customise" element={<Navigate to="/account?open=display,app" replace />} />
             <Route path="/community" element={FEATURES.community ? <Community /> : <Navigate to="/" replace />} />
@@ -261,8 +263,9 @@ export default function App() {
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/terms" element={<Terms />} />
       <Route path="/privacy" element={<Privacy />} />
-      <Route path="/calculators" element={<CalculatorsIndex />} />
-      <Route path="/calculators/:slug" element={<CalculatorPage />} />
+      {/* Visitors get the public calculators; signed-in people get them inside the app (see AppBody). */}
+      {!user && !loading && <Route path="/calculators" element={<CalculatorsIndex />} />}
+      {!user && !loading && <Route path="/calculators/:slug" element={<CalculatorPage />} />}
       <Route path="/blog" element={<Blog />} />
       <Route path="/blog/:slug" element={<BlogPost />} />
       <Route
