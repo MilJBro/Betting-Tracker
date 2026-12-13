@@ -1,0 +1,37 @@
+# Betbooks: notes for Claude
+
+Betbooks (betbooks.co.uk) is a betting tracker. Users log bets and see profit, ROI, win rate and charts. It also has a Telegram bot that reads tips and bet slips with AI, a PWA with offline mode and push notifications, and a free/Pro plan.
+
+## Layout
+- npm workspaces monorepo. Node 20.x only (newer Node breaks the `better-sqlite3` install).
+- `client/`: React + Vite. Pages in `src/pages`, shared pieces in `src/components`, state in `src/context`. `public/sw.js` is the service worker.
+- `server/`: Express + SQLite (`better-sqlite3`). Routes in `src/routes`, logic in `src/lib`. Telegram bot is `src/lib/telegramBot.js`; AI slip/tip reading is `routes/scan.js`, `lib/tipReader.js`, `lib/tipParse.js`.
+- Hosting: Render. Pushing to `main` auto-deploys. Settings and secrets live in the Render dashboard, never in the repo. See `DEPLOY.md`.
+
+## Running and testing
+- Install: `npm install` at the repo root.
+- Server tests: `cd server && npm test`. Occasionally flaky under load from port collisions, so re-run before assuming a real failure.
+- Client tests: `cd client && npm test`. Build check: `cd client && npx vite build`.
+- Always run both test suites and the build before deploying.
+
+## How the owner likes to work
+- Deploy straight to `main` (commit, push the working branch, merge to `main`, push). Do not open pull requests unless asked.
+- Say what you did in plain English. The owner is not a developer, so give step-by-step "dummies" instructions for anything done outside the code.
+- UI: clean, uncluttered and consistent with the existing app (rounded cards, the green accent, list rows like the side menu). Dislikes boxy layouts, jumpy animations and confirmation pop-ups for things that should just happen. Gestures must feel smooth.
+- Test UI changes in a real browser (Playwright, phone-sized viewport) before shipping. The owner uses an iPhone (installed PWA) and a Windows PC.
+- Keep personal details out of commits, logs and any outside service.
+- The owner's account is always Pro (set by `ADMIN_EMAILS`).
+- Never put a model name or version in commit messages, code comments or docs.
+
+## Switched off or parked on purpose
+- Community (`FEATURES.community` in `client/src/features.js`): hidden from the app and menus.
+- Racing (`FEATURES.racing`): built (server `lib/racing`, `routes/racing.js`, page `pages/Racing.jsx`) but hidden. It runs on a made-up demo data feed. Needs a real data supplier before it can be turned on.
+- App Store / Google Play / Windows packaging: put to one side. Open question: Apple and Google require their own in-app purchase for digital subscriptions, and Pro currently uses Stripe. Decide this before building store versions (PWABuilder scan was clean; screenshots are in `client/public/screenshots`).
+- Football stats page: only an idea so far (would need a paid football data API, so check licensing first).
+
+## Things to know about the code
+- Bet types are Single, Double, Treble, Accumulator (4+) and Bet builder. Each-way: the stored stake is the doubled total.
+- Telegram tip reading: free users get 5 tip reads and 5 scans a month, counted separately. Bets from tips are always auto-added (uncertain ones with a note). The owner can run an accuracy check from the Users page in the app (the real AI cannot be tested without an API key).
+- `server/src/lib/aiAlert.js` emails the owner when the AI account runs out of credit.
+- The calculators (`/calculators`, `client/src/calc.js`) are public pages, also shown inside the app when signed in.
+- iOS installed-app quirks matter: swipe-back is disabled, status bar and viewport have special handling.
