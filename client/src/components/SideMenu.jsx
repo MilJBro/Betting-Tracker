@@ -180,6 +180,17 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker, onDel
       </div>
       )}
 
+      {/* Free bets and boosts you've been given */}
+      {FEATURES.offers && (
+      <div className="drawer-list" style={{ marginTop: 10 }}>
+        <button type="button" className="drawer-item" onClick={go('/offers')}>
+          <span className="di-ic"><Icon name="gift" size={18} /></span>
+          <span className="di-main"><span className="di-name">Offers</span><span className="di-sub">Free bets and boosts</span></span>
+          <Icon name="chevron" size={16} className="sm-chev" />
+        </button>
+      </div>
+      )}
+
       {/* Free calculators (also public pages, good for search) */}
       <div className="drawer-list" style={{ marginTop: 10 }}>
         <button type="button" className="drawer-item" onClick={go('/calculators')}>

@@ -20,6 +20,7 @@ import AdminUsers from './pages/AdminUsers.jsx';
 import Pricing from './pages/Pricing.jsx';
 import Community from './pages/Community.jsx';
 import Racing from './pages/Racing.jsx';
+import Offers from './pages/Offers.jsx';
 import { CalculatorsIndex, CalculatorPage } from './pages/Calculators.jsx';
 import { useCommunityUnread } from './communityUnread.js';
 import { FEATURES } from './features.js';
@@ -41,13 +42,14 @@ const NAV_ALL = [
   { to: '/', end: true, icon: 'house', label: 'Dashboard', short: 'Home' },
   { to: '/bets', icon: 'bets', label: 'My bets', short: 'Bets' },
   { to: '/analytics', icon: 'analytics', label: 'Analytics', short: 'Stats' },
+  { to: '/offers', icon: 'gift', label: 'Offers', short: 'Offers' },
   { to: '/racing', icon: 'racing', label: 'Racing', short: 'Racing' },
   { to: '/community', icon: 'users', label: 'Community', short: 'Community' },
   { to: '/pricing', icon: 'zap', label: 'Plans', short: 'Plans' },
   { to: '/account', icon: 'account', label: 'Account', short: 'You' },
 ];
 
-const NAV = NAV_ALL.filter((n) => (FEATURES.community || n.to !== '/community') && (FEATURES.racing || n.to !== '/racing'));
+const NAV = NAV_ALL.filter((n) => (FEATURES.community || n.to !== '/community') && (FEATURES.racing || n.to !== '/racing') && (FEATURES.offers || n.to !== '/offers'));
 
 // The mobile bottom bar: Home · Bets · [+ add] · Stats · You. Customise
 // (Style) lives inside the You/Account page there to keep the bar to five.
@@ -157,6 +159,7 @@ function AppBody() {
             <Route path="/analytics" element={<Analytics />} />
             <Route path="/calculators" element={<CalculatorsIndex />} />
             <Route path="/calculators/:slug" element={<CalculatorPage />} />
+            <Route path="/offers" element={FEATURES.offers ? <Offers /> : <Navigate to="/" replace />} />
             <Route path="/racing" element={FEATURES.racing ? <Racing /> : <Navigate to="/" replace />} />
             <Route path="/customise" element={<Navigate to="/account?open=display,app" replace />} />
             <Route path="/community" element={FEATURES.community ? <Community /> : <Navigate to="/" replace />} />

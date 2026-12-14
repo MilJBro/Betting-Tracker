@@ -243,6 +243,26 @@ ensureColumn('telegram_tips', 'ask_message_id', 'INTEGER'); // the "what odds / 
 ensureColumn('telegram_tips', 'asked_at', 'INTEGER');
 ensureColumn('telegram_links', 'auto_add', 'INTEGER NOT NULL DEFAULT 1'); // add tips straight away (1) or ask Track this bet? first (0)
 
+// Offers: free bets and boosts a person has been given, so none expire unused.
+db.exec(`
+CREATE TABLE IF NOT EXISTS offers (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind        TEXT NOT NULL,            -- 'free_bet' | 'boost' | 'other'
+  bookmaker   TEXT,
+  amount      REAL,                     -- free bet value
+  boost_pct   REAL,                     -- winnings boost, e.g. 25 means +25%
+  note        TEXT,
+  expires_on  TEXT,                     -- YYYY-MM-DD (UK date), or null for no expiry
+  status      TEXT NOT NULL DEFAULT 'active', -- 'active' | 'used'
+  used_at     TEXT,
+  reminded_at TEXT,
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_offers_user ON offers(user_id, status);
+`);
+
 // Push notifications: one row per device that turned them on, a one-row-per-user
 // record of the last reminder, and a tiny key/value table for the VAPID keys.
 db.exec(`

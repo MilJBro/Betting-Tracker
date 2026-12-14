@@ -49,6 +49,13 @@ const BOOSTS = [
   { v: 0.5, label: '+50%' },
 ];
 
+// The usual boost choices, plus the current one when it's an odd size (e.g. a 10% boost carried over from an offer).
+function boostOptions(current) {
+  const c = Number(current) || 0;
+  if (!c || BOOSTS.some((b) => b.v === c)) return BOOSTS;
+  return [...BOOSTS, { v: c, label: `+${Math.round(c * 1000) / 10}%` }];
+}
+
 // Combined decimal odds for an accumulator = product of the legs' odds.
 // Legs hold odds in the user's chosen format, so parse each to decimal first.
 function combinedOdds(legs, fmt = 'decimal') {
@@ -930,7 +937,7 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
             <div className="field">
               <label>Winnings boost</label>
               <div className="seg-group">
-                {BOOSTS.map((b) => (
+                {boostOptions(form.boost).map((b) => (
                   <button
                     key={b.v}
                     type="button"

@@ -33,5 +33,6 @@ Betbooks (betbooks.co.uk) is a betting tracker. Users log bets and see profit, R
 - Bet types are Single, Double, Treble, Accumulator (4+) and Bet builder. Each-way: the stored stake is the doubled total.
 - Telegram tip reading: free users get 5 tip reads and 5 scans a month, counted separately. Bets from tips are always auto-added (uncertain ones with a note). The owner can run an accuracy check from the Users page in the app (the real AI cannot be tested without an API key).
 - `server/src/lib/aiAlert.js` emails the owner when the AI account runs out of credit.
+- Offers (`/offers`, `server/src/routes/offers.js`, `lib/offers.js`): free bets and boosts people have been given, with expiry dates, and a push reminder the day before they run out. Logging a bet that was placed with a free bet (stake not returned) is not supported yet.
 - The calculators (`/calculators`, `client/src/calc.js`) are public pages, also shown inside the app when signed in.
 - iOS installed-app quirks matter: swipe-back is disabled, status bar and viewport have special handling.

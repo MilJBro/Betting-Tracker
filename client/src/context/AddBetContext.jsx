@@ -63,6 +63,18 @@ export function AddBetProvider({ children }) {
 
   // Open the slip with a runner already filled in (from the racing page): course and time, horse, price and
   // the race's each-way terms. Stake is left for the person to enter, like a scanned bet.
+  // Open the slip with a bookmaker and (for a boost) the boost already chosen, from the Offers page.
+  const startBetWith = (fill) => {
+    openAddBet();
+    if (!hasTracker) return;
+    setInitialBet({
+      bet_type: '',
+      bookmaker: fill.bookmaker || settings?.defaults?.bookmaker || '',
+      boost: Number(fill.boost) > 0 ? Number(fill.boost) : 0,
+    });
+    setFormKey((k) => k + 1);
+  };
+
   const trackRunner = (fill) => {
     openAddBet();
     if (!hasTracker) return;
@@ -259,7 +271,7 @@ export function AddBetProvider({ children }) {
   }, [settings, bets]);
 
   return (
-    <AddBetContext.Provider value={{ openAddBet, trackRunner, maybeSuggestScan }}>
+    <AddBetContext.Provider value={{ openAddBet, trackRunner, startBetWith, maybeSuggestScan }}>
       {children}
       {open && settings && (
         <BetForm

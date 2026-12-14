@@ -1,6 +1,13 @@
 // Minimal line-icon set (stroke, currentColor) for a clean, emoji-free UI.
 const PATHS = {
   dashboard: <path d="M4 13h6V4H4zM14 20h6v-9h-6zM14 4v4h6V4zM4 20h6v-4H4z" />,
+  gift: (
+    <>
+      <rect x="3.5" y="9" width="17" height="11" rx="2" />
+      <path d="M12 9v11M3.5 13.5h17" />
+      <path d="M12 9C9.6 9 7.6 8 7.6 6.4 7.6 5.1 8.5 4.3 9.6 4.3 11.2 4.3 12 6.3 12 9zM12 9c2.4 0 4.4-1 4.4-2.6 0-1.3-.9-2.1-2-2.1C12.8 4.3 12 6.3 12 9z" />
+    </>
+  ),
   racing: (
     <>
       <path d="M5 20V4" />
