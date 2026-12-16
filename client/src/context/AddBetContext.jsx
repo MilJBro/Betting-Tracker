@@ -14,7 +14,8 @@ import { queueBet } from '../offline.js';
 import { isAccaType, multiTypeFor } from '../betTypes.js';
 import { NEED_TRACKER_MSG, promptNewTracker } from '../needTracker.js';
 import Icon from '../components/Icon.jsx';
-import { shouldShowScanTip, recordScanTipShown, hideScanTipForever, recordScanUsed } from '../scanTip.js';
+import { recordManualBet, hideScanTipForever, recordScanUsed } from '../scanTip.js';
+import { useAuth } from './AuthContext.jsx';
 
 // A starter list so common sports (incl. horse racing) are always offered on
 // the Add-bet form, even on a fresh account. Kept in sync with Bets.jsx.
@@ -36,13 +37,14 @@ export function AddBetProvider({ children }) {
   const toast = useToast();
   const navigate = useNavigate();
   const { ent, refresh: refreshPlan } = usePlan();
+  const { user } = useAuth();
   const aiEnabled = ent?.ai?.enabled !== false; // show unless the server says it's off
 
   const [open, setOpen] = useState(false);
   const [bets, setBets] = useState([]);
   const [scanning, setScanning] = useState(false);
   const [initialBet, setInitialBet] = useState(null);
-  const [tip, setTip] = useState(false); // the "try scanning a slip" nudge
+  const [tip, setTip] = useState(null); // the nudge to show: null, or { kind: 'scan' | 'scan_pro' | 'pro', stage }
   const tipTimer = useRef(null);
   const scannedRef = useRef(false); // did the bet being entered come from a scan?
   const [formKey, setFormKey] = useState(0); // bump to remount the form with a new pre-fill
@@ -53,7 +55,7 @@ export function AddBetProvider({ children }) {
     if (!hasTracker) { toast(NEED_TRACKER_MSG, 'info'); promptNewTracker(); return; }
     setInitialBet(null);
     scannedRef.current = false;
-    setTip(false);
+    setTip(null);
     // Seed autocomplete from cache instantly, then refresh from the server.
     setBets(getCached('bets:' + activeId)?.bets || []);
     if (activeId) api.get(`/bets?tracker=${activeId}`).then((d) => setBets(d.bets)).catch(() => {});
@@ -151,26 +153,26 @@ export function AddBetProvider({ children }) {
     setFormKey((k) => k + 1);
   };
 
-  // After a bet is typed in by hand, point out that a photo of the slip would have
-  // filled it in. Skipped for people who already scan (or can't: scans off, or a
-  // free account with none left, where it would only lead to the paywall).
+  // After a bet is typed in by hand, count it and, on the 1st, 4th and 9th, point out scanning (and on the
+  // 9th, Pro too). See scanTip.js. Skipped for people scanning can't help (scans off, or a free account
+  // with none left, where it would only lead to the paywall).
   const maybeSuggestScan = () => {
-    if (!aiEnabled) return;
     const q = ent?.scans;
-    if (q && !q.unlimited && (q.used > 0 || q.remaining <= 0)) return;
-    if (!shouldShowScanTip()) return;
-    recordScanTipShown();
+    const canScan = aiEnabled && !(q && !q.unlimited && (q.used > 0 || q.remaining <= 0));
+    const { nudge, stage } = recordManualBet(user?.id, { pro: !!ent?.pro, canScan });
+    if (!nudge) return;
     clearTimeout(tipTimer.current);
     setTimeout(() => {
-      setTip(true);
-      tipTimer.current = setTimeout(() => setTip(false), 15000);
-    }, 1000); // shortly after "Bet added"; the tip sits above that toast so they don't overlap
+      setTip({ kind: nudge, stage });
+      tipTimer.current = setTimeout(() => setTip(null), 15000);
+    }, 1000); // shortly after "Bet added"; the card sits above that toast so they don't overlap
   };
   const dismissTip = (forever) => {
     clearTimeout(tipTimer.current);
-    setTip(false);
-    if (forever) hideScanTipForever();
+    setTip(null);
+    if (forever) hideScanTipForever(user?.id);
   };
+  const seeProFromTip = () => { dismissTip(false); navigate('/pricing'); };
   const tryScanFromTip = () => {
     dismissTip(false);
     openAddBet();
@@ -207,7 +209,7 @@ export function AddBetProvider({ children }) {
         }
       }
       applyParsed(res.bet);
-      recordScanUsed();
+      recordScanUsed(user?.id);
       toast('Scan A Bet', 'success');
       refreshPlan(); // update the remaining-scans counter
     } catch (err) {
@@ -302,14 +304,37 @@ export function AddBetProvider({ children }) {
       <input ref={scanInputRef} type="file" accept="image/*" multiple onChange={onScanFile} hidden />
       {tip && createPortal(
         <div className="scan-tip" role="status">
-          <span className="st-ic"><Icon name="camera" size={20} /></span>
+          <span className="st-ic"><Icon name={tip.kind === 'pro' ? 'zap' : 'camera'} size={20} /></span>
           <div className="st-body">
-            <strong>Skip the typing next time</strong>
-            <span>Snap a photo or screenshot of your bet slip and Betbooks fills the bet in for you.</span>
+            {tip.kind === 'scan' && (
+              <>
+                <strong>{tip.stage === 0 ? 'Skip the typing next time' : 'Tired of typing bets in?'}</strong>
+                <span>{tip.stage === 0
+                  ? 'Snap a photo or screenshot of your bet slip and Betbooks fills the bet in for you.'
+                  : 'Scan the slip instead. Betbooks reads it and fills everything in, in a couple of seconds.'}</span>
+              </>
+            )}
+            {tip.kind === 'scan_pro' && (
+              <>
+                <strong>Scan every bet in seconds</strong>
+                <span>Free accounts get {ent?.scans?.remaining ?? 5} scans a month. Pro gives you unlimited scans, full stats and more.</span>
+              </>
+            )}
+            {tip.kind === 'pro' && (
+              <>
+                <strong>Get more from Betbooks</strong>
+                <span>Pro adds unlimited bet scans, full stats and breakdowns, and more than one tracker.</span>
+              </>
+            )}
             <div className="st-actions">
-              <button type="button" className="btn-primary btn-sm" onClick={tryScanFromTip}>Try a scan</button>
+              {tip.kind !== 'pro' && <button type="button" className="btn-primary btn-sm" onClick={tryScanFromTip}>Try a scan</button>}
+              {tip.kind !== 'scan' && (
+                <button type="button" className={(tip.kind === 'pro' ? 'btn-primary' : 'btn-ghost') + ' btn-sm'} onClick={seeProFromTip}>
+                  {ent?.billing?.trialDays > 0 ? `Try Pro free for ${ent.billing.trialDays} days` : 'See Pro'}
+                </button>
+              )}
               <button type="button" className="btn-ghost btn-sm" onClick={() => dismissTip(false)}>Not now</button>
-              <button type="button" className="st-never" onClick={() => dismissTip(true)}>Don’t show again</button>
+              {tip.kind !== 'pro' && <button type="button" className="st-never" onClick={() => dismissTip(true)}>Don’t show scan tips again</button>}
             </div>
           </div>
         </div>,
