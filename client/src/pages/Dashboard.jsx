@@ -134,7 +134,7 @@ export default function Dashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const { openAddBet } = useAddBet();
+  const { openAddBet, noteWin } = useAddBet();
   const { ent } = usePlan();
   const [stats, setStats] = useState(() => getCached('dash:' + activeId)?.stats ?? null);
   const [bets, setBets] = useState(() => getCached('dash:' + activeId)?.bets ?? []);
@@ -234,6 +234,7 @@ export default function Dashboard() {
       await api.put(`/bets/${bet.id}`, { ...bet, status, payout: settlePayout(bet, status) });
       await load();
       toast(`Marked ${status}`);
+      if (status === 'won') noteWin();
     } catch (e) { toast(e.message, 'error'); }
   }
 

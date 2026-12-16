@@ -56,6 +56,32 @@ function Bars({ rows, currency, staking }) {
   );
 }
 
+// What Pro shows, with the amounts hidden: their own sports, bookmakers and tipsters, blurred.
+function PerfPreview({ groups, onUnlock }) {
+  return (
+    <div className="card pv-card">
+      <div className="pv-body" aria-hidden="true">
+        {groups.slice(0, 2).map((g) => (
+          <div key={g.key} className="pv-group">
+            <div className="pv-title">{g.title}</div>
+            {g.rows.map((r) => (
+              <div key={r.label} className="pv-row">
+                <div className="pv-head"><span className="pv-label">{r.label}<i> · {r.bets} bet{r.bets === 1 ? '' : 's'}</i></span><span className="pv-amt">{r.sign === 'loss' ? '-' : '+'}£••.••</span></div>
+                <div className="bar"><i className={'pv-bar pv-' + r.sign} style={{ width: `${r.width}%` }} /></div>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="pv-veil">
+        <Icon name="lock" size={20} />
+        <strong>See exactly where you win and lose</strong>
+        <button type="button" className="btn-primary btn-sm" onClick={onUnlock}>Unlock with Pro</button>
+      </div>
+    </div>
+  );
+}
+
 export default function Analytics() {
   const { settings } = useSettings();
   const { activeId } = useTracker();
@@ -105,6 +131,15 @@ export default function Analytics() {
   }, [load, activeId, cacheKey, ent]);
   useEffect(() => subscribeInvalidate(() => load()), [load]);
 
+  // Free accounts: a blurred taste of the breakdowns, built from their own bets (names and direction only, no amounts).
+  const [preview, setPreview] = useState(null);
+  useEffect(() => {
+    if (!activeId || !ent || ent.pro) return;
+    let off = false;
+    api.get(`/bets/analytics/preview?tracker=${activeId}`).then((d) => { if (!off) setPreview(d); }).catch(() => {});
+    return () => { off = true; };
+  }, [activeId, ent]);
+
   const setFilter = (k, v) => setFilters((f) => ({ ...f, [k]: v }));
   const applyRange = (key) => {
     setRange(key);
@@ -118,6 +153,7 @@ export default function Analytics() {
     return (
       <div className="main">
         <div className="perf-head"><h1>Performance</h1></div>
+        {preview?.available && <PerfPreview groups={preview.groups} onUnlock={() => navigate('/pricing')} />}
         <div className="card analytics-lock">
           <div className="al-ic"><Icon name="lock" size={26} /></div>
           <h2>Unlock your full stats</h2>

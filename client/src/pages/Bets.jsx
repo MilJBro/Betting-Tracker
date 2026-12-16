@@ -67,7 +67,7 @@ export default function Bets() {
   const { activeId, active, hasTracker } = useTracker();
   const { ent } = usePlan();
   const toast = useToast();
-  const { maybeSuggestScan } = useAddBet();
+  const { afterBetAdded, noteWin } = useAddBet();
   const navigate = useNavigate();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
@@ -324,6 +324,7 @@ export default function Bets() {
       await load();
       setSelected(new Set());
       toast(`Marked ${targets.length} bet${targets.length !== 1 ? 's' : ''} ${status}`, 'success');
+      if (status === 'won') noteWin();
     } catch (e) { toast(e.message, 'error'); }
   }
 
@@ -345,7 +346,7 @@ export default function Bets() {
     // The bet is saved. Everything below is best-effort — a failure here must
     // not throw back into the form and make a successful save look broken.
     toast(editingNow ? 'Bet updated' : 'Bet added', 'success');
-    if (!editingNow) maybeSuggestScan(); // this form has no scan, so it was typed in by hand
+    if (!editingNow) afterBetAdded(form, { scanned: false }); // this form has no scan, so it was typed in by hand
     if (form.placed_at) setLastDate(form.placed_at); // next new bet defaults to this date
     try { await load(); } catch (e) { /* list will refresh on next load */ }
     // Autocomplete for teams / runners / selections is derived per-sport from
@@ -388,6 +389,7 @@ export default function Bets() {
       await load();
       const label = { won: 'won', lost: 'lost', placed: 'placed', void: 'void' }[status] || status;
       toast(`Marked ${label}`);
+      if (status === 'won') noteWin();
     } catch (e) {
       toast(e.message, 'error');
     }

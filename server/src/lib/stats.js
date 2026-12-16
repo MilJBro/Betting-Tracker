@@ -256,3 +256,30 @@ export function computeAnalytics(bets) {
 }
 
 export { profitOf };
+
+/**
+ * A teaser of the Performance breakdowns for free accounts: who/what the rows are and which way each one
+ * points, but never an amount. The page blurs it and invites an upgrade, so the numbers must not be in the
+ * response at all (a blur is only a style, it can be peeled off).
+ */
+export function analyticsPreview(analytics, settledCount) {
+  const groups = [];
+  const add = (key, title, list, labelKey) => {
+    if (list.length < 2) return;
+    const top = list.slice(0, 4);
+    const max = Math.max(...top.map((r) => Math.abs(r.profit)), 0.01);
+    groups.push({
+      key, title,
+      rows: top.map((r) => ({
+        label: String(r[labelKey]),
+        bets: r.bets,
+        sign: r.profit > 0 ? 'win' : r.profit < 0 ? 'loss' : 'even',
+        width: Math.max(14, Math.round((Math.abs(r.profit) / max) * 100)),
+      })),
+    });
+  };
+  add('sport', 'By sport', analytics.bySport, 'sport');
+  add('bookmaker', 'By bookmaker', analytics.byBookmaker, 'bookmaker');
+  add('tipster', 'By tipster', analytics.byTipster, 'tipster');
+  return { available: settledCount >= 3 && groups.length > 0, groups };
+}

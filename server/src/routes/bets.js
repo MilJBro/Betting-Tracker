@@ -5,7 +5,7 @@ import { requireAuth } from '../lib/auth.js';
 import { isPro, requirePro } from '../lib/plan.js';
 import { resolveTrackerId, getTracker } from '../lib/trackers.js';
 import { multiTypeFor } from '../lib/betTypes.js';
-import { computeStats, computeAnalytics } from '../lib/stats.js';
+import { computeStats, computeAnalytics, analyticsPreview } from '../lib/stats.js';
 import { loadStaking, withUnits } from '../lib/units.js';
 
 const router = Router();
@@ -133,6 +133,19 @@ router.get('/stats', (req, res) => {
     .all(req.userId, trackerId)
     .map(rowToBet);
   res.json({ stats: computeStats(withUnits(rows, loadStaking(req.userId))) });
+});
+
+// A blurred-out taste of the breakdowns for free accounts (labels and direction only, no amounts).
+router.get('/analytics/preview', (req, res) => {
+  if (isPro(req.userId)) return res.json({ available: false, groups: [] });
+  const trackerId = resolveTrackerId(req.userId, req.query.tracker);
+  const rows = db
+    .prepare('SELECT * FROM bets WHERE user_id = ? AND tracker_id = ?')
+    .all(req.userId, trackerId)
+    .map(rowToBet);
+  const withU = withUnits(rows, loadStaking(req.userId));
+  const settled = withU.filter((b) => ['won', 'lost', 'void', 'cashout', 'placed'].includes(b.status)).length;
+  res.json(analyticsPreview(computeAnalytics(withU), settled));
 });
 
 // Deeper analytics (the Performance page) is a Pro feature — the dashboard's
