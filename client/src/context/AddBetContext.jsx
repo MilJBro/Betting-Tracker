@@ -156,13 +156,13 @@ export function AddBetProvider({ children }) {
     setFormKey((k) => k + 1);
   };
 
-  // Show one card, a moment after the "Bet added" toast so the two don't collide. Ignored cards close themselves.
+  // Show one card once the "Bet added" toast (2.6s) has gone, so the two never overlap. Ignored cards close themselves.
   const showNudge = (n) => {
     clearTimeout(tipTimer.current);
     setTimeout(() => {
       setTip(n);
       tipTimer.current = setTimeout(() => setTip(null), 15000);
-    }, 1000);
+    }, 2900);
   };
 
   // After a bet is saved, maybe point at something useful (see scanTip.js):
@@ -385,7 +385,7 @@ export function AddBetProvider({ children }) {
                 </button>
               )}
               <button type="button" className="btn-ghost btn-sm" onClick={() => dismissTip(false)}>Not now</button>
-              {(tip.kind === 'scan' || tip.kind === 'scan_pro') && <button type="button" className="st-never" onClick={() => dismissTip(true)}>Don’t show scan tips again</button>}
+              {(tip.kind === 'scan' || tip.kind === 'scan_pro') && <button type="button" className="st-never" onClick={() => dismissTip(true)}>Don’t show again</button>}
             </div>
           </div>
         </div>,
