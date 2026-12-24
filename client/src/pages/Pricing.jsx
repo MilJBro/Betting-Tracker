@@ -6,11 +6,15 @@ import PlanCards from '../components/PlanCards.jsx';
 import { usePlan } from '../usePlan.js';
 import { useToast } from '../context/ToastContext.jsx';
 import { api } from '../api.js';
+import { useAuth } from '../context/AuthContext.jsx';
+import { useAccountPrompt } from '../context/AccountPromptContext.jsx';
 import { useState } from 'react';
 
 export default function Pricing() {
   const navigate = useNavigate();
   const toast = useToast();
+  const { user } = useAuth();
+  const { askForAccount } = useAccountPrompt();
   const { ent, refresh } = usePlan();
   const [params, setParams] = useSearchParams();
   const [busy, setBusy] = useState(false);
@@ -31,6 +35,7 @@ export default function Pricing() {
   }, [params, setParams, refresh, toast]);
 
   async function doUpgrade() {
+    if (user?.isGuest) { askForAccount('pro'); return; } // Pro belongs to an account
     if (billing?.enabled) { setShowCheckout(true); return; }
     // Billing not wired up yet (pre-launch) — flip the plan in dev if allowed.
     setBusy(true);

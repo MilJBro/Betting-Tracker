@@ -62,9 +62,9 @@ export function campaignEmail({ user, subject, message }) {
 
 // ---- Who gets it ------------------------------------------------------------------
 export const recipients = () =>
-  db.prepare('SELECT id, email, username FROM users WHERE email_optout = 0 ORDER BY created_at').all();
+  db.prepare('SELECT id, email, username FROM members WHERE email_optout = 0 ORDER BY created_at').all();
 
-export const optedOutCount = () => db.prepare('SELECT COUNT(*) n FROM users WHERE email_optout = 1').get().n;
+export const optedOutCount = () => db.prepare('SELECT COUNT(*) n FROM members WHERE email_optout = 1').get().n;
 
 // ---- Sending ----------------------------------------------------------------------
 // One send runs at a time, in the background, a little slower than the mail

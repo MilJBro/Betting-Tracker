@@ -136,6 +136,13 @@ ensureColumn('analytics_events', 'country', 'TEXT');
 // Where the visitor / signup came from (e.g. 'X / Twitter'); NULL = direct or unknown.
 ensureColumn('analytics_events', 'source', 'TEXT');
 ensureColumn('users', 'signup_source', 'TEXT');
+// Guest accounts: someone who tapped "Get started" and is trying the app before creating an account. They get a
+// real (empty) account with a made-up address; creating an account later fills in the real details on the same row,
+// so nothing they entered is lost. `guest_at` stays set after they join, so Insights can show how many did.
+ensureColumn('users', 'is_guest', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('users', 'guest_at', 'TEXT');
+// Real accounts only. Anything that counts, lists or emails people uses this, so guests never inflate it.
+db.exec('CREATE VIEW IF NOT EXISTS members AS SELECT * FROM users WHERE is_guest = 0');
 
 // Notes were removed as a feature — wipe any stored notes so they're gone from
 // every tracked bet. Idempotent: a no-op once there are none left to clear.

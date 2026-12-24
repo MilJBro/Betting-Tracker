@@ -4,6 +4,8 @@ import AuthPanel from '../components/AuthPanel.jsx';
 import Logo from '../components/Logo.jsx';
 import PlanCards from '../components/PlanCards.jsx';
 import { api } from '../api.js';
+import { useAuth } from '../context/AuthContext.jsx';
+import { FEATURES as FLAGS } from '../features.js';
 import { REVIEWS } from '../reviews.js';
 import InstallLink from '../components/InstallLink.jsx';
 
@@ -111,6 +113,9 @@ export default function Login() {
   const [mode, setMode] = useState('login');
   const [pricing, setPricing] = useState(null);
   const [billingInterval, setBillingInterval] = useState('monthly');
+  const { startGuest } = useAuth();
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState('');
 
   useEffect(() => { api.get('/pricing').then(setPricing).catch(() => {}); }, []);
 
@@ -127,6 +132,14 @@ export default function Login() {
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, []);
+
+  // "Get started": straight into the questions as a guest. If that ever fails, fall back to the sign-up form.
+  async function begin() {
+    if (!FLAGS.guestStart) return goAuth('register');
+    setStarting(true); setStartError('');
+    try { await startGuest(); }
+    catch { setStartError('Couldn’t start just now. Check your connection and try again.'); setStarting(false); }
+  }
 
   function goAuth(m) {
     setMode(m);
@@ -150,9 +163,11 @@ export default function Login() {
               bookmaker and tipster. Your full betting record, in one place.
             </p>
             <div className="lp-cta">
-              <button type="button" className="btn-primary lp-cta-main" onClick={() => goAuth('register')}>Start free</button>
+              <button type="button" className="btn-primary lp-cta-main" onClick={begin} disabled={starting}>{starting ? 'Starting…' : 'Get started'}</button>
               <button type="button" className="btn-ghost lp-cta-alt" onClick={() => goAuth('login')}>Log in</button>
             </div>
+            {startError && <div className="error-banner" style={{ marginTop: 12 }}>{startError}</div>}
+            {FLAGS.guestStart && <p className="lp-fine">No account needed to start. By continuing you confirm you’re 18 or over and agree to our <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link>.</p>}
             <ul className="lp-trust">
               <li>No ads</li><li>No gambling promotions</li><li>Free to use</li>
             </ul>
@@ -209,8 +224,8 @@ export default function Login() {
             annualSave={pricing?.annualSave || ''}
             interval={billingInterval}
             onInterval={setBillingInterval}
-            freeButton={<button className="btn-ghost plan-cta" onClick={() => goAuth('register')}>Start free</button>}
-            proButton={<button className="btn-primary plan-cta" onClick={() => goAuth('register')}>
+            freeButton={<button className="btn-ghost plan-cta" onClick={begin}>Start free</button>}
+            proButton={<button className="btn-primary plan-cta" onClick={begin}>
               {pricing?.trialDays > 0 ? `Start free — try Pro for ${pricing.trialDays} days` : 'Create free account'}
             </button>}
             proFine={<p className="muted plan-fine">Create a free account first — upgrade to Pro anytime from the app.</p>}
@@ -218,7 +233,7 @@ export default function Login() {
         </div>
 
         <section className="lp-sec lp-auth" id="get-started">
-          <div className="lp-sec-title">Get started</div>
+          <div className="lp-sec-title">{FLAGS.guestStart ? 'Log in or sign up' : 'Get started'}</div>
           <AuthPanel mode={mode} onMode={setMode} />
         </section>
 

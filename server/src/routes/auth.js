@@ -13,6 +13,7 @@ import { config } from '../lib/config.js';
 import { entitlements } from '../lib/plan.js';
 import { isAdminEmail } from '../lib/admin.js';
 import { cleanSource } from '../lib/source.js';
+import { guestEmail, unusablePassword, usernameFromEmail } from '../lib/guests.js';
 import { ensureDefaultTracker } from '../lib/trackers.js';
 import { cancelAllSubscriptions } from '../lib/stripe.js';
 import { sendMail, passwordResetEmail } from '../lib/mailer.js';
@@ -24,7 +25,7 @@ import {
 
 const router = Router();
 
-const publicUser = (row) => ({ id: row.id, email: row.email, username: row.username, created_at: row.created_at, plan: row.plan || 'free', isAdmin: isAdminEmail(row.email) });
+const publicUser = (row) => ({ id: row.id, email: row.email, username: row.username, created_at: row.created_at, plan: row.plan || 'free', isAdmin: isAdminEmail(row.email), isGuest: !!row.is_guest });
 const hashToken = (t) => createHash('sha256').update(t).digest('hex');
 
 router.post('/register', (req, res) => {
@@ -51,6 +52,40 @@ router.post('/register', (req, res) => {
 
   const user = { id, email: normEmail, username: username.trim(), created_at: now, token_version: 0 };
   res.status(201).json({ token: signToken(user), user: publicUser(user) });
+});
+
+// "Get started": an empty guest account so someone can try the app (questions, dashboard, add a bet) before they
+// create an account. /upgrade turns it into a real one later, on the same row, so nothing is lost.
+router.post('/guest', (req, res) => {
+  const { acq } = req.body || {};
+  const id = nanoid();
+  const now = new Date().toISOString();
+  db.prepare(
+    'INSERT INTO users (id, email, username, password, token_version, created_at, signup_source, is_guest, guest_at) VALUES (?, ?, ?, ?, 0, ?, ?, 1, ?)'
+  ).run(id, guestEmail(id), 'Guest', hashPassword(unusablePassword()), now, cleanSource(acq?.ref, acq?.host), now);
+  db.prepare('INSERT INTO settings (user_id, data) VALUES (?, ?)').run(id, JSON.stringify(DEFAULT_SETTINGS));
+  ensureDefaultTracker(id);
+  const user = { id, email: guestEmail(id), username: 'Guest', created_at: now, token_version: 0, is_guest: 1 };
+  res.status(201).json({ token: signToken(user), user: publicUser(user) });
+});
+
+// Create the real account for a guest: email + password (the name is optional). Same user, same bets.
+router.post('/upgrade', requireAuth, (req, res) => {
+  const row = db.prepare('SELECT * FROM users WHERE id = ?').get(req.userId);
+  if (!row?.is_guest) return res.status(400).json({ error: 'This is already a full account.' });
+  const { email, username, password } = req.body || {};
+  const name = username ? String(username) : usernameFromEmail(email);
+  const err = validateEmail(email) || validateUsername(name) || validatePassword(password);
+  if (err) return res.status(400).json({ error: err });
+  const normEmail = email.trim().toLowerCase();
+  const taken = db.prepare('SELECT id FROM users WHERE email = ? AND id <> ?').get(normEmail, req.userId);
+  if (taken) return res.status(409).json({ error: 'An account with that email already exists. Log in instead.' });
+
+  const tv = row.token_version + 1;
+  db.prepare('UPDATE users SET email = ?, username = ?, password = ?, is_guest = 0, token_version = ? WHERE id = ?')
+    .run(normEmail, name.trim(), hashPassword(password), tv, req.userId);
+  const updated = { ...row, email: normEmail, username: name.trim(), is_guest: 0, token_version: tv };
+  res.json({ token: signToken(updated), user: publicUser(updated) });
 });
 
 router.post('/login', (req, res) => {
@@ -80,10 +115,11 @@ router.put('/email-prefs', requireAuth, (req, res) => {
 
 router.get('/me', requireAuth, (req, res) => {
   const row = db
-    .prepare('SELECT id, email, username, created_at, plan FROM users WHERE id = ?')
+    .prepare('SELECT id, email, username, created_at, plan, is_guest FROM users WHERE id = ?')
     .get(req.userId);
   if (!row) return res.status(404).json({ error: 'User not found' });
-  res.json({ user: { ...row, isAdmin: isAdminEmail(row.email) }, entitlements: entitlements(req.userId) });
+  const { is_guest: g, ...rest } = row;
+  res.json({ user: { ...rest, isAdmin: isAdminEmail(row.email), isGuest: !!g }, entitlements: entitlements(req.userId) });
 });
 
 // Change password (authenticated). Requires the current password and

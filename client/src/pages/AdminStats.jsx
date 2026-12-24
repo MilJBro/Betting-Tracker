@@ -236,6 +236,13 @@ export default function AdminStats() {
         <Kpi icon="coins" label="Total users" value={d.totals?.users ?? 0} sub={`${d.totals?.pro ?? 0} on Pro`} onOpen={() => setOpen('signups')} />
       </div>
 
+      {/* "Get started" (guest) funnel: how many tried the app, and how many of those then made an account */}
+      <div className="kpi-grid">
+        <Kpi icon="users" label={`Got started · ${rangeWord(days)}`} value={d.range?.guestsStarted ?? 0} sub="tried the app as a guest" />
+        <Kpi icon="check" label={`Then made an account · ${rangeWord(days)}`} value={d.range?.guestsJoined ?? 0}
+          sub={d.range?.guestsStarted ? `${Math.round(((d.range.guestsJoined || 0) / d.range.guestsStarted) * 100)}% of guests` : 'none yet'} />
+      </div>
+
       {/* Where they came from */}
       {(() => {
         const list = d.sources || [];

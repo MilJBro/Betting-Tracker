@@ -17,6 +17,8 @@ import Icon from '../components/Icon.jsx';
 import { recordManualBet, hideScanTipForever, recordScanUsed, noteScansLow, noteWin as noteWinMoment, noteTipster, markProShown } from '../scanTip.js';
 import { useAuth } from './AuthContext.jsx';
 import { money } from '../format.js';
+import { useAccountPrompt } from './AccountPromptContext.jsx';
+import { recordGuestSave, shouldAskAfterSave } from '../guest.js';
 
 // A starter list so common sports (incl. horse racing) are always offered on
 // the Add-bet form, even on a fresh account. Kept in sync with Bets.jsx.
@@ -41,6 +43,7 @@ export function AddBetProvider({ children }) {
   const navigate = useNavigate();
   const { ent, refresh: refreshPlan } = usePlan();
   const { user } = useAuth();
+  const { askForAccount } = useAccountPrompt();
   const aiEnabled = ent?.ai?.enabled !== false; // show unless the server says it's off
 
   const [open, setOpen] = useState(false);
@@ -171,6 +174,12 @@ export function AddBetProvider({ children }) {
   //  · either way, a bet that names a tipster can offer a separate tracker for them (Pro)
   const afterBetAdded = (form, { scanned = false } = {}) => {
     if (!user) return;
+    if (user.isGuest) {
+      // Trying the app as a guest: after a few saves, ask them to keep their bets (see guest.js). Nothing else.
+      const n = recordGuestSave(user.id);
+      if (shouldAskAfterSave(n)) { clearTimeout(tipTimer.current); setTimeout(() => askForAccount('saved'), 2900); }
+      return;
+    }
     const free = !ent?.pro;
     let nudge = null;
     if (scanned) {
@@ -212,6 +221,7 @@ export function AddBetProvider({ children }) {
 
   // Scan a bet-slip screenshot/photo into a pre-filled slip.
   const triggerScan = () => {
+    if (user?.isGuest) { askForAccount('scan'); return; } // scanning uses our AI, so it needs an account
     // Wake the (possibly idle) server while the user is picking a photo, so the
     // scan request doesn't hit a cold start and time out.
     fetch('/api/health').catch(() => {});

@@ -18,6 +18,8 @@ import PasswordInput from '../components/PasswordInput.jsx';
 import SharingSettings from '../components/SharingSettings.jsx';
 import TelegramSettings from '../components/TelegramSettings.jsx';
 import PushSettings from '../components/PushSettings.jsx';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import { useAccountPrompt } from '../context/AccountPromptContext.jsx';
 
 const PRO_FEATURE_LABELS = [
   'Full stats & analytics — breakdowns, filters & streaks',
@@ -90,7 +92,36 @@ function SetCard({ id, icon, title, desc, badge, open, onToggle, children }) {
   );
 }
 
+// What a guest sees instead of the full account page: how to keep their bets, or log in to an account they already have.
+function GuestAccount() {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  const { askForAccount } = useAccountPrompt();
+  const [confirmOut, setConfirmOut] = useState(false);
+  return (
+    <div className="main">
+      <div className="page-head"><div><h1>You</h1><p>You’re using Betbooks as a guest.</p></div></div>
+      <div className="card" style={{ marginBottom: 14 }}>
+        <h2 style={{ margin: '0 0 6px', fontSize: 19 }}>Keep your bets</h2>
+        <p className="muted" style={{ margin: '0 0 14px', fontSize: 14, lineHeight: 1.5 }}>Your bets are only saved on this device. Create a free account to keep them, log in anywhere, and unlock scanning, reminders and Pro.</p>
+        <button type="button" className="btn-primary" style={{ width: '100%' }} onClick={() => askForAccount('saved')}>Create free account</button>
+        <button type="button" className="st-never" style={{ display: 'block', margin: '12px auto 0' }} onClick={() => askForAccount('login')}>I already have an account</button>
+      </div>
+      <button type="button" className="btn-ghost" style={{ width: '100%' }} onClick={() => setConfirmOut(true)}>Log out</button>
+      {confirmOut && (
+        <ConfirmDialog title="Log out of guest mode?" text="Your bets are only saved on this device. Create a free account first if you want to keep them."
+          confirmLabel="Log out anyway" icon="logout" onConfirm={() => { logout(); navigate('/'); }} onCancel={() => setConfirmOut(false)} />
+      )}
+    </div>
+  );
+}
+
 export default function Account() {
+  const { user } = useAuth();
+  return user?.isGuest ? <GuestAccount /> : <MemberAccount />;
+}
+
+function MemberAccount() {
   const { user, logout, refreshUser } = useAuth();
   const { settings, update } = useSettings();
   const { activeId } = useTracker();

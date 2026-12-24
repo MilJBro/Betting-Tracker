@@ -25,6 +25,7 @@ import { expireTips, remindSettle } from './lib/telegramBot.js';
 import pushRoutes from './routes/push.js';
 import racingRoutes from './routes/racing.js';
 import offerRoutes from './routes/offers.js';
+import { blockGuests, blockGuestsExcept, purgeStaleGuests } from './lib/guests.js';
 import { remindOpenBets } from './lib/push.js';
 import { remindExpiringOffers } from './lib/offers.js';
 import trackRoutes from './routes/track.js';
@@ -68,7 +69,7 @@ const scanLimiter = makeLimiter({
   max: 30,
   message: 'Too many scans — please wait a few minutes and try again.',
 });
-app.use('/api/bets/scan', scanLimiter, express.json({ limit: '12mb' }), scanRoutes);
+app.use('/api/bets/scan', scanLimiter, blockGuests, express.json({ limit: '12mb' }), scanRoutes);
 
 // CSV import can carry thousands of rows; give it a bigger limit before the
 // global 1mb parser (which then no-ops since the body is already parsed).
@@ -103,7 +104,7 @@ const sessionLimiter = makeLimiter({
 const authGate = express.Router();
 authGate.post(['/login', '/change-password'], passwordLimiter);
 authGate.delete('/account', passwordLimiter);
-authGate.post(['/register', '/forgot-password', '/reset-password'], signupResetLimiter);
+authGate.post(['/register', '/guest', '/upgrade', '/forgot-password', '/reset-password'], signupResetLimiter);
 authGate.use(sessionLimiter);
 
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
@@ -124,12 +125,12 @@ app.use('/api/auth', authGate, authRoutes);
 app.use('/api/bets', betRoutes);
 app.use('/api/trackers', trackerRoutes);
 app.use('/api/plan', planRoutes);
-app.use('/api/billing', billingRoutes);
+app.use('/api/billing', blockGuests, billingRoutes);
 app.use('/api/settings', settingsRoutes);
-app.use('/api/share', shareRoutes);
-app.use('/api/community', communityRoutes);
-app.use('/api/telegram', telegramRoutes);
-app.use('/api/push', pushRoutes);
+app.use('/api/share', blockGuestsExcept('/public/'), shareRoutes);
+app.use('/api/community', blockGuests, communityRoutes);
+app.use('/api/telegram', blockGuests, telegramRoutes);
+app.use('/api/push', blockGuests, pushRoutes);
 app.use('/api/racing', racingRoutes);
 app.use('/api/offers', offerRoutes);
 
@@ -159,6 +160,10 @@ app.listen(config.port, () => {
   console.log(`Betbooks API running on http://localhost:${config.port}`);
   // Push notifications: nudge people about bets that are still open (checked every 10 minutes).
   setInterval(() => { remindOpenBets().catch((e) => console.error('[push] reminders failed:', e.message)); }, 10 * 60_000).unref();
+  // Guest accounts nobody added a bet to are cleared out after a month.
+  const sweepGuests = () => { try { purgeStaleGuests(); } catch (e) { console.error('[guests] cleanup failed:', e.message); } };
+  sweepGuests();
+  setInterval(sweepGuests, 6 * 3600_000).unref();
   setInterval(() => { remindExpiringOffers().catch((e) => console.error('[offers] reminders failed:', e.message)); }, 10 * 60_000).unref();
   // Telegram bot: register the webhook, then sweep for unanswered tips once a minute.
   if (config.telegram.token) {

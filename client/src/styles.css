@@ -1805,3 +1805,18 @@ html.ios-standalone .app-shell { min-height: 0; height: var(--app-h, 100dvh); }
 .pv-veil { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 16px; background: linear-gradient(color-mix(in srgb, var(--surface) 25%, transparent), color-mix(in srgb, var(--surface) 70%, transparent)); }
 .pv-veil svg { color: var(--primary); }
 .pv-veil strong { font-size: 16px; max-width: 24ch; }
+
+/* ---- Guests: the banner, the "save your progress" sheet, and the fine print under Get started ---- */
+.lp-fine { margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); max-width: 46ch; }
+.lp-fine a { color: inherit; text-decoration: underline; }
+.guest-banner { display: flex; align-items: center; gap: 10px; padding: 11px 12px; margin-bottom: 14px; border-radius: 14px; background: color-mix(in srgb, var(--primary) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border)); }
+.gb-ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--primary) 18%, transparent); color: var(--primary); }
+.gb-text { flex: 1; min-width: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.gb-text strong { color: var(--text); font-weight: 800; }
+.guest-banner .btn-sm { flex: none; white-space: nowrap; }
+@media (max-width: 460px) { .guest-banner { flex-wrap: wrap; } .guest-banner .btn-sm { width: 100%; } }
+.sp-sheet .field { margin-bottom: 12px; }
+.sp-go { width: 100%; padding: 13px; margin-top: 2px; }
+.sp-fine { font-size: 12px; line-height: 1.5; margin: 12px 0 0; }
+.sp-fine a { color: inherit; text-decoration: underline; }
+.sp-links { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }

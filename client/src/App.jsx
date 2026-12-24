@@ -6,6 +6,7 @@ import { useAuth } from './context/AuthContext.jsx';
 import { SettingsProvider, useSettings } from './context/SettingsContext.jsx';
 import { TrackerProvider, useTracker } from './context/TrackerContext.jsx';
 import { AddBetProvider, useAddBet } from './context/AddBetContext.jsx';
+import { AccountPromptProvider } from './context/AccountPromptContext.jsx';
 import TrackerBar from './components/TrackerBar.jsx';
 import Icon from './components/Icon.jsx';
 import Spinner from './components/Spinner.jsx';
@@ -205,11 +206,13 @@ function ShellInner() {
 
   return (
     <TrackerProvider>
-      <AddBetProvider>
-        <AppBody />
-        {/* Mobile-only: bottom tab bar with a centred add button */}
-        <BottomNav />
-      </AddBetProvider>
+      <AccountPromptProvider>
+        <AddBetProvider>
+          <AppBody />
+          {/* Mobile-only: bottom tab bar with a centred add button */}
+          <BottomNav />
+        </AddBetProvider>
+      </AccountPromptProvider>
     </TrackerProvider>
   );
 }

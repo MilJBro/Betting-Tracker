@@ -18,6 +18,7 @@ import { getCached, setCached, subscribeInvalidate } from '../dataCache.js';
 import { NEED_TRACKER_MSG, promptNewTracker } from '../needTracker.js';
 import { queueBet, queuedBetsFor, subscribeOffline, clearJustSent } from '../offline.js';
 import Spinner from '../components/Spinner.jsx';
+import GuestBanner from '../components/GuestBanner.jsx';
 import Icon from '../components/Icon.jsx';
 import { formatStake, formatOdds, formatDate, amountParts, unitSizeAt } from '../format.js';
 import { betsToCsv, csvToBets, downloadCsv } from '../csv.js';
@@ -571,6 +572,7 @@ export default function Bets() {
 
   return (
     <div className="main">
+      <GuestBanner />
       <div className="page-head">
         <div>
           <h1>My bets</h1>

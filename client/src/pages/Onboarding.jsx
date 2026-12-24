@@ -79,7 +79,7 @@ export default function Onboarding() {
   const [saving, setSaving] = useState(false);
 
   const phase = PHASES[i];
-  const firstName = (user?.username || '').trim().split(/\s+/)[0];
+  const firstName = user?.isGuest ? '' : (user?.username || '').trim().split(/\s+/)[0];
 
   function toggleMulti(key, value) {
     setAnswers((a) => {

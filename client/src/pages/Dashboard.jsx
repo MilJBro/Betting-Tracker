@@ -15,6 +15,7 @@ import PendingReminder from '../components/PendingReminder.jsx';
 import BetPreview from '../components/BetPreview.jsx';
 import InstallBanner from '../components/InstallBanner.jsx';
 import Spinner from '../components/Spinner.jsx';
+import GuestBanner from '../components/GuestBanner.jsx';
 import Icon from '../components/Icon.jsx';
 import { settlePayout } from '../settle.js';
 import { getCached, setCached, subscribeInvalidate, invalidateData } from '../dataCache.js';
@@ -255,10 +256,10 @@ export default function Dashboard() {
 
   // First-run onboarding: guide brand-new accounts before there's any data.
   if (stats.totalBets === 0) {
-    const firstName = (user?.username || settings.sharing?.displayName || '').trim().split(/\s+/)[0];
+    const firstName = user?.isGuest ? '' : (user?.username || settings.sharing?.displayName || '').trim().split(/\s+/)[0];
     return (
       <div className="main">
-        <InstallBanner />
+        {!user?.isGuest && <InstallBanner />}
         <div className="page-head">
           <div>
             <h1>Welcome{firstName ? `, ${firstName}` : ''}</h1>
@@ -366,7 +367,8 @@ export default function Dashboard() {
 
   return (
     <div className="main">
-      <InstallBanner />
+      <GuestBanner />
+      {!user?.isGuest && <InstallBanner />}
       <div className="page-head" style={{ marginBottom: 14 }}>
         <div>
           <h1>Dashboard</h1>

@@ -12,6 +12,7 @@ import Logo from './Logo.jsx';
 import { useCommunityUnread } from '../communityUnread.js';
 import { FEATURES } from '../features.js';
 import { requestRefresh } from '../refresh.js';
+import ConfirmDialog from './ConfirmDialog.jsx';
 
 // 'MilesBrown' / 'Miles Brown' -> 'MB', otherwise the first two letters.
 function initialsOf(name) {
@@ -125,7 +126,9 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker, onDel
   const [openId, setOpenId] = useState(null); // the tracker row that's swiped open
   const unread = useCommunityUnread();
   const go = (path) => () => { onClose(); navigate(path); };
-  const signOut = () => { onClose(); logout(); navigate('/'); };
+  const [confirmOut, setConfirmOut] = useState(false); // guests are asked first: their bets only live on this device
+  const doSignOut = () => { onClose(); logout(); navigate('/'); };
+  const signOut = () => (user?.isGuest ? setConfirmOut(true) : doSignOut());
 
   const net = stats ? amountParts(stats.netProfit, currency, staking, { signed: true, units: stats.netProfitU }).main : null;
   const netCls = stats && stats.netProfit > 0 ? 'pos' : stats && stats.netProfit < 0 ? 'neg' : '';
@@ -143,10 +146,10 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker, onDel
       <button type="button" className="sm-profile" onClick={go('/account')}>
         <span className="sm-avatar" aria-hidden="true">{initialsOf(user?.username)}</span>
         <span className="sm-id">
-          <span className="sm-name">{user?.username}</span>
-          <span className="sm-email">{user?.email}</span>
+          <span className="sm-name">{user?.isGuest ? 'Guest' : user?.username}</span>
+          <span className="sm-email">{user?.isGuest ? 'Tap to save your bets' : user?.email}</span>
         </span>
-        <span className={`badge sm-plan ${isPro ? 'won' : ''}`} style={{ textTransform: 'none' }}>{isPro ? 'Pro' : 'Free'}</span>
+        <span className={`badge sm-plan ${isPro ? 'won' : ''}`} style={{ textTransform: 'none' }}>{user?.isGuest ? 'Guest' : isPro ? 'Pro' : 'Free'}</span>
       </button>
 
       {/* Trackers */}
@@ -243,6 +246,10 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker, onDel
         <button className="drawer-link sm-logout" type="button" onClick={signOut}>
           <Icon name="logout" size={19} /> Log out
         </button>
+        {confirmOut && (
+          <ConfirmDialog title="Log out of guest mode?" text="Your bets are only saved on this device. Create a free account first if you want to keep them."
+            confirmLabel="Log out anyway" icon="logout" onConfirm={doSignOut} onCancel={() => setConfirmOut(false)} />
+        )}
         <div className="sm-legal">
           <button type="button" onClick={go('/terms')}>Terms</button>
           <span aria-hidden="true">·</span>

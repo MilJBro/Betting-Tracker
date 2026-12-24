@@ -47,6 +47,7 @@ export function AuthProvider({ children }) {
     const d = await api.post('/auth/login', { email, password });
     try { localStorage.removeItem('bt_install_gate'); } catch { /* ignore */ }
     clearOutbox();
+    clearCache(); // e.g. logging in from a guest session: nothing of the guest's should show for this account
     setToken(d.token);
     setUser(d.user);
     return d.user;
@@ -56,6 +57,22 @@ export function AuthProvider({ children }) {
     const d = await api.post('/auth/register', { email, username, password, acq: acquisition() });
     // A brand-new account gets the "add to your home screen" step once (see InstallGate).
     try { localStorage.setItem('bt_install_gate', '1'); } catch { /* storage blocked: skip the step */ }
+    setToken(d.token);
+    setUser(d.user);
+    return d.user;
+  }
+
+  // "Get started": an empty guest account, so they can answer the questions and try the app before creating an account.
+  async function startGuest() {
+    const d = await api.post('/auth/guest', { acq: acquisition() });
+    setToken(d.token);
+    setUser(d.user);
+    return d.user;
+  }
+
+  // Turn the guest into a real account: same user, same bets, now with an email and password.
+  async function upgrade(email, password) {
+    const d = await api.post('/auth/upgrade', { email, password });
     setToken(d.token);
     setUser(d.user);
     return d.user;
@@ -73,7 +90,7 @@ export function AuthProvider({ children }) {
   const refreshUser = () => api.get('/auth/me').then((d) => setUser(d.user)).catch(() => {});
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, loading, login, register, startGuest, upgrade, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

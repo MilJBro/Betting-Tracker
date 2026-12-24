@@ -86,13 +86,16 @@ router.get('/stats', (req, res) => {
   const today = {
     visitors: one('SELECT COUNT(DISTINCT session_id) n FROM analytics_events WHERE ts >= ?', todayMs).n,
     views: one("SELECT COUNT(*) n FROM analytics_events WHERE kind = 'view' AND ts >= ?", todayMs).n,
-    signups: one('SELECT COUNT(*) n FROM users WHERE created_at >= ?', todayIso).n,
+    signups: one('SELECT COUNT(*) n FROM members WHERE created_at >= ?', todayIso).n,
   };
 
   const range = {
     visitors: one('SELECT COUNT(DISTINCT session_id) n FROM analytics_events WHERE ts >= ?', since).n,
     views: one("SELECT COUNT(*) n FROM analytics_events WHERE kind = 'view' AND ts >= ?", since).n,
-    signups: one('SELECT COUNT(*) n FROM users WHERE created_at >= ?', sinceIso).n,
+    signups: one('SELECT COUNT(*) n FROM members WHERE created_at >= ?', sinceIso).n,
+    // People who tapped Get started (guests), and how many of them have since created an account.
+    guestsStarted: one('SELECT COUNT(*) n FROM users WHERE guest_at >= ?', sinceIso).n,
+    guestsJoined: one('SELECT COUNT(*) n FROM users WHERE guest_at >= ? AND is_guest = 0', sinceIso).n,
   };
 
   // Average active session length (seconds): first→last event within a session.
@@ -105,8 +108,8 @@ router.get('/stats', (req, res) => {
   range.avgSessionSec = Math.round((durRow.a || 0) / 1000);
 
   const totals = {
-    users: one('SELECT COUNT(*) n FROM users').n,
-    pro: one("SELECT COUNT(*) n FROM users WHERE plan = 'pro'").n,
+    users: one('SELECT COUNT(*) n FROM members').n,
+    pro: one("SELECT COUNT(*) n FROM members WHERE plan = 'pro'").n,
   };
 
   // Daily visitors + views for the trend chart (local day buckets).
@@ -120,7 +123,7 @@ router.get('/stats', (req, res) => {
 
   // Signups per day, keyed by date, so the chart can overlay growth.
   const signupRows = all(
-    `SELECT ${isoBucket(win)} d, COUNT(*) n FROM users WHERE created_at >= ? GROUP BY d`,
+    `SELECT ${isoBucket(win)} d, COUNT(*) n FROM members WHERE created_at >= ? GROUP BY d`,
     sinceIso
   );
   const signupByDay = Object.fromEntries(signupRows.map((r) => [r.d, r.n]));
@@ -148,9 +151,9 @@ router.get('/stats', (req, res) => {
   const thisMonth = new Date().toISOString().slice(0, 7);
   const sevenAgoIso = new Date(now - 7 * DAY).toISOString();
   const usersWithBets = (min) => one('SELECT COUNT(*) n FROM (SELECT user_id FROM bets GROUP BY user_id HAVING COUNT(*) >= ?)', min).n;
-  const oldUsers = one('SELECT COUNT(*) n FROM users WHERE created_at < ?', sevenAgoIso).n;
+  const oldUsers = one('SELECT COUNT(*) n FROM members WHERE created_at < ?', sevenAgoIso).n;
   const oldAndActive = one(
-    `SELECT COUNT(DISTINCT u.id) n FROM users u JOIN analytics_events e ON e.user_id = u.id
+    `SELECT COUNT(DISTINCT u.id) n FROM members u JOIN analytics_events e ON e.user_id = u.id
       WHERE u.created_at < ? AND e.ts >= ?`, sevenAgoIso, now - 7 * DAY).n;
   const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : 0);
 
@@ -168,7 +171,7 @@ router.get('/stats', (req, res) => {
     betsToday: one('SELECT COUNT(*) n FROM bets WHERE created_at >= ?', todayIso).n,
     betsRange: one('SELECT COUNT(*) n FROM bets WHERE created_at >= ?', sinceIso).n,
     betsTotal: one('SELECT COUNT(*) n FROM bets').n,
-    scansThisMonth: one('SELECT COALESCE(SUM(scan_count), 0) n FROM users WHERE scan_month = ?', thisMonth).n,
+    scansThisMonth: one('SELECT COALESCE(SUM(scan_count), 0) n FROM members WHERE scan_month = ?', thisMonth).n,
     shares: one('SELECT COUNT(*) n FROM shares').n,
     // Logged-out landing-page visitors vs the signups they produced.
     landingVisitors: one("SELECT COUNT(DISTINCT session_id) n FROM analytics_events WHERE kind = 'view' AND path = '/' AND user_id IS NULL AND ts >= ?", since).n,
@@ -252,7 +255,7 @@ function sourceBreakdown(since, sinceIso) {
   const map = new Map();
   const row = (s) => { if (!map.has(s)) map.set(s, { source: s, visitors: 0, signups: 0 }); return map.get(s); };
   for (const r of all("SELECT COALESCE(source, ?) s, COUNT(DISTINCT session_id) n FROM analytics_events WHERE ts >= ? GROUP BY s", DIRECT, since)) row(r.s).visitors = r.n;
-  for (const r of all("SELECT COALESCE(signup_source, ?) s, COUNT(*) n FROM users WHERE created_at >= ? GROUP BY s", DIRECT, sinceIso)) row(r.s).signups = r.n;
+  for (const r of all("SELECT COALESCE(signup_source, ?) s, COUNT(*) n FROM members WHERE created_at >= ? GROUP BY s", DIRECT, sinceIso)) row(r.s).signups = r.n;
   return [...map.values()].sort((a, b) => b.visitors - a.visitors || b.signups - a.signups);
 }
 
@@ -278,7 +281,7 @@ const DETAILS = {
     const liveSince = Date.now() - 3 * 60 * 1000;
     const recent = all(
       `SELECT e.session_id, e.path, e.ts, e.country, u.username
-         FROM analytics_events e LEFT JOIN users u ON u.id = e.user_id
+         FROM analytics_events e LEFT JOIN members u ON u.id = e.user_id
         WHERE e.kind = 'view' AND e.ts >= ? ORDER BY e.ts DESC LIMIT 200`,
       Date.now() - 30 * 60 * 1000
     );
@@ -358,18 +361,18 @@ const DETAILS = {
 
   signups(win) {
     const { sinceIso } = win;
-    const series = all(`SELECT ${isoBucket(win)} d, COUNT(*) v FROM users WHERE created_at >= ? GROUP BY d`, sinceIso);
+    const series = all(`SELECT ${isoBucket(win)} d, COUNT(*) v FROM members WHERE created_at >= ? GROUP BY d`, sinceIso);
     const recent = all(
       `SELECT u.username, u.plan, u.created_at,
               (SELECT COUNT(*) FROM bets b WHERE b.user_id = u.id) bets,
               (SELECT MAX(ts) FROM analytics_events e WHERE e.user_id = u.id) seen
-         FROM users u ORDER BY u.created_at DESC LIMIT 25`);
+         FROM members u ORDER BY u.created_at DESC LIMIT 25`);
     return {
       title: 'Signups',
       summary: [
-        { label: win.today ? 'Today' : `Last ${win.days} days`, value: one('SELECT COUNT(*) n FROM users WHERE created_at >= ?', sinceIso).n },
-        { label: 'All time', value: one('SELECT COUNT(*) n FROM users').n },
-        { label: 'On Pro', value: one("SELECT COUNT(*) n FROM users WHERE plan = 'pro'").n },
+        { label: win.today ? 'Today' : `Last ${win.days} days`, value: one('SELECT COUNT(*) n FROM members WHERE created_at >= ?', sinceIso).n },
+        { label: 'All time', value: one('SELECT COUNT(*) n FROM members').n },
+        { label: 'On Pro', value: one("SELECT COUNT(*) n FROM members WHERE plan = 'pro'").n },
       ],
       series: { label: win.today ? 'Signups per hour' : 'Signups per day', hourly: win.today, data: fillWindow(win, series) },
       lists: [
@@ -387,7 +390,7 @@ const DETAILS = {
     const top = all(
       `SELECT u.username, COUNT(*) events, MAX(e.ts) seen,
               (SELECT COUNT(*) FROM bets b WHERE b.user_id = u.id) bets
-         FROM analytics_events e JOIN users u ON u.id = e.user_id
+         FROM analytics_events e JOIN members u ON u.id = e.user_id
         WHERE e.ts >= ? GROUP BY u.id ORDER BY events DESC LIMIT 15`, since);
     return {
       title: 'Active users',
@@ -408,8 +411,8 @@ const DETAILS = {
     const now = Date.now();
     const weeks = all(
       `SELECT date(substr(created_at, 1, 10), '-6 days', 'weekday 1') wk, COUNT(*) signed,
-              SUM(CASE WHEN EXISTS (SELECT 1 FROM analytics_events e WHERE e.user_id = users.id AND e.ts >= ?) THEN 1 ELSE 0 END) active
-         FROM users GROUP BY wk ORDER BY wk DESC LIMIT 8`, now - 7 * DAY);
+              SUM(CASE WHEN EXISTS (SELECT 1 FROM analytics_events e WHERE e.user_id = members.id AND e.ts >= ?) THEN 1 ELSE 0 END) active
+         FROM members GROUP BY wk ORDER BY wk DESC LIMIT 8`, now - 7 * DAY);
     const totalSigned = weeks.reduce((s, w) => s + w.signed, 0);
     const totalActive = weeks.reduce((s, w) => s + w.active, 0);
     return {
@@ -428,13 +431,13 @@ const DETAILS = {
   },
 
   pro() {
-    const total = one('SELECT COUNT(*) n FROM users').n;
-    const pro = one("SELECT COUNT(*) n FROM users WHERE plan = 'pro'").n;
+    const total = one('SELECT COUNT(*) n FROM members').n;
+    const pro = one("SELECT COUNT(*) n FROM members WHERE plan = 'pro'").n;
     const proUsers = all(
       `SELECT u.username, u.created_at, (SELECT COUNT(*) FROM bets b WHERE b.user_id = u.id) bets
-         FROM users u WHERE u.plan = 'pro' ORDER BY u.created_at DESC LIMIT 25`);
+         FROM members u WHERE u.plan = 'pro' ORDER BY u.created_at DESC LIMIT 25`);
     const heavyFree = all(
-      `SELECT u.username, COUNT(*) bets FROM users u JOIN bets b ON b.user_id = u.id
+      `SELECT u.username, COUNT(*) bets FROM members u JOIN bets b ON b.user_id = u.id
         WHERE u.plan != 'pro' GROUP BY u.id ORDER BY bets DESC LIMIT 10`);
     return {
       title: 'Pro conversion',
@@ -468,7 +471,7 @@ const DETAILS = {
           `SELECT COALESCE(NULLIF(bookmaker, ''), 'No bookmaker') label, COUNT(*) value FROM bets
             WHERE created_at >= ? GROUP BY label ORDER BY value DESC LIMIT 10`, sinceIso) },
         { title: `Who is logging most · ${win.label}`, rows: all(
-          `SELECT u.username label, COUNT(*) value FROM bets b JOIN users u ON u.id = b.user_id
+          `SELECT u.username label, COUNT(*) value FROM bets b JOIN members u ON u.id = b.user_id
             WHERE b.created_at >= ? GROUP BY u.id ORDER BY value DESC LIMIT 10`, sinceIso) },
       ],
     };
@@ -477,14 +480,14 @@ const DETAILS = {
   scans() {
     const m = MONTH_KEY();
     const top = all(
-      `SELECT username label, scan_count value, plan FROM users
+      `SELECT username label, scan_count value, plan FROM members
         WHERE scan_month = ? AND scan_count > 0 ORDER BY scan_count DESC LIMIT 15`, m);
     return {
       title: 'AI scans this month',
       summary: [
-        { label: 'Scans', value: one('SELECT COALESCE(SUM(scan_count), 0) n FROM users WHERE scan_month = ?', m).n },
+        { label: 'Scans', value: one('SELECT COALESCE(SUM(scan_count), 0) n FROM members WHERE scan_month = ?', m).n },
         { label: 'People scanning', value: top.length >= 15 ? '15+' : top.length },
-        { label: 'On free plan', value: one("SELECT COUNT(*) n FROM users WHERE scan_month = ? AND scan_count > 0 AND plan != 'pro'", m).n },
+        { label: 'On free plan', value: one("SELECT COUNT(*) n FROM members WHERE scan_month = ? AND scan_count > 0 AND plan != 'pro'", m).n },
       ],
       lists: [{ title: 'Most scans', rows: top.map((r) => ({ label: r.label, value: r.value, sub: r.plan === 'pro' ? 'Pro' : 'Free' })) }],
     };
@@ -492,7 +495,7 @@ const DETAILS = {
 
   shares() {
     const rows = all(
-      `SELECT u.username, s.created_at FROM shares s JOIN users u ON u.id = s.user_id
+      `SELECT u.username, s.created_at FROM shares s JOIN members u ON u.id = s.user_id
         ORDER BY s.created_at DESC LIMIT 20`);
     return {
       title: 'Public records shared',
@@ -549,7 +552,7 @@ router.get('/users', (req, res) => {
             (SELECT s.listed FROM shares s WHERE s.user_id = u.id) AS listed,
             (SELECT s.blocked FROM shares s WHERE s.user_id = u.id) AS blocked,
             (SELECT COUNT(*) FROM follows f WHERE f.followed_id = u.id) AS followers
-       FROM users u ORDER BY u.created_at DESC`
+       FROM members u ORDER BY u.created_at DESC`
   );
   res.json({
     users: rows.map((u) => ({
@@ -588,7 +591,7 @@ router.post('/users/:id/community-block', (req, res) => {
 // history of the browsers it signed in on. The caller must retype the account's
 // email, so a mis-tap can't remove the wrong person.
 router.delete('/users/:id', async (req, res) => {
-  const user = one('SELECT id, email, username, stripe_customer_id FROM users WHERE id = ?', req.params.id);
+  const user = one('SELECT id, email, username, stripe_customer_id FROM members WHERE id = ?', req.params.id);
   if (!user) return res.status(404).json({ error: 'That account no longer exists.' });
   if (user.id === req.userId || isAdminEmail(user.email)) {
     return res.status(403).json({ error: 'Owner accounts can’t be deleted from here.' });
@@ -626,7 +629,7 @@ router.post('/email/test', async (req, res) => {
   const { subject, message } = clean(req.body);
   if (!subject || !message) return res.status(400).json({ error: 'Add a subject and a message first.' });
   if (!emailEnabled) return res.status(400).json({ error: 'Email isn’t set up on the server (no SMTP settings).' });
-  const me = one('SELECT id, email, username FROM users WHERE id = ?', req.userId);
+  const me = one('SELECT id, email, username FROM members WHERE id = ?', req.userId);
   const r = await sendMail({ to: me.email, ...campaignEmail({ user: me, subject, message }) });
   if (!r.delivered) return res.status(502).json({ error: 'The test email couldn’t be sent. Check Render’s logs for “[mailer]”.' });
   res.json({ ok: true, to: me.email });
