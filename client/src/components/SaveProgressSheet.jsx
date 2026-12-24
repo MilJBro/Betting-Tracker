@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { invalidateData } from '../dataCache.js';
 import PasswordInput from './PasswordInput.jsx';
+import { keyboardFocus } from '../keyboardRoom.js';
 
 // The sheet that turns a guest into a member. It keeps everything they've entered: it's the same account, now with
 // an email and password. (Someone who already has an account can log in instead, which leaves the guest bets behind.)
@@ -41,14 +42,14 @@ export default function SaveProgressSheet({ reason = 'generic', onClose }) {
   }
 
   return createPortal(
-    <div className="modal-overlay" style={{ zIndex: 95 }} onMouseDown={() => !busy && onClose()}>
+    <div className="modal-overlay" style={{ zIndex: 95, ...(reason === 'saved' ? {} : { background: 'rgba(4, 8, 16, 0.96)' }) }} onMouseDown={() => !busy && onClose()}>
       <form className="modal sp-sheet" onMouseDown={(e) => e.stopPropagation()} onSubmit={submit} aria-label={title}>
         <h2 style={{ margin: '0 0 6px', fontSize: 21 }}>{title}</h2>
         <p className="muted" style={{ margin: '0 0 16px', fontSize: 14, lineHeight: 1.5 }}>{body}</p>
         {error && <div className="error-banner">{error}</div>}
         <div className="field">
           <label>Email</label>
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required autoFocus />
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" onFocus={keyboardFocus} required />
         </div>
         <div className="field">
           <label>Password</label>
