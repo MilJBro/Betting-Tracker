@@ -80,10 +80,3 @@ test('tipster moment: once per tipster, three at most, ignoring blank names', ()
   assert.equal(st.tipsters.length, 3);
   assert.equal(tipsterMoment(st, { tipster: 'D', now: t + PRO_GAP_MS }).nudge, null, 'three is the limit');
 });
-
-import { shouldAskAfterSave, ASK_AFTER_SAVES } from './guest.js';
-test('guests are asked to save their progress after their 1st, 3rd, 6th and 10th saved bet, then left alone', () => {
-  assert.deepEqual(ASK_AFTER_SAVES, [1, 3, 6, 10]);
-  const asked = Array.from({ length: 30 }, (_, i) => i + 1).filter(shouldAskAfterSave);
-  assert.deepEqual(asked, [1, 3, 6, 10]);
-});

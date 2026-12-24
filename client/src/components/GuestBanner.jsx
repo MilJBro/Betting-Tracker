@@ -10,8 +10,8 @@ export default function GuestBanner() {
   return (
     <div className="guest-banner">
       <span className="gb-ic"><Icon name="lock" size={18} /></span>
-      <span className="gb-text"><strong>You’re trying Betbooks as a guest.</strong> Create a free account to keep your bets.</span>
-      <button type="button" className="btn-primary btn-sm" onClick={() => askForAccount('saved')}>Save my bets</button>
+      <span className="gb-text"><strong>You’re looking around as a guest.</strong> Create a free account to start tracking bets.</span>
+      <button type="button" className="btn-primary btn-sm" onClick={() => askForAccount('saved')}>Create account</button>
     </div>
   );
 }

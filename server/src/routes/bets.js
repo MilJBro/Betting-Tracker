@@ -7,6 +7,7 @@ import { resolveTrackerId, getTracker } from '../lib/trackers.js';
 import { multiTypeFor } from '../lib/betTypes.js';
 import { computeStats, computeAnalytics, analyticsPreview } from '../lib/stats.js';
 import { loadStaking, withUnits } from '../lib/units.js';
+import { isGuestUser } from '../lib/guests.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -201,7 +202,11 @@ export function insertBet(userId, raw, requestedTracker) {
   return { bet: rowToBet(db.prepare('SELECT * FROM bets WHERE id = ?').get(id)) };
 }
 
-router.post('/', (req, res) => {
+// Tracking a bet needs an account: guests can look around and answer the questions, but not save bets.
+const needAccount = (req, res, next) =>
+  isGuestUser(req.userId) ? res.status(403).json({ error: 'Create a free account to track bets.', needAccount: true }) : next();
+
+router.post('/', needAccount, (req, res) => {
   const r = insertBet(req.userId, req.body || {}, (req.body || {}).tracker_id || req.query.tracker);
   if (r.noTracker) return res.status(409).json({ error: r.error, noTracker: true });
   if (r.error) return res.status(400).json({ error: r.error });
@@ -211,7 +216,7 @@ router.post('/', (req, res) => {
 // Bulk-import bets (CSV upload, parsed client-side) into the active tracker.
 // Pro-only: bringing an existing history across is a premium convenience.
 const IMPORT_MAX = 5000;
-router.post('/import', requirePro, (req, res) => {
+router.post('/import', needAccount, requirePro, (req, res) => {
   const list = Array.isArray((req.body || {}).bets) ? req.body.bets : null;
   if (!list) return res.status(400).json({ error: 'Expected a "bets" array.' });
   if (list.length === 0) return res.status(400).json({ error: 'No rows to import.' });

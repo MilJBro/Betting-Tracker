@@ -19,6 +19,8 @@ import { NEED_TRACKER_MSG, promptNewTracker } from '../needTracker.js';
 import { queueBet, queuedBetsFor, subscribeOffline, clearJustSent } from '../offline.js';
 import Spinner from '../components/Spinner.jsx';
 import GuestBanner from '../components/GuestBanner.jsx';
+import { useAccountPrompt } from '../context/AccountPromptContext.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import Icon from '../components/Icon.jsx';
 import { formatStake, formatOdds, formatDate, amountParts, unitSizeAt } from '../format.js';
 import { betsToCsv, csvToBets, downloadCsv } from '../csv.js';
@@ -69,6 +71,8 @@ export default function Bets() {
   const { ent } = usePlan();
   const toast = useToast();
   const { afterBetAdded, noteWin } = useAddBet();
+  const { askForAccount } = useAccountPrompt();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
@@ -331,6 +335,18 @@ export default function Bets() {
 
   async function save(form) {
     const editingNow = editing;
+    if (user?.isGuest && !editingNow) {
+      // Guests can fill the form in but not save: create the account first, then the bet goes in straight away.
+      askForAccount('track', {
+        after: async () => {
+          await api.post('/bets', { ...form, tracker_id: activeId });
+          if (form.placed_at) setLastDate(form.placed_at);
+          try { await load(); } catch { /* the list refreshes on the next load */ }
+          setShowForm(false);
+        },
+      });
+      throw new Error('needs an account'); // keeps the form open; the sheet is the message
+    }
     try {
       if (editingNow) await api.put(`/bets/${editingNow.id}`, form);
       else await api.post('/bets', { ...form, tracker_id: activeId });

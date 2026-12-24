@@ -102,15 +102,15 @@ function GuestAccount() {
     <div className="main">
       <div className="page-head"><div><h1>You</h1><p>You’re using Betbooks as a guest.</p></div></div>
       <div className="card" style={{ marginBottom: 14 }}>
-        <h2 style={{ margin: '0 0 6px', fontSize: 19 }}>Keep your bets</h2>
-        <p className="muted" style={{ margin: '0 0 14px', fontSize: 14, lineHeight: 1.5 }}>Your bets are only saved on this device. Create a free account to keep them, log in anywhere, and unlock scanning, reminders and Pro.</p>
+        <h2 style={{ margin: '0 0 6px', fontSize: 19 }}>Start tracking your bets</h2>
+        <p className="muted" style={{ margin: '0 0 14px', fontSize: 14, lineHeight: 1.5 }}>Create a free account to start tracking bets. They’re kept safe, you can log in from any device, and you unlock scanning, reminders and Pro.</p>
         <button type="button" className="btn-primary" style={{ width: '100%' }} onClick={() => askForAccount('saved')}>Create free account</button>
         <button type="button" className="st-never" style={{ display: 'block', margin: '12px auto 0' }} onClick={() => askForAccount('login')}>I already have an account</button>
       </div>
       <button type="button" className="btn-ghost" style={{ width: '100%' }} onClick={() => setConfirmOut(true)}>Log out</button>
       {confirmOut && (
-        <ConfirmDialog title="Log out of guest mode?" text="Your bets are only saved on this device. Create a free account first if you want to keep them."
-          confirmLabel="Log out anyway" icon="logout" onConfirm={() => { logout(); navigate('/'); }} onCancel={() => setConfirmOut(false)} />
+        <ConfirmDialog title="Log out of guest mode?" text="You haven’t saved anything yet, so nothing will be lost. You can start again any time."
+          confirmLabel="Log out" icon="logout" onConfirm={() => { logout(); navigate('/'); }} onCancel={() => setConfirmOut(false)} />
       )}
     </div>
   );

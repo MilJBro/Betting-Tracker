@@ -10,14 +10,15 @@ import { keyboardFocus } from '../keyboardRoom.js';
 // The sheet that turns a guest into a member. It keeps everything they've entered: it's the same account, now with
 // an email and password. (Someone who already has an account can log in instead, which leaves the guest bets behind.)
 const COPY = {
-  saved: ['Save your progress', 'Your bets are only stored on this device. Create a free account so you never lose them and can log in anywhere.'],
+  track: ['Create an account to track this bet', 'It takes ten seconds. Your bet is saved the moment your account is made, and your answers come with you.'],
+  saved: ['Create your free account', 'You need a free account to start tracking bets. They’re kept safe and you can log in from any device.'],
   scan: ['Create an account to scan slips', 'Scanning a slip uses our AI, so it needs a free account. It takes ten seconds and your bets come with you.'],
   pro: ['Create an account first', 'Pro is tied to your account. Create a free one now (your bets come with you), then pick a plan.'],
   generic: ['Create a free account', 'You need an account for this. It takes ten seconds and everything you’ve added comes with you.'],
   login: ['Log in', 'Log in to the account you already have. The bets you added as a guest won’t come with you.'],
 };
 
-export default function SaveProgressSheet({ reason = 'generic', onClose }) {
+export default function SaveProgressSheet({ reason = 'generic', after, onClose }) {
   const { upgrade, login } = useAuth();
   const toast = useToast();
   const [mode, setMode] = useState(reason === 'login' ? 'login' : 'create'); // create | login
@@ -32,7 +33,14 @@ export default function SaveProgressSheet({ reason = 'generic', onClose }) {
     setError(''); setBusy(true);
     try {
       if (mode === 'login') { await login(email, password); }
-      else { await upgrade(email, password); toast('Account created. Your bets are saved.', 'success'); }
+      else {
+        await upgrade(email, password);
+        if (after) {
+          // The account exists now: finish what they were doing (save the bet they had filled in).
+          try { await after(); toast('Account created and bet added', 'success'); }
+          catch (err) { toast(err?.message || 'Account created, but the bet didn’t save. Please add it again.', 'error'); }
+        } else toast('Account created', 'success');
+      }
       invalidateData();
       onClose();
     } catch (err) {
@@ -44,7 +52,7 @@ export default function SaveProgressSheet({ reason = 'generic', onClose }) {
   return createPortal(
     <div className="modal-overlay" style={{ zIndex: 95, ...(reason === 'saved' ? {} : { background: 'rgba(4, 8, 16, 0.96)' }) }} onMouseDown={() => !busy && onClose()}>
       <form className="modal sp-sheet" onMouseDown={(e) => e.stopPropagation()} onSubmit={submit} aria-label={title}>
-        <h2 style={{ margin: '0 0 6px', fontSize: 21 }}>{title}</h2>
+        <h2 style={{ margin: '0 0 6px', fontSize: 20 }}>{title}</h2>
         <p className="muted" style={{ margin: '0 0 16px', fontSize: 14, lineHeight: 1.5 }}>{body}</p>
         {error && <div className="error-banner">{error}</div>}
         <div className="field">

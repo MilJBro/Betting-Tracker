@@ -24,7 +24,7 @@ before(async () => {
 });
 after(() => { server?.kill(); rmSync(dir, { recursive: true, force: true }); });
 
-test('a guest can start, save settings and bets, and is marked as a guest', async () => {
+test('a guest can start and answer the questions, but cannot save a bet until they have an account', async () => {
   const g = await call('/api/auth/guest', { method: 'POST', body: {} });
   assert.equal(g.status, 201);
   assert.equal(g.body.user.isGuest, true);
@@ -32,10 +32,15 @@ test('a guest can start, save settings and bets, and is marked as a guest', asyn
   const me = await call('/api/auth/me', { token: g.body.token });
   assert.equal(me.body.user.isGuest, true);
   assert.equal(me.body.entitlements.pro, false);
-  const bet = await call('/api/bets', { method: 'POST', token: g.body.token, body: { placed_at: '2026-12-01', selection: 'Arsenal', odds: 2, stake: 10, status: 'pending', sport: 'Football' } });
-  assert.equal(bet.status, 201);
   assert.equal((await call('/api/settings', { token: g.body.token })).status, 200);
   assert.equal((await call('/api/trackers', { token: g.body.token })).body.trackers.length, 1);
+  assert.equal((await call('/api/bets', { token: g.body.token })).status, 200, 'they can look');
+  const bet = { placed_at: '2026-12-01', selection: 'Arsenal', odds: 2, stake: 10, status: 'pending', sport: 'Football' };
+  const refused = await call('/api/bets', { method: 'POST', token: g.body.token, body: bet });
+  assert.equal(refused.status, 403);
+  assert.equal(refused.body.needAccount, true);
+  assert.equal((await call('/api/bets/import', { method: 'POST', token: g.body.token, body: { bets: [bet] } })).status, 403);
+  assert.deepEqual((await call('/api/bets', { token: g.body.token })).body.bets, []);
 });
 
 test('guests are kept out of scans, billing, Telegram, notifications and sharing, but can view shared pages', async () => {
@@ -48,9 +53,9 @@ test('guests are kept out of scans, billing, Telegram, notifications and sharing
   assert.equal((await call('/api/share/public/doesnotexist', { token: g.token })).status, 404, 'a shared page is open to everyone');
 });
 
-test('creating the account keeps the same user, bets and settings; the old guest address stops existing', async () => {
+test('creating the account keeps the same user and settings, and then bets can be saved', async () => {
   const g = (await call('/api/auth/guest', { method: 'POST', body: {} })).body;
-  await call('/api/bets', { method: 'POST', token: g.token, body: { placed_at: '2026-12-02', selection: 'Spurs', odds: 3, stake: 5, status: 'won', payout: 15 } });
+  await call('/api/settings', { method: 'PUT', token: g.token, body: { profile: { onboarded: true, sports: ['Tennis'] } } });
   assert.equal((await call('/api/auth/upgrade', { method: 'POST', token: g.token, body: { email: 'bad', password: 'longenough1' } })).status, 400);
   assert.equal((await call('/api/auth/upgrade', { method: 'POST', token: g.token, body: { email: 'new@example.com', password: 'short' } })).status, 400);
   const up = await call('/api/auth/upgrade', { method: 'POST', token: g.token, body: { email: ' New@Example.com ', password: 'correct-horse-9' } });
@@ -59,14 +64,14 @@ test('creating the account keeps the same user, bets and settings; the old guest
   assert.equal(up.body.user.isGuest, false);
   assert.equal(up.body.user.email, 'new@example.com');
   assert.equal(up.body.user.username, 'New', 'name comes from the email when none is given');
-  const bets = await call('/api/bets', { token: up.body.token });
-  assert.deepEqual(bets.body.bets.map((b) => b.selection), ['Spurs']);
+  const settings = await call('/api/settings', { token: up.body.token });
+  assert.deepEqual(settings.body.settings.profile.sports, ['Tennis'], 'their answers come with them');
+  const bet = await call('/api/bets', { method: 'POST', token: up.body.token, body: { placed_at: '2026-12-02', selection: 'Spurs', odds: 3, stake: 5, status: 'won', payout: 15 } });
+  assert.equal(bet.status, 201, 'now they can track bets');
   assert.equal((await call('/api/auth/me', { token: g.token })).status, 401, 'the guest session is replaced');
-  // they can now log in normally, and use member-only things
   const login = await call('/api/auth/login', { method: 'POST', body: { email: 'new@example.com', password: 'correct-horse-9' } });
   assert.equal(login.status, 200);
   assert.notEqual((await call('/api/telegram/status', { token: up.body.token })).status, 403);
-  // not twice
   assert.equal((await call('/api/auth/upgrade', { method: 'POST', token: up.body.token, body: { email: 'x@example.com', password: 'correct-horse-9' } })).status, 400);
 });
 

@@ -18,7 +18,6 @@ import { recordManualBet, hideScanTipForever, recordScanUsed, noteScansLow, note
 import { useAuth } from './AuthContext.jsx';
 import { money } from '../format.js';
 import { useAccountPrompt } from './AccountPromptContext.jsx';
-import { recordGuestSave, shouldAskAfterSave } from '../guest.js';
 
 // A starter list so common sports (incl. horse racing) are always offered on
 // the Add-bet form, even on a fresh account. Kept in sync with Bets.jsx.
@@ -174,12 +173,7 @@ export function AddBetProvider({ children }) {
   //  · either way, a bet that names a tipster can offer a separate tracker for them (Pro)
   const afterBetAdded = (form, { scanned = false } = {}) => {
     if (!user) return;
-    if (user.isGuest) {
-      // Trying the app as a guest: after a few saves, ask them to keep their bets (see guest.js). Nothing else.
-      const n = recordGuestSave(user.id);
-      if (shouldAskAfterSave(n)) { clearTimeout(tipTimer.current); setTimeout(() => askForAccount('saved'), 2900); }
-      return;
-    }
+    if (user.isGuest) return; // guests can't save bets (see save), so there's nothing to nudge
     const free = !ent?.pro;
     let nudge = null;
     if (scanned) {
@@ -271,7 +265,18 @@ export function AddBetProvider({ children }) {
     }
   }
 
+  // Saving the bet. A guest can fill the form in but not save: they're asked to create an account, and the bet is saved
+  // the moment it exists (the form stays open behind the sheet if they back out).
   async function save(form) {
+    if (user?.isGuest) {
+      const scanned = scannedRef.current;
+      askForAccount('track', { after: async () => { await commitBet(form, scanned); close(); } });
+      throw new Error('needs an account'); // keeps the form open; the sheet is the message
+    }
+    return commitBet(form, scannedRef.current);
+  }
+
+  async function commitBet(form, scanned) {
     let queued = false;
     try {
       await api.post('/bets', { ...form, tracker_id: activeId });
@@ -288,7 +293,7 @@ export function AddBetProvider({ children }) {
     toast(queued ? 'Saved on this phone — it’ll be added when you’re back online' : 'Bet added', 'success');
     if (form.placed_at) lastDateRef.current = form.placed_at; // next new bet keeps this date
     if (!queued) invalidateData(); // refresh whatever tab is on screen
-    if (!queued) afterBetAdded(form, { scanned: scannedRef.current });
+    if (!queued) afterBetAdded(form, { scanned });
     scannedRef.current = false;
   }
 

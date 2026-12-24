@@ -8,12 +8,13 @@ const Ctx = createContext({ askForAccount: () => {} });
 
 export function AccountPromptProvider({ children }) {
   const { user } = useAuth();
-  const [reason, setReason] = useState(null);
-  const askForAccount = useCallback((r = 'generic') => { if (user?.isGuest) setReason(r); }, [user?.isGuest]);
+  const [ask, setAsk] = useState(null); // { reason, after }
+  // `after` runs once the account has been created (e.g. to save the bet they were in the middle of).
+  const askForAccount = useCallback((reason = 'generic', opts = {}) => { if (user?.isGuest) setAsk({ reason, after: opts.after }); }, [user?.isGuest]);
   return (
     <Ctx.Provider value={{ askForAccount }}>
       {children}
-      {reason && <SaveProgressSheet reason={reason} onClose={() => setReason(null)} />}
+      {ask && <SaveProgressSheet reason={ask.reason} after={ask.after} onClose={() => setAsk(null)} />}
     </Ctx.Provider>
   );
 }

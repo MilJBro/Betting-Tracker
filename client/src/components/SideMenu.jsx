@@ -147,7 +147,7 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker, onDel
         <span className="sm-avatar" aria-hidden="true">{initialsOf(user?.username)}</span>
         <span className="sm-id">
           <span className="sm-name">{user?.isGuest ? 'Guest' : user?.username}</span>
-          <span className="sm-email">{user?.isGuest ? 'Tap to save your bets' : user?.email}</span>
+          <span className="sm-email">{user?.isGuest ? 'Tap to create your account' : user?.email}</span>
         </span>
         <span className={`badge sm-plan ${isPro ? 'won' : ''}`} style={{ textTransform: 'none' }}>{user?.isGuest ? 'Guest' : isPro ? 'Pro' : 'Free'}</span>
       </button>
@@ -247,8 +247,8 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker, onDel
           <Icon name="logout" size={19} /> Log out
         </button>
         {confirmOut && (
-          <ConfirmDialog title="Log out of guest mode?" text="Your bets are only saved on this device. Create a free account first if you want to keep them."
-            confirmLabel="Log out anyway" icon="logout" onConfirm={doSignOut} onCancel={() => setConfirmOut(false)} />
+          <ConfirmDialog title="Log out of guest mode?" text="You haven’t saved anything yet, so nothing will be lost. You can start again any time."
+            confirmLabel="Log out" icon="logout" onConfirm={doSignOut} onCancel={() => setConfirmOut(false)} />
         )}
         <div className="sm-legal">
           <button type="button" onClick={go('/terms')}>Terms</button>
