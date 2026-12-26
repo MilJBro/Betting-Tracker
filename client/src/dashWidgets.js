@@ -34,3 +34,25 @@ export function moveWidget(list, from, dir) {
   [next[from], next[to]] = [next[to], next[from]];
   return next;
 }
+
+/** Take the widget at `from` and put it at `to`, shifting the ones between. Returns a new list. */
+export function arrayMove(list, from, to) {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
+  const next = [...list];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
+
+/**
+ * While a widget is being dragged: which slot is it over? `rects` are the rows' boxes (top, height) when the drag
+ * began, `from` is the dragged row, `dy` how far it has been dragged. The slot is the number of other rows whose middle
+ * is above the dragged row's middle.
+ */
+export function slotFor(rects, from, dy) {
+  const r = rects[from];
+  const centre = r.top + r.height / 2 + dy;
+  let to = 0;
+  rects.forEach((o, j) => { if (j !== from && o.top + o.height / 2 < centre) to++; });
+  return to;
+}
