@@ -9,6 +9,28 @@ import { isAdmin } from './admin.js';
 import { mergeSettings } from './defaults.js';
 import { settlePayout } from './settle.js';
 
+// ---- Free allowance: the Pro nudge --------------------------------------------------------------------
+// When the free tip reads are nearly or fully used, say so, say when they come back, and offer Pro with a tappable
+// button (a plain link when the site address isn't https, which Telegram won't accept for a button).
+export function nextResetLabel(now = new Date()) {
+  const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)); // matches the monthly count in plan.js
+  return first.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+}
+
+/** What to send as the allowance runs out. `kind`: 'one-left' | 'last' | 'blocked'. Returns { text, extra }. */
+export function proNudge(kind, now = new Date()) {
+  const url = `${config.appUrl}/pricing`;
+  const button = url.startsWith('https://');
+  const back = `Your free reads come back on ${nextResetLabel(now)}.`;
+  const tail = button ? '' : `\n\nGo Pro for unlimited: ${url}`;
+  const text = kind === 'one-left'
+    ? `That’s 1 free tip read left this month. ${back}\n\nWith Pro there’s no limit, so every tip you send is tracked.${tail}`
+    : kind === 'last'
+      ? `That was your last free tip read this month (${FREE_TELEGRAM_LIMIT} of ${FREE_TELEGRAM_LIMIT}). ${back}\n\nWith Pro there’s no limit, so every tip you send is tracked.${tail}`
+      : `You’ve used your ${FREE_TELEGRAM_LIMIT} free tip reads for this month, so I can’t add this one. ${back}\n\nWith Pro there’s no limit.${tail}`;
+  return { text, extra: button ? { reply_markup: { inline_keyboard: [[{ text: 'See Pro', url }]] } } : {} };
+}
+
 // A tip arrives (text or screenshot), we ask "Track this bet?", and the answer decides:
 //   Yes -> saved as a pending bet     No -> dropped     no answer in time -> "missed".
 const KB = (id) => ({
@@ -161,7 +183,8 @@ async function handleTip(link, msg, source = null) {
     return false;
   }
   if (!canReadTip(link.user_id)) {
-    await say(chat, `You’ve used your ${FREE_TELEGRAM_LIMIT} free tip reads for this month, so I can’t add this one. Go Pro for unlimited: ${config.appUrl}/pricing\n\nYour free reads come back at the start of next month.`);
+    const n = proNudge('blocked');
+    await say(chat, n.text, n.extra);
     return false;
   }
   const text = msg.text || msg.caption || '';
@@ -242,9 +265,8 @@ async function handleTip(link, msg, source = null) {
   // Free accounts: say when the allowance is nearly or fully used, so the limit is never a surprise.
   const left = telegramAllowance(link.user_id);
   if (!left.unlimited && left.remaining <= 1) {
-    await say(chat, left.remaining === 1
-      ? `That’s 1 free tip read left this month. Go Pro for unlimited: ${config.appUrl}/pricing`
-      : `That was your last free tip read this month. Go Pro for unlimited: ${config.appUrl}/pricing`);
+    const n = proNudge(left.remaining === 1 ? 'one-left' : 'last');
+    await say(chat, n.text, n.extra);
   }
   return true;
 }

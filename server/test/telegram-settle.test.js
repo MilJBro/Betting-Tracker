@@ -189,6 +189,8 @@ test('free accounts get 5 Telegram tip reads a month, separate from Scan a bet; 
   for (let n = 1; n <= 5; n++) seen.push(await sendTip(n));
   assert.match(seen[3], /1 free tip read left this month/, 'a heads-up at 1 left');
   assert.match(seen[4], /last free tip read this month/, 'and at the last one');
+  assert.match(seen[4], /come back on \d+ \w+/, 'with the date the free reads return');
+  assert.match(seen[4], /Go Pro for unlimited: http/, 'a plain link when the site address is not https (no button)');
   const blocked = await sendTip(6);
   assert.match(blocked, /used your 5 free tip reads/);
   assert.match(blocked, /\/pricing/);
