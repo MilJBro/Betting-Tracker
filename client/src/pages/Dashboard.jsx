@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine } from 'recharts';
@@ -17,6 +17,9 @@ import InstallBanner from '../components/InstallBanner.jsx';
 import Spinner from '../components/Spinner.jsx';
 import GuestBanner from '../components/GuestBanner.jsx';
 import TelegramNudge from '../components/TelegramNudge.jsx';
+import EditHomeSheet from '../components/EditHomeSheet.jsx';
+import OffersWidget from '../components/OffersWidget.jsx';
+import { resolveWidgets } from '../dashWidgets.js';
 import Icon from '../components/Icon.jsx';
 import { settlePayout } from '../settle.js';
 import { getCached, setCached, subscribeInvalidate, invalidateData } from '../dataCache.js';
@@ -146,6 +149,7 @@ export default function Dashboard() {
   const [range, setRange] = useState('all');
   const [chartRange, setChartRange] = useState('all');
   const [editTiles, setEditTiles] = useState(false);
+  const [editHome, setEditHome] = useState(false);
   const [preview, setPreview] = useState(null); // tapped recent bet — full breakdown
 
   const load = useCallback(() => {
@@ -367,35 +371,12 @@ export default function Dashboard() {
     }
   }
 
-  return (
-    <div className="main">
-      <GuestBanner />
-      <TelegramNudge />
-      {!user?.isGuest && <InstallBanner />}
-      <div className="page-head" style={{ marginBottom: 14 }}>
-        <div>
-          <h1>Dashboard</h1>
-          <p>Your betting performance at a glance.</p>
-        </div>
-        <label className="range-pill">
-          <Icon name="calendar" size={15} />
-          <select value={range} onChange={(e) => { setRange(e.target.value); setChartRange(e.target.value); }}>
-            {DASH_RANGES.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
-          </select>
-          <Icon name="chevron" size={14} />
-        </label>
-      </div>
-
-      {ent && !ent.pro && (
-        <Link to="/pricing" className="go-pro">
-          <span className="gp-ic"><Icon name="zap" size={18} /></span>
-          <span className="gp-txt"><strong>Unlock Pro</strong><span>Unlimited scans, advanced stats &amp; more</span></span>
-          <span className="gp-cta">See plans</span>
-        </Link>
-      )}
-
-      <PendingReminder bets={bets} onReview={() => navigate('/bets')} reviewLabel="Show open bets" />
-
+  // Bankroll: what you started with plus what you've won or lost so far.
+  const bankStart = Number(settings.bankroll?.starting) || 0;
+  const bankNow = bankStart + (stats?.netProfit || 0);
+  const bankChange = bankStart > 0 ? ((bankNow - bankStart) / bankStart) * 100 : null;
+  const WIDGETS = {
+    tiles: (<>
       {/* Stat tiles — choosable */}
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
         <span className="muted" style={{ fontSize: 12.5, fontWeight: 700 }}>{rangeLabel(range)}</span>
@@ -419,32 +400,8 @@ export default function Dashboard() {
         })}
       </div>
 
-      {editTiles && createPortal(
-        <div className="modal-overlay" onMouseDown={() => setEditTiles(false)}>
-          <div className="modal" style={{ maxWidth: 440 }} onMouseDown={(e) => e.stopPropagation()}>
-            <div className="row spread" style={{ marginBottom: 6 }}>
-              <h2 style={{ margin: 0, fontSize: 20 }}>Dashboard tiles</h2>
-              <button className="btn-ghost btn-sm" onClick={() => setEditTiles(false)}>Done</button>
-            </div>
-            <p className="muted" style={{ margin: '0 0 10px', fontSize: 13 }}>Choose 2–4 stats to show at the top of your dashboard.</p>
-            <div className="stack" style={{ gap: 0 }}>
-              {TILE_CATALOG.map((t) => {
-                const on = dashTiles.includes(t.key);
-                const disabled = (!on && dashTiles.length >= 4) || (on && dashTiles.length <= 2);
-                return (
-                  <button key={t.key} type="button" className={`tile-pick ${on ? 'on' : ''}`} disabled={disabled} onClick={() => toggleTile(t.key)}>
-                    <span className="sr-ic"><Icon name={t.icon} size={16} /></span>
-                    <span className="tile-pick-label">{t.label}</span>
-                    <span className="tile-pick-check">{on && <Icon name="check" size={16} />}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
-
+    </>),
+    profit: (<>
       {/* Profit Overview */}
       <div className="card perf-card">
         <div className="perf-card-head static">
@@ -491,6 +448,8 @@ export default function Dashboard() {
         </div>
       </div>
 
+    </>),
+    quickStats: (<>
       {/* Quick Stats — deeper stats (Pro). Free accounts see a locked teaser. */}
       <div className="card perf-card">
         <div className="perf-card-head static"><span className="pch-title">Quick Stats</span></div>
@@ -531,6 +490,8 @@ export default function Dashboard() {
         </div>
       </div>
 
+    </>),
+    recent: (<>
       {/* Recent Activity */}
       <div className="card perf-card">
         <div className="perf-card-head static">
@@ -570,6 +531,8 @@ export default function Dashboard() {
         )}
       </div>
 
+    </>),
+    openBets: (<>
       {/* Open bets — quick settle */}
       {pending.length > 0 && (
         <div className="card perf-card">
@@ -591,6 +554,92 @@ export default function Dashboard() {
             ))}
           </div>
         </div>
+      )}
+
+    </>),
+    bankroll: (
+      <div className="card perf-card">
+        <div className="perf-card-head static"><span className="pch-title"><Icon name="bank" size={17} /> Bankroll</span></div>
+        <div className="bk-row">
+          <span className="bk-now">{money(bankNow, currency)}</span>
+          {bankChange != null && <span className={`bk-chg ${bankChange > 0 ? 'pos' : bankChange < 0 ? 'neg' : 'muted'}`}>{bankChange > 0 ? '+' : ''}{bankChange.toFixed(1)}%</span>}
+        </div>
+        <div className="muted" style={{ fontSize: 13 }}>
+          {bankStart > 0 ? `Started with ${money(bankStart, currency)}` : <>Add your starting bankroll in <Link to="/account?open=app" style={{ color: 'inherit', textDecoration: 'underline' }}>settings</Link> to see your balance.</>}
+        </div>
+      </div>
+    ),
+    offers: <OffersWidget />,
+  };
+  // The enabled widgets, in the person's order.
+  const widgetList = resolveWidgets(settings.dashWidgets);
+  const widgetOrder = widgetList.filter((w) => w.enabled);
+
+  return (
+    <div className="main">
+      <GuestBanner />
+      <TelegramNudge />
+      {!user?.isGuest && <InstallBanner />}
+      <div className="page-head" style={{ marginBottom: 14 }}>
+        <div>
+          <h1>Dashboard</h1>
+          <p>Your betting performance at a glance.</p>
+        </div>
+        <button type="button" className="tile-edit eh-open" onClick={() => setEditHome(true)}><Icon name="edit" size={13} /> Edit home</button>
+        <label className="range-pill">
+          <Icon name="calendar" size={15} />
+          <select value={range} onChange={(e) => { setRange(e.target.value); setChartRange(e.target.value); }}>
+            {DASH_RANGES.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
+          </select>
+          <Icon name="chevron" size={14} />
+        </label>
+      </div>
+
+      {ent && !ent.pro && (
+        <Link to="/pricing" className="go-pro">
+          <span className="gp-ic"><Icon name="zap" size={18} /></span>
+          <span className="gp-txt"><strong>Unlock Pro</strong><span>Unlimited scans, advanced stats &amp; more</span></span>
+          <span className="gp-cta">See plans</span>
+        </Link>
+      )}
+
+      <PendingReminder bets={bets} onReview={() => navigate('/bets')} reviewLabel="Show open bets" />
+
+      {widgetOrder.map((w) => <Fragment key={w.key}>{WIDGETS[w.key]}</Fragment>)}
+
+      {editTiles && createPortal(
+        <div className="modal-overlay" onMouseDown={() => setEditTiles(false)}>
+          <div className="modal" style={{ maxWidth: 440 }} onMouseDown={(e) => e.stopPropagation()}>
+            <div className="row spread" style={{ marginBottom: 6 }}>
+              <h2 style={{ margin: 0, fontSize: 20 }}>Dashboard tiles</h2>
+              <button className="btn-ghost btn-sm" onClick={() => setEditTiles(false)}>Done</button>
+            </div>
+            <p className="muted" style={{ margin: '0 0 10px', fontSize: 13 }}>Choose 2–4 stats to show at the top of your dashboard.</p>
+            <div className="stack" style={{ gap: 0 }}>
+              {TILE_CATALOG.map((t) => {
+                const on = dashTiles.includes(t.key);
+                const disabled = (!on && dashTiles.length >= 4) || (on && dashTiles.length <= 2);
+                return (
+                  <button key={t.key} type="button" className={`tile-pick ${on ? 'on' : ''}`} disabled={disabled} onClick={() => toggleTile(t.key)}>
+                    <span className="sr-ic"><Icon name={t.icon} size={16} /></span>
+                    <span className="tile-pick-label">{t.label}</span>
+                    <span className="tile-pick-check">{on && <Icon name="check" size={16} />}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {editHome && (
+        <EditHomeSheet
+          widgets={widgetList}
+          onChange={(list) => update({ dashWidgets: list })}
+          onChooseTiles={() => { setEditHome(false); setEditTiles(true); }}
+          onClose={() => setEditHome(false)}
+        />
       )}
 
       {delBet && (

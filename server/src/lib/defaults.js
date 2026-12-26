@@ -59,6 +59,17 @@ export const DEFAULT_SETTINGS = {
     { key: 'currentStreak', enabled: false },
   ],
 
+  // The home screen's widgets, in the order they appear. People can hide, show and reorder them.
+  dashWidgets: [
+    { key: 'tiles', enabled: true },
+    { key: 'profit', enabled: true },
+    { key: 'quickStats', enabled: true },
+    { key: 'recent', enabled: true },
+    { key: 'openBets', enabled: true },
+    { key: 'bankroll', enabled: false },
+    { key: 'offers', enabled: false },
+  ],
+
   // Which dashboard sections/widgets are visible. Sport breakdown and recent
   // bets are off by default (a tap away on other pages) to keep it uncluttered.
   widgets: {
@@ -108,6 +119,19 @@ export const DEFAULT_SETTINGS = {
   },
 };
 
+// Keep only known widgets, once each, in the saved order, and add any new ones at the end (switched off).
+export function normaliseWidgets(saved) {
+  const base = DEFAULT_SETTINGS.dashWidgets;
+  const known = new Set(base.map((w) => w.key));
+  const seen = new Set();
+  const out = [];
+  for (const w of Array.isArray(saved) ? saved : []) {
+    if (w && known.has(w.key) && !seen.has(w.key)) { seen.add(w.key); out.push({ key: w.key, enabled: w.enabled !== false }); }
+  }
+  for (const w of base) if (!seen.has(w.key)) out.push({ key: w.key, enabled: w.key === 'tiles' ? true : w.enabled });
+  return out;
+}
+
 export function mergeSettings(saved) {
   if (!saved) return structuredClone(DEFAULT_SETTINGS);
   const base = structuredClone(DEFAULT_SETTINGS);
@@ -134,6 +158,7 @@ export function mergeSettings(saved) {
     statCards: Array.isArray(saved.statCards) && saved.statCards.length
       ? saved.statCards
       : base.statCards,
+    dashWidgets: normaliseWidgets(saved.dashWidgets),
     dashTiles: Array.isArray(saved.dashTiles) && saved.dashTiles.length >= 2
       ? saved.dashTiles
       : base.dashTiles,

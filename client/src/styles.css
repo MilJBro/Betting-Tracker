@@ -1829,3 +1829,23 @@ html.ios-standalone .app-shell { min-height: 0; height: var(--app-h, 100dvh); }
 .onb-plan .muted { font-size: 12.5px; }
 .tg-nudge-btns { display: flex; gap: 8px; flex: none; }
 @media (max-width: 460px) { .tg-nudge .tg-nudge-btns { width: 100%; } .tg-nudge .tg-nudge-btns .btn-sm { flex: 1; } }
+
+/* ---- Edit your home (widgets) ---- */
+.eh-open { margin-left: auto; margin-right: 8px; }
+.eh-sheet { max-width: 460px; }
+.eh-list { display: flex; flex-direction: column; }
+.eh-row { display: flex; align-items: center; gap: 11px; padding: 10px 2px; border-top: 1px solid var(--border); }
+.eh-row:first-child { border-top: 0; }
+.eh-off .di-ic, .eh-off .eh-name { opacity: .5; }
+.eh-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.eh-name { font-size: 14.5px; font-weight: 800; }
+.eh-desc { font-size: 12px; color: var(--muted); font-weight: 600; line-height: 1.35; }
+.eh-desc .st-never { font-size: 12px; padding: 0; }
+.eh-move { display: flex; flex-direction: column; gap: 2px; flex: none; }
+.eh-arrow { width: 30px; height: 22px; display: grid; place-items: center; padding: 0; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); cursor: pointer; }
+.eh-arrow:disabled { opacity: .3; cursor: default; }
+.eh-up { transform: rotate(180deg); }
+.bk-row { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 4px; }
+.bk-now { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.bk-chg { font-size: 14px; font-weight: 800; }
+@media (max-width: 520px) { .page-head:has(.eh-open) { align-items: flex-start; } }
