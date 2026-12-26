@@ -427,10 +427,9 @@ export default function Bets() {
   const isPro = !!ent?.pro;
   const slug = (s) => (s || 'bets').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'bets';
 
-  // Export the active tracker's bets to a CSV download (Pro).
+  // Export the active tracker's bets to a CSV download. Free: your data is yours (importing is the Pro part).
   function exportCsv() {
     setDataMenu(false);
-    if (!isPro) { toast('Exporting to CSV is a Pro feature', 'info'); navigate('/account'); return; }
     if (!bets.length) { toast('No bets to export yet'); return; }
     const date = new Date().toISOString().slice(0, 10);
     downloadCsv(`${slug(active?.name)}-${date}.csv`, betsToCsv(bets.filter((b) => !b._queued)));
@@ -609,7 +608,7 @@ export default function Bets() {
               <div className="csv-menu-backdrop" onClick={() => setDataMenu(false)} />
               <div className="csv-menu">
                 <button type="button" onClick={exportCsv}>
-                  <Icon name="log" size={15} /> Export to CSV{!isPro && <span className="pro-pill">Pro</span>}
+                  <Icon name="log" size={15} /> Export to CSV
                 </button>
                 <button
                   type="button"

@@ -15,14 +15,21 @@ export const GOAL_TILES = {
   fun: ['netProfit', 'winRate', 'totalBets', 'biggestWin'],
 };
 
-/** Up to four tiles for the chosen goals (taking turns between goals, in the order they were picked). */
-export function tilesFor(goals = []) {
-  const lists = goals.map((g) => GOAL_TILES[g]).filter(Boolean);
+// The "deeper stats" tiles (the ones in the Quick stats card) are Pro. Free accounts are never given them.
+export const PRO_TILES = ['biggestWin', 'biggestLoss', 'currentStreak', 'longestWin'];
+const FILLERS = ['totalBets', 'avgStake', 'pending', 'totalStaked', 'winRate', 'netProfit', 'roi'];
+
+/** Up to four tiles for the chosen goals (taking turns between goals, in the order they were picked).
+ *  A free account only gets free tiles; any gaps are filled with other free ones. */
+export function tilesFor(goals = [], { pro = false } = {}) {
+  const ok = (k) => pro || !PRO_TILES.includes(k);
+  const lists = goals.map((g) => (GOAL_TILES[g] || []).filter(ok)).filter((l) => l.length);
   if (!lists.length) return null;
   const out = [];
   for (let i = 0; out.length < 4 && i < 4; i++) {
-    for (const l of lists) if (out.length < 4 && !out.includes(l[i])) out.push(l[i]);
+    for (const l of lists) if (out.length < 4 && l[i] && !out.includes(l[i])) out.push(l[i]);
   }
+  for (const k of FILLERS) if (out.length < 4 && !out.includes(k)) out.push(k);
   return out;
 }
 
@@ -32,14 +39,14 @@ const list = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -
  * answers: { goal: [], sports: [], trackingStyle: [], volume: [] }  (volume holds one of 'few' | 'some' | 'lots')
  * Returns the settings to apply and a short, plain-English list of what was set up.
  */
-export function personalise(answers = {}) {
+export function personalise(answers = {}, { pro = false } = {}) {
   const goals = answers.goal || [];
   const sports = answers.sports || [];
   const style = answers.trackingStyle || [];
   const volume = (answers.volume || [])[0] || '';
   const notes = [];
 
-  let dashTiles = tilesFor(goals);
+  let dashTiles = tilesFor(goals, { pro });
   // Someone betting a lot needs to see what's still waiting to be settled.
   if (volume === 'lots') {
     const base = dashTiles || ['netProfit', 'winRate', 'totalBets', 'avgStake'];

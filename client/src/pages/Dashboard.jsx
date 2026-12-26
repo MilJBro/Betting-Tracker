@@ -20,6 +20,7 @@ import TelegramNudge from '../components/TelegramNudge.jsx';
 import EditHomeSheet from '../components/EditHomeSheet.jsx';
 import OffersWidget from '../components/OffersWidget.jsx';
 import { resolveWidgets } from '../dashWidgets.js';
+import { PRO_TILES } from '../personalise.js';
 import Icon from '../components/Icon.jsx';
 import { settlePayout } from '../settle.js';
 import { getCached, setCached, subscribeInvalidate, invalidateData } from '../dataCache.js';
@@ -343,7 +344,10 @@ export default function Dashboard() {
   const dashTiles = (Array.isArray(settings.dashTiles) && settings.dashTiles.length >= 2
     ? settings.dashTiles : ['netProfit', 'winRate', 'totalBets', 'avgStake'])
     .filter((k) => TILE_CATALOG.some((t) => t.key === k)).slice(0, 4);
+  const isFree = !!ent && !ent.pro;
+  const lockedTile = (key) => isFree && PRO_TILES.includes(key); // the deeper stats are Pro
   const toggleTile = (key) => {
+    if (lockedTile(key)) { navigate('/pricing'); return; }
     let next;
     if (dashTiles.includes(key)) { if (dashTiles.length <= 2) return; next = dashTiles.filter((k) => k !== key); }
     else { if (dashTiles.length >= 4) return; next = [...dashTiles, key]; }
@@ -384,6 +388,17 @@ export default function Dashboard() {
       </div>
       <div className="dstat-grid" style={{ gridTemplateColumns: `repeat(${dashTiles.length}, 1fr)` }}>
         {dashTiles.map((key, i) => {
+          if (lockedTile(key)) {
+            const meta = TILE_CATALOG.find((t) => t.key === key) || {};
+            return (
+              <Link key={key} to="/pricing" className="dstat dstat-locked" aria-label={`${meta.label}: a Pro stat. See plans`}>
+                <div className="dstat-top"><span className="dstat-ic"><Icon name="lock" size={16} /></span></div>
+                <div className="dstat-label">{meta.label}</div>
+                <span className="dstat-val dstat-blur" aria-hidden="true">••••</span>
+                <span className="dstat-sub"><span className="pro-pill">Pro</span></span>
+              </Link>
+            );
+          }
           const td = tileData(key);
           return (
             <div key={key} className="dstat">
@@ -618,12 +633,13 @@ export default function Dashboard() {
             <div className="stack" style={{ gap: 0 }}>
               {TILE_CATALOG.map((t) => {
                 const on = dashTiles.includes(t.key);
-                const disabled = (!on && dashTiles.length >= 4) || (on && dashTiles.length <= 2);
+                const locked = lockedTile(t.key);
+                const disabled = !locked && ((!on && dashTiles.length >= 4) || (on && dashTiles.length <= 2));
                 return (
                   <button key={t.key} type="button" className={`tile-pick ${on ? 'on' : ''}`} disabled={disabled} onClick={() => toggleTile(t.key)}>
-                    <span className="sr-ic"><Icon name={t.icon} size={16} /></span>
-                    <span className="tile-pick-label">{t.label}</span>
-                    <span className="tile-pick-check">{on && <Icon name="check" size={16} />}</span>
+                    <span className="sr-ic"><Icon name={locked ? 'lock' : t.icon} size={16} /></span>
+                    <span className="tile-pick-label">{t.label}{locked && <span className="pro-pill" style={{ marginLeft: 8 }}>Pro</span>}</span>
+                    <span className="tile-pick-check">{on && !locked && <Icon name="check" size={16} />}</span>
                   </button>
                 );
               })}

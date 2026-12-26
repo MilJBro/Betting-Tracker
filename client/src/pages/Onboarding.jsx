@@ -7,6 +7,7 @@ import Icon from '../components/Icon.jsx';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { personalise } from '../personalise.js';
+import { usePlan } from '../usePlan.js';
 
 // A short, friendly first-run flow: a warm welcome, a few questions that
 // actually tailor the app, a couple of quick preferences, one setup step for
@@ -78,6 +79,7 @@ const WELCOME_POINTS = [
 export default function Onboarding() {
   const { settings, save } = useSettings();
   const { user } = useAuth();
+  const { ent } = usePlan();
   const navigate = useNavigate();
   const [i, setI] = useState(0);
   const [answers, setAnswers] = useState({ trackingStyle: [], sports: [], volume: [], goal: [] });
@@ -91,7 +93,7 @@ export default function Onboarding() {
   const [saving, setSaving] = useState(false);
 
   const phase = PHASES[i];
-  const plan = personalise(answers); // what their answers set up (shown on the last screen)
+  const plan = personalise(answers, { pro: !!ent?.pro }); // what their answers set up (shown on the last screen)
   const firstName = user?.isGuest ? '' : (user?.username || '').trim().split(/\s+/)[0];
 
   function toggleMulti(key, value, single = false) {
@@ -110,7 +112,7 @@ export default function Onboarding() {
     const followsTipster = (a.trackingStyle || []).includes('tipster');
     const unit = Number(prefs.unitSize);
     const usesUnits = prefs.unitSize !== '' && unit > 0;
-    const plan = personalise(a);
+    const plan = personalise(a, { pro: !!ent?.pro });
     const next = {
       ...settings,
       currency: prefs.currency,

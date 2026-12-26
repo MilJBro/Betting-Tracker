@@ -22,10 +22,10 @@ import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { useAccountPrompt } from '../context/AccountPromptContext.jsx';
 
 const PRO_FEATURE_LABELS = [
-  'Full stats & analytics — breakdowns, filters & streaks',
-  'Unlimited AI bet scans',
+  'Full stats & analytics — breakdowns, filters, best win, worst loss & streaks',
+  'Unlimited AI bet scans and Telegram tip reads',
   'Multiple trackers (one per tipster or strategy)',
-  'CSV export & custom share page',
+  'CSV import & a share page with no badge',
 ];
 
 const RANGE_OPTS = [

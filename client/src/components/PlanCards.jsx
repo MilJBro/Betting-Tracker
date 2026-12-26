@@ -8,16 +8,16 @@ export const FREE_FEATURES = [
   'Unlimited bet logging',
   'Dashboard stats — profit, ROI & win rate',
   'Profit chart & bet history',
-  '5 AI bet scans every month',
+  '5 AI bet scans & 5 Telegram tip reads a month',
   'Themes & a dashboard you build',
   '1 tracker',
 ];
 export const PRO_FEATURES = [
-  'Full stats & analytics',
+  'Full stats & analytics, best win, worst loss & streaks',
   'Breakdowns by sport, bookmaker & tipster',
-  'Unlimited AI bet scans',
+  'Unlimited AI bet scans & Telegram tip reads',
   'Multiple trackers',
-  'CSV import & export',
+  'CSV import',
   'Custom share page — no badge',
 ];
 

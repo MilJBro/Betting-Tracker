@@ -1853,3 +1853,8 @@ html.ios-standalone .app-shell { min-height: 0; height: var(--app-h, 100dvh); }
 .eh-dragging { user-select: none; -webkit-user-select: none; }
 .eh-dragging .eh-row:not(.eh-lifted) { transition: transform .16s ease; }
 .eh-row.eh-lifted { z-index: 3; background: var(--surface); border-radius: 14px; border-top-color: transparent; box-shadow: 0 12px 30px rgba(0, 0, 0, .5); padding-left: 8px; padding-right: 8px; margin: 0 -8px; }
+
+/* A dashboard tile that is a Pro stat, shown to free accounts as a locked teaser. */
+a.dstat-locked { text-decoration: none; color: inherit; cursor: pointer; border-style: dashed; }
+.dstat-locked .dstat-ic { color: var(--muted); }
+.dstat-blur { filter: blur(4px); font-size: 22px; font-weight: 800; letter-spacing: .1em; color: var(--muted); user-select: none; }
