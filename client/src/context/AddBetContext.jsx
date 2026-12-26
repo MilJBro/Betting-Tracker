@@ -333,6 +333,7 @@ export function AddBetProvider({ children }) {
           currency={settings.currency}
           oddsFormat={settings.oddsFormat || 'decimal'}
           defaults={settings.defaults}
+          tipsterFirst={!!settings.profile?.trackingStyle?.includes('tipster')}
           bookmakers={bookmakers}
           sports={sportSuggestions}
           bets={bets}

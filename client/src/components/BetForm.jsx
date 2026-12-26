@@ -109,7 +109,7 @@ function autoReturn({ d, p, status, eachWay, ewFraction, boost }) {
   return Math.round((p + (p * d - p) * (1 + (Number(boost) || 0))) * 100) / 100;
 }
 
-export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, staking, currency, oddsFormat = 'decimal', defaults, bookmakers = [], sports = [], bets = [], defaultDate, onSetUnitSize, onToggleField, onSetDefault, onSave, onClose }) {
+export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, staking, currency, oddsFormat = 'decimal', defaults, tipsterFirst = false, bookmakers = [], sports = [], bets = [], defaultDate, onSetUnitSize, onToggleField, onSetDefault, onSave, onClose }) {
   // An existing bet is shown in the unit size it was placed under (the user may
   // have changed their unit size since); a new bet uses the current size.
   // Frozen for the life of the form when editing, so changing the unit size here
@@ -151,6 +151,7 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
       if (defaultDate) base.placed_at = defaultDate; // keep the last date when adding several
       if (defaults?.stake !== '' && defaults?.stake != null) base.stake = String(defaults.stake);
       if (defaults?.bookmaker) base.bookmaker = defaults.bookmaker;
+      if (defaults?.sport) base.sport = defaults.sport; // only ever bets on one sport
     }
     const f = { ...base, ...(initial || {}) };
     if (initial) {
@@ -312,6 +313,13 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
   const show = (k) => fields[k] !== false;
+  // For people who follow tipsters this sits at the top of the form; otherwise it's further down.
+  const tipsterField = show('tipster') && (
+    <div className="field">
+      <label>Tipster</label>
+      <input value={form.tipster} onChange={(e) => set('tipster', e.target.value)} aria-label="Tipster" />
+    </div>
+  );
   const unitLabel = usesUnits ? ' (units)' : '';
 
   const accaOdds = useMemo(() => combinedOdds(legs, oddsFormat), [legs, oddsFormat]);
@@ -471,6 +479,7 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
     if (defaultDate) base.placed_at = defaultDate;
     if (defaults?.stake !== '' && defaults?.stake != null) base.stake = String(defaults.stake);
     if (defaults?.bookmaker) base.bookmaker = defaults.bookmaker;
+    if (defaults?.sport) base.sport = defaults.sport;
     setForm(base);
     setLegs([{ selection: '', odds: '' }, { selection: '', odds: '' }]);
     setKind('single');
@@ -612,6 +621,8 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
               </div>
             )}
           </div>
+
+          {tipsterFirst && tipsterField}
 
           {/* Bet kind: single, a multiple (double / treble / accumulator, by how many selections) or a bet builder */}
           <div className="field">
@@ -807,12 +818,7 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
             </div>
           )}
 
-          {show('tipster') && (
-            <div className="field">
-              <label>Tipster</label>
-              <input value={form.tipster} onChange={(e) => set('tipster', e.target.value)} aria-label="Tipster" />
-            </div>
-          )}
+          {!tipsterFirst && tipsterField}
 
           {show('stake') && (
               <div className="field">

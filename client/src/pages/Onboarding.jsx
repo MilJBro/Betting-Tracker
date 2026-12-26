@@ -6,6 +6,7 @@ import Logo from '../components/Logo.jsx';
 import Icon from '../components/Icon.jsx';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { personalise } from '../personalise.js';
 
 // A short, friendly first-run flow: a warm welcome, a few questions that
 // actually tailor the app, a couple of quick preferences, one setup step for
@@ -30,6 +31,17 @@ const QUESTIONS = [
     title: 'What do you bet on?',
     subtitle: 'Pick any that apply — we’ll suggest these first.',
     options: SPORTS.map((s) => ({ value: s, label: s })),
+  },
+  {
+    key: 'volume',
+    single: true,
+    title: 'How many bets do you place in a week?',
+    subtitle: 'A rough idea is fine.',
+    options: [
+      { value: 'few', label: '1 to 5' },
+      { value: 'some', label: '6 to 20' },
+      { value: 'lots', label: 'More than 20' },
+    ],
   },
   {
     key: 'goal',
@@ -68,7 +80,7 @@ export default function Onboarding() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [i, setI] = useState(0);
-  const [answers, setAnswers] = useState({ trackingStyle: [], sports: [], goal: [] });
+  const [answers, setAnswers] = useState({ trackingStyle: [], sports: [], volume: [], goal: [] });
   const [prefs, setPrefs] = useState({
     currency: settings?.currency || 'GBP',
     oddsFormat: settings?.oddsFormat || 'decimal',
@@ -79,11 +91,13 @@ export default function Onboarding() {
   const [saving, setSaving] = useState(false);
 
   const phase = PHASES[i];
+  const plan = personalise(answers); // what their answers set up (shown on the last screen)
   const firstName = user?.isGuest ? '' : (user?.username || '').trim().split(/\s+/)[0];
 
-  function toggleMulti(key, value) {
+  function toggleMulti(key, value, single = false) {
     setAnswers((a) => {
       const cur = a[key] || [];
+      if (single) return { ...a, [key]: cur.includes(value) ? [] : [value] }; // pick one (tap it again to clear)
       return { ...a, [key]: cur.includes(value) ? cur.filter((x) => x !== value) : [...cur, value] };
     });
   }
@@ -96,19 +110,24 @@ export default function Onboarding() {
     const followsTipster = (a.trackingStyle || []).includes('tipster');
     const unit = Number(prefs.unitSize);
     const usesUnits = prefs.unitSize !== '' && unit > 0;
+    const plan = personalise(a);
     const next = {
       ...settings,
       currency: prefs.currency,
       oddsFormat: prefs.oddsFormat,
       bankroll: { ...settings.bankroll, starting: Number(prefs.bankroll) || 0 },
       staking: usesUnits ? { ...settings.staking, mode: 'both', unitSize: unit } : settings.staking,
-      fields: { ...settings.fields, tipster: followsTipster || settings.fields.tipster },
+      // The answers shape the starting layout (see personalise.js). All of it can be changed later.
+      fields: { ...settings.fields, tipster: followsTipster || settings.fields.tipster, ...(plan.hideSport ? { sport: false } : {}) },
+      ...(plan.dashTiles ? { dashTiles: plan.dashTiles } : {}),
+      defaults: { ...settings.defaults, ...(plan.defaultSport ? { sport: plan.defaultSport } : {}) },
       profile: {
         ...settings.profile,
         onboarded: true,
         trackingStyle: a.trackingStyle,
         sports: a.sports,
         goal: a.goal,
+        volume: plan.volume,
       },
     };
     try {
@@ -180,7 +199,7 @@ export default function Onboarding() {
               {phase.q.options.map((o) => {
                 const on = (answers[phase.q.key] || []).includes(o.value);
                 return (
-                  <button key={o.value} className={`chip-btn ${on ? 'sel' : ''}`} onClick={() => toggleMulti(phase.q.key, o.value)}>
+                  <button key={o.value} className={`chip-btn ${on ? 'sel' : ''}`} onClick={() => toggleMulti(phase.q.key, o.value, phase.q.single)}>
                     {o.label}
                   </button>
                 );
@@ -269,6 +288,13 @@ export default function Onboarding() {
             <p className="muted onb-lead">
               Add your first bet to see your numbers come to life. Snap a photo of a slip or add one by hand — it only takes a moment.
             </p>
+            {plan.notes.length > 0 && (
+              <div className="onb-plan">
+                <strong>We’ve set Betbooks up for you</strong>
+                <ul>{plan.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+                <span className="muted">You can change any of this later in the app.</span>
+              </div>
+            )}
             <button className="btn-primary" style={{ width: '100%' }} onClick={() => complete(true)} disabled={saving}>
               {saving ? 'Setting up…' : 'Add my first bet'}
             </button>

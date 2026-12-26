@@ -16,6 +16,7 @@ import BetPreview from '../components/BetPreview.jsx';
 import InstallBanner from '../components/InstallBanner.jsx';
 import Spinner from '../components/Spinner.jsx';
 import GuestBanner from '../components/GuestBanner.jsx';
+import TelegramNudge from '../components/TelegramNudge.jsx';
 import Icon from '../components/Icon.jsx';
 import { settlePayout } from '../settle.js';
 import { getCached, setCached, subscribeInvalidate, invalidateData } from '../dataCache.js';
@@ -260,6 +261,7 @@ export default function Dashboard() {
     return (
       <div className="main">
         {!user?.isGuest && <InstallBanner />}
+        <TelegramNudge />
         <div className="page-head">
           <div>
             <h1>Welcome{firstName ? `, ${firstName}` : ''}</h1>
@@ -368,6 +370,7 @@ export default function Dashboard() {
   return (
     <div className="main">
       <GuestBanner />
+      <TelegramNudge />
       {!user?.isGuest && <InstallBanner />}
       <div className="page-head" style={{ marginBottom: 14 }}>
         <div>

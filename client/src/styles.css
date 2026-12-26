@@ -1820,3 +1820,12 @@ html.ios-standalone .app-shell { min-height: 0; height: var(--app-h, 100dvh); }
 .sp-fine { font-size: 12px; line-height: 1.5; margin: 12px 0 0; }
 .sp-fine a { color: inherit; text-decoration: underline; }
 .sp-links { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+
+/* ---- Sign-up answers: the "what we set up" box on the last step, and the Telegram nudge ---- */
+.onb-plan { text-align: left; margin: 14px 0 16px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--primary) 10%, var(--surface-2)); border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border)); font-size: 13.5px; line-height: 1.45; }
+.onb-plan strong { display: block; margin-bottom: 6px; color: var(--text); }
+.onb-plan ul { margin: 0 0 8px; padding-left: 18px; color: var(--text); }
+.onb-plan li { margin-bottom: 3px; }
+.onb-plan .muted { font-size: 12.5px; }
+.tg-nudge-btns { display: flex; gap: 8px; flex: none; }
+@media (max-width: 460px) { .tg-nudge .tg-nudge-btns { width: 100%; } .tg-nudge .tg-nudge-btns .btn-sm { flex: 1; } }

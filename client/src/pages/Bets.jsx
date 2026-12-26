@@ -239,6 +239,12 @@ export default function Bets() {
   const toggleMonth = toggleIn(setOpenMonths);
   const toggleShowAll = toggleIn(setShowAllMonths);
   const toggleDay = toggleIn(setOpenDays);
+  // People who bet only a few times a week get their latest month (and its days) open to begin with, so everything is
+  // visible without tapping. The sets above hold what they've *flipped* from that starting state, so tapping still works.
+  const openLatest = settings?.profile?.volume === 'few';
+  const latestMonth = grouped.map((g) => g.month).filter((m) => m !== '—').sort().pop(); // newest month, whatever the sort order
+  const monthOpen = (m) => (openLatest && m === latestMonth) !== openMonths.has(m);
+  const dayOpen = (dk, m) => (openLatest && m === latestMonth) !== openDays.has(dk);
   // Bucket a month's (date-sorted) bets into [{ day, bets, profit }] in order.
   // Each day carries its net profit so the collapsed row can show up/down.
   const bucketByDay = (list) => {
@@ -784,7 +790,7 @@ export default function Bets() {
               </thead>
               <tbody>
                 {grouped.map((mo) => {
-                  const moCollapsed = !openMonths.has(mo.month);
+                  const moCollapsed = !monthOpen(mo.month);
                   const showAll = showAllMonths.has(mo.month);
                   const dayGroups = groupByDay ? bucketByDay(mo.bets) : null;
                   const visibleDays = dayGroups ? (showAll ? dayGroups : dayGroups.slice(0, DAY_PREVIEW)) : null;
@@ -805,7 +811,7 @@ export default function Bets() {
                           {dayGroups
                             ? visibleDays.map(({ day, bets: dayBets, profit: dayProfit, profitU: dayProfitU }) => {
                                 const dk = mo.month + '|' + day;
-                                const dopen = openDays.has(dk);
+                                const dopen = dayOpen(dk, mo.month);
                                 return (
                                   <Fragment key={dk}>
                                     <tr className="day-group-row" onClick={() => toggleDay(dk)}>
@@ -838,7 +844,7 @@ export default function Bets() {
           {/* Mobile: bets grouped under collapsible months. */}
           <div className="bets-cards">
             {grouped.map((mo) => {
-              const moCollapsed = !openMonths.has(mo.month);
+              const moCollapsed = !monthOpen(mo.month);
               const showAll = showAllMonths.has(mo.month);
               const dayGroups = groupByDay ? bucketByDay(mo.bets) : null;
               const visibleDays = dayGroups ? (showAll ? dayGroups : dayGroups.slice(0, DAY_PREVIEW)) : null;
@@ -858,7 +864,7 @@ export default function Bets() {
                       {dayGroups
                         ? visibleDays.map(({ day, bets: dayBets, profit: dayProfit, profitU: dayProfitU }) => {
                             const dk = mo.month + '|' + day;
-                            const dopen = openDays.has(dk);
+                            const dopen = dayOpen(dk, mo.month);
                             return (
                               <div key={dk} className="day-group2">
                                 <button type="button" className="day-subhead" onClick={() => toggleDay(dk)}>
@@ -918,6 +924,7 @@ export default function Bets() {
           currency={currency}
           oddsFormat={oddsFormat}
           defaults={settings?.defaults}
+          tipsterFirst={!!settings?.profile?.trackingStyle?.includes('tipster')}
           bookmakers={bookieOptions}
           sports={sportSuggestions}
           bets={bets}

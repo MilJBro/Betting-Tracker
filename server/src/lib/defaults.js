@@ -32,6 +32,7 @@ export const DEFAULT_SETTINGS = {
   defaults: {
     stake: '',
     bookmaker: '',
+    sport: '', // set when someone only bets on one sport, so new bets start with it filled in
   },
 
   // Teams the user has entered on a bet, remembered for autocomplete. Kept
@@ -101,6 +102,7 @@ export const DEFAULT_SETTINGS = {
     trackingStyle: [], // any of 'own' | 'tipster' (multi-select)
     sports: [],
     frequency: '', // 'daily' | 'weekly' | 'occasional' (single)
+    volume: '', // bets per week: 'few' (1-5) | 'some' (6-20) | 'lots' (20+), from the sign-up questions
     goal: [], // any of 'profit' | 'discipline' | 'fun' | 'analyse' (multi-select)
     experience: '', // 'new' | 'casual' | 'experienced' | 'serious' (single)
   },
