@@ -139,6 +139,7 @@ ensureColumn('users', 'signup_source', 'TEXT');
 // Guest accounts: someone who tapped "Get started" and is trying the app before creating an account. They get a
 // real (empty) account with a made-up address; creating an account later fills in the real details on the same row,
 // so nothing they entered is lost. `guest_at` stays set after they join, so Insights can show how many did.
+ensureColumn('users', 'preview_free', 'INTEGER NOT NULL DEFAULT 0'); // an owner trying the app as a free user (see plan.js)
 ensureColumn('users', 'is_guest', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('users', 'guest_at', 'TEXT');
 // Real accounts only. Anything that counts, lists or emails people uses this, so guests never inflate it.

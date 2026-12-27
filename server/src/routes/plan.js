@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { requireAuth } from '../lib/auth.js';
 import { config } from '../lib/config.js';
-import { entitlements, setPlan } from '../lib/plan.js';
+import { entitlements, setPlan, setPreviewFree } from '../lib/plan.js';
+import { isAdmin } from '../lib/admin.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -9,6 +10,14 @@ router.use(requireAuth);
 // Current plan + entitlements (usage, features). Safe to poll; drives the
 // client's lock badges and scan meter.
 router.get('/', (req, res) => {
+  res.json(entitlements(req.userId));
+});
+
+// Owners only: preview the app as a free user (and switch back). Everything the server decides about Pro then treats
+// the owner as free, so locks, limits and upgrade prompts are the real ones.
+router.post('/preview', (req, res) => {
+  if (!isAdmin(req.userId)) return res.status(403).json({ error: 'Not authorised' });
+  setPreviewFree(req.userId, !!(req.body || {}).free);
   res.json(entitlements(req.userId));
 });
 

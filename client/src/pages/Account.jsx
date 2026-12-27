@@ -19,6 +19,7 @@ import SharingSettings from '../components/SharingSettings.jsx';
 import TelegramSettings from '../components/TelegramSettings.jsx';
 import PushSettings from '../components/PushSettings.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import { PreviewToggle } from '../components/PreviewSwitch.jsx';
 import { useAccountPrompt } from '../context/AccountPromptContext.jsx';
 
 const PRO_FEATURE_LABELS = [
@@ -606,6 +607,13 @@ function MemberAccount() {
           <Toggle label="Tips and reminders" description="An occasional nudge to keep your bets up to date. Account emails, like password resets, are always sent." checked={tipsEmail} onChange={setTips} />
         )}
       </SetCard>
+
+      {/* Owner only: see the app exactly as a free user does */}
+      {user?.isAdmin && (
+        <SetCard id="preview" icon="eye" title="Owner: preview as a free user" desc={ent?.preview ? 'On: you are seeing the free plan' : 'Off: you have Pro'} open={isOpen('preview')} onToggle={() => toggleSet('preview')}>
+          <PreviewToggle />
+        </SetCard>
+      )}
 
       {/* Plan & billing — kept a clear, standard route so cancelling stays
           easy to find (as the law and Stripe require), just not the most

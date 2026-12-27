@@ -20,7 +20,7 @@ Betbooks (betbooks.co.uk) is a betting tracker. Users log bets and see profit, R
 - UI: clean, uncluttered and consistent with the existing app (rounded cards, the green accent, list rows like the side menu). Dislikes boxy layouts, jumpy animations and confirmation pop-ups for things that should just happen. Gestures must feel smooth.
 - Test UI changes in a real browser (Playwright, phone-sized viewport) before shipping. The owner uses an iPhone (installed PWA) and a Windows PC.
 - Keep personal details out of commits, logs and any outside service.
-- The owner's account is always Pro (set by `ADMIN_EMAILS`).
+- The owner's account is always Pro (set by `ADMIN_EMAILS`), unless the owner switches on "View as a free user" (side menu or Account → Owner; `users.preview_free`, `POST /api/plan/preview`). While it's on, every server-side Pro check treats them as free and an amber bar shows across the app; Insights and other owner pages still work.
 - Never put a model name or version in commit messages, code comments or docs.
 
 ## Switched off or parked on purpose

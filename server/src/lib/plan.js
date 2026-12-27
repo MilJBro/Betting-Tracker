@@ -32,16 +32,26 @@ function monthKey(d = new Date()) {
 
 function getUserRow(userId) {
   return db
-    .prepare('SELECT id, email, plan, scan_month, scan_count, sub_status, sub_ends_at, sub_cancelling, trial_used, tg_month, tg_count FROM users WHERE id = ?')
+    .prepare('SELECT id, email, plan, scan_month, scan_count, sub_status, sub_ends_at, sub_cancelling, trial_used, tg_month, tg_count, preview_free FROM users WHERE id = ?')
     .get(userId);
 }
 
 // Owners (ADMIN_EMAILS) always have Pro, whatever Stripe says — so the site's
 // own accounts never lose Pro when a test subscription lapses.
+// An owner can switch on "preview as a free user" to see and test exactly what free accounts get; while it's on, every
+// check below treats them as free (scan limits, locked stats, one tracker). Switching it off puts Pro straight back.
+const previewing = (row) => !!row && isAdminEmail(row.email) && !!row.preview_free;
+
 function effectivePlan(row) {
   if (!row) return 'free';
+  if (previewing(row)) return 'free';
   if (isAdminEmail(row.email)) return 'pro';
   return PLANS.includes(row.plan) ? row.plan : 'free';
+}
+
+/** Owners only (the route checks): turn the free-user preview on or off. */
+export function setPreviewFree(userId, on) {
+  db.prepare('UPDATE users SET preview_free = ? WHERE id = ?').run(on ? 1 : 0, userId);
 }
 
 export function getPlan(userId) {
@@ -105,6 +115,8 @@ export function entitlements(userId) {
     features: pro ? PRO_FEATURES : [],
     // True when Pro comes from being an owner rather than from a subscription.
     comped: pro && !paid && isAdminEmail(row?.email),
+    // True while an owner is previewing the free plan (the app shows a bar so it's never forgotten).
+    preview: previewing(row),
     // Where the Stripe subscription stands (null until Stripe has told us).
     subscription: pro && row?.sub_status
       ? {

@@ -28,6 +28,7 @@ import { FEATURES } from './features.js';
 import InstallGate from './components/InstallGate.jsx';
 import OfflineBar from './components/OfflineBar.jsx';
 import PullToRefresh from './components/PullToRefresh.jsx';
+import { PreviewBar } from './components/PreviewSwitch.jsx';
 import { onRefreshRequest } from './refresh.js';
 import { invalidateData } from './dataCache.js';
 import { isStandalone, isIOS, isAndroid, inAppBrowser } from './pwa.js';
@@ -154,6 +155,7 @@ function AppBody() {
         <div className="content-col">
           <TrackerBar />
           <OfflineBar />
+          <PreviewBar />
           <Routes key={rk}>
             <Route path="/" element={<Dashboard />} />
             <Route path="/bets" element={<Bets />} />

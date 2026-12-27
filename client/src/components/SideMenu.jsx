@@ -13,6 +13,7 @@ import { useCommunityUnread } from '../communityUnread.js';
 import { FEATURES } from '../features.js';
 import { requestRefresh } from '../refresh.js';
 import ConfirmDialog from './ConfirmDialog.jsx';
+import { PreviewMenuRow } from './PreviewSwitch.jsx';
 
 // 'MilesBrown' / 'Miles Brown' -> 'MB', otherwise the first two letters.
 function initialsOf(name) {
@@ -223,6 +224,7 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker, onDel
             <span className="di-main"><span className="di-name">Insights</span><span className="di-sub">Private stats for the site</span></span>
             <Icon name="chevron" size={16} className="sm-chev" />
           </button>
+          <PreviewMenuRow />
         </div>
       )}
 

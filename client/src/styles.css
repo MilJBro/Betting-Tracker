@@ -1858,3 +1858,9 @@ html.ios-standalone .app-shell { min-height: 0; height: var(--app-h, 100dvh); }
 a.dstat-locked { text-decoration: none; color: inherit; cursor: pointer; border-style: dashed; }
 .dstat-locked .dstat-ic { color: var(--muted); }
 .dstat-blur { filter: blur(4px); font-size: 22px; font-weight: 800; letter-spacing: .1em; color: var(--muted); user-select: none; }
+
+/* Owner tools: the "previewing the free plan" bar and the menu switch */
+.preview-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 14px; font-size: 13px; background: color-mix(in srgb, var(--pending) 22%, var(--surface)); border-bottom: 1px solid color-mix(in srgb, var(--pending) 45%, var(--border)); color: var(--text); }
+.preview-bar strong { font-weight: 800; }
+.preview-bar button { flex: none; padding: 5px 11px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--pending) 60%, var(--border)); background: var(--surface); color: var(--text); font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.sm-preview { cursor: default; }
