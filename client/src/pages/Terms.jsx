@@ -2,7 +2,7 @@ import LegalLayout from '../components/LegalLayout.jsx';
 
 export default function Terms() {
   return (
-    <LegalLayout title="Terms of Service" updated="10 October 2026">
+    <LegalLayout title="Terms of Service" updated="27 December 2026">
       <p>
         These terms govern your use of Betbooks (“Betbooks”, “we”, “us”), a personal betting
         record-keeping and analytics tool available at betbooks.co.uk. By creating an account or
@@ -54,6 +54,13 @@ export default function Terms() {
         you purchase. Where payments are processed by a third party (such as Stripe), their terms
         also apply. Unless required by law, payments are non-refundable, and you can cancel a
         recurring plan at any time to stop future charges.
+      </p>
+      <p>
+        <strong>Fair use.</strong> Where a plan says “unlimited” (for example bet-slip scans and
+        Telegram tip reads), it means normal personal use. These features use paid AI services, so we
+        may set a reasonable monthly limit per account. At the moment that is 300 bet-slip scans a
+        month for Pro, which resets on the 1st, and a per-hour limit on Telegram tips. You can always
+        add bets by hand.
       </p>
 
       <h2>7. Availability and changes</h2>

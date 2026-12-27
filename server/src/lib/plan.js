@@ -13,6 +13,11 @@ export const PLANS = ['free', 'pro'];
 // revenue. Pro is unlimited.
 export const FREE_SCAN_LIMIT = Number(process.env.FREE_SCAN_LIMIT) || 5;
 
+// "Unlimited" scans for Pro means normal personal use: a generous monthly ceiling stops one account running up a big AI
+// bill. The owner is exempt. Shown to the person as "fair use", and written into the Terms.
+export const PRO_SCAN_FAIR_USE = Number(process.env.PRO_SCAN_FAIR_USE) || 300;
+const fairUseCap = (row, pro) => (pro && !isAdminEmail(row?.email) ? PRO_SCAN_FAIR_USE : null);
+
 // Telegram tip reads are their own allowance, separate from Scan a bet, so using one never uses up the other.
 // Each read is also a paid AI call. Pro is unlimited.
 export const FREE_TELEGRAM_LIMIT = Number(process.env.FREE_TELEGRAM_LIMIT) || 5;
@@ -134,6 +139,8 @@ export function entitlements(userId) {
       limit: pro ? null : FREE_SCAN_LIMIT,
       remaining: pro ? null : Math.max(0, FREE_SCAN_LIMIT - used),
       unlimited: pro,
+      // Pro accounts (not the owner): the monthly fair-use ceiling and how much of it is left.
+      fairUse: fairUseCap(row, pro) ? { limit: fairUseCap(row, pro), remaining: Math.max(0, fairUseCap(row, pro) - used) } : null,
     },
     billing: {
       enabled: config.billingEnabled,
@@ -155,7 +162,8 @@ export function entitlements(userId) {
 // True if the user may run another scan right now.
 export function canScan(userId) {
   const e = entitlements(userId);
-  return e.scans.unlimited || e.scans.remaining > 0;
+  if (e.scans.unlimited) return !(e.scans.fairUse && e.scans.fairUse.remaining <= 0);
+  return e.scans.remaining > 0;
 }
 
 // Record one scan against the monthly counter (call only after a successful

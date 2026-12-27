@@ -540,6 +540,15 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
           </div>
         )}
 
+        {/* Pro accounts: only mention the fair-use ceiling when it's getting close. */}
+        {!isEdit && onScan && scanQuota?.unlimited && scanQuota.fairUse && scanQuota.fairUse.remaining <= Math.ceil(scanQuota.fairUse.limit * 0.1) && (
+          <div className={`scan-quota${scanQuota.fairUse.remaining <= 0 ? ' out' : ''}`}>
+            {scanQuota.fairUse.remaining > 0
+              ? `${scanQuota.fairUse.remaining} scans left this month (fair use)`
+              : `You've reached this month's fair-use limit of ${scanQuota.fairUse.limit} scans. It resets on the 1st.`}
+          </div>
+        )}
+
         {fieldsEditing && onToggleField && (
           <div className="field-editor">
             <div className="muted" style={{ fontSize: 12.5, marginBottom: 8 }}>

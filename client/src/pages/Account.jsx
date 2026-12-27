@@ -24,7 +24,7 @@ import { useAccountPrompt } from '../context/AccountPromptContext.jsx';
 
 const PRO_FEATURE_LABELS = [
   'Full stats & analytics — breakdowns, filters, best win, worst loss & streaks',
-  'Unlimited AI bet scans and Telegram tip reads',
+  'Unlimited AI bet scans and Telegram tip reads (fair use)',
   'Multiple trackers (one per tipster or strategy)',
   'CSV import & a share page with no badge',
 ];

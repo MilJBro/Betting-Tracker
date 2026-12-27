@@ -454,6 +454,14 @@ router.post('/', async (req, res) => {
   // Check before spending a paid vision call.
   if (!canScan(req.userId)) {
     const e = entitlements(req.userId);
+    if (e.scans.unlimited) {
+      // A Pro account at this month's fair-use ceiling: not a reason to upgrade, so say what's happening.
+      return res.status(429).json({
+        error: `You've reached this month's fair-use limit of ${e.scans.fairUse.limit} scans. It resets on the 1st, and you can still add bets by hand.`,
+        fairUse: true,
+        scans: e.scans,
+      });
+    }
     return res.status(402).json({
       error: `You've used all ${e.scans.limit} free scans this month. Head to Plans to go unlimited with Pro.`,
       upgrade: true,

@@ -15,7 +15,7 @@ export const FREE_FEATURES = [
 export const PRO_FEATURES = [
   'Full stats & analytics, best win, worst loss & streaks',
   'Breakdowns by sport, bookmaker & tipster',
-  'Unlimited AI bet scans & Telegram tip reads',
+  'Unlimited AI bet scans & Telegram tip reads (fair use)',
   'Multiple trackers',
   'CSV import',
   'Custom share page — no badge',
