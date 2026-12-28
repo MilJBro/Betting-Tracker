@@ -51,6 +51,9 @@ export function AddBetProvider({ children }) {
   const [initialBet, setInitialBet] = useState(null);
   const [tip, setTip] = useState(null); // the nudge to show: null, or { kind: 'scan' | 'scan_pro' | 'pro' | 'scans_low' | 'win' | 'tipster', ... }
   const tipTimer = useRef(null);
+  const tipDelay = useRef(null); // the short wait before a card appears (so it can be cancelled)
+  const openRef = useRef(false); // is the Add-bet sheet open right now
+  openRef.current = open;
   const scannedRef = useRef(false); // did the bet being entered come from a scan?
   const [formKey, setFormKey] = useState(0); // bump to remount the form with a new pre-fill
   const lastDateRef = useRef('');
@@ -60,6 +63,7 @@ export function AddBetProvider({ children }) {
     if (!hasTracker) { toast(NEED_TRACKER_MSG, 'info'); promptNewTracker(); return; }
     setInitialBet(null);
     scannedRef.current = false;
+    clearTimeout(tipDelay.current); // a card still waiting to appear must not land on top of the next bet being typed
     setTip(null);
     // Seed autocomplete from cache instantly, then refresh from the server.
     setBets(getCached('bets:' + activeId)?.bets || []);
@@ -161,7 +165,9 @@ export function AddBetProvider({ children }) {
   // Show one card once the "Bet added" toast (2.6s) has gone, so the two never overlap. Ignored cards close themselves.
   const showNudge = (n) => {
     clearTimeout(tipTimer.current);
-    setTimeout(() => {
+    clearTimeout(tipDelay.current);
+    tipDelay.current = setTimeout(() => {
+      if (openRef.current) return; // someone is already adding the next bet: don't cover the form
       setTip(n);
       tipTimer.current = setTimeout(() => setTip(null), 15000);
     }, 2900);
