@@ -349,7 +349,7 @@ export default function Analytics() {
           <div><span className="k">ROI</span><span className={`v ${pcls(o.roi)}`}>{o.roi}%</span></div>
           <div><span className="k">Win rate</span><span className="v">{o.winRate}%</span></div>
           <div><span className="k">Avg stake</span><span className="v">{formatStake(avgStake, currency, staking, { units: avgStakeU })}</span></div>
-          <div><span className="k">Total bets</span><span className="v">{o.bets}</span></div>
+          <div><span className="k">Settled bets</span><span className="v">{o.bets}</span></div>
         </div>
       </div>
 

@@ -280,11 +280,12 @@ export default function Bets() {
   // Live totals for whatever is currently filtered.
   const summary = useMemo(() => {
     const settled = filtered.filter((b) => SETTLED.includes(b.status));
-    const staked = filtered.reduce((s, b) => s + b.stake, 0);
     const settledStake = settled.reduce((s, b) => s + b.stake, 0);
+    // "Staked" counts settled bets only, like ROI beside it and the dashboard's Total Staked (open bets are still to be decided).
+    const staked = settledStake;
     const profit = settled.reduce((s, b) => s + (profitOf(b) || 0), 0);
     const profitU = settled.reduce((s, b) => s + profitUnitsOf(b, staking), 0);
-    const stakedU = filtered.reduce((s, b) => { const u = unitSizeAt(staking, b.placed_at); return s + (u > 0 ? b.stake / u : 0); }, 0);
+    const stakedU = settled.reduce((s, b) => { const u = unitSizeAt(staking, b.placed_at); return s + (u > 0 ? b.stake / u : 0); }, 0);
     const roi = settledStake > 0 ? (profit / settledStake) * 100 : 0;
     const wins = filtered.filter((b) => b.status === 'won').length;
     const losses = filtered.filter((b) => b.status === 'lost').length;
@@ -526,6 +527,7 @@ export default function Bets() {
       b._queued ? (b._sent ? 'Just added' : 'Waiting to send') : null,
       col('sport') && b.sport && b.sport !== title ? b.sport : null,
       isMulti ? b.bet_type : null,
+      b.each_way ? 'Each-way' : null,
       col('bookmaker') && b.bookmaker ? b.bookmaker : null,
       formatDate(b.placed_at),
     ].filter(Boolean).join(' · ');

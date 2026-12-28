@@ -51,6 +51,7 @@ export default function BetPreview({ bet, currency, staking, oddsFormat = 'decim
           <Row label="Bet type" value={bet.bet_type} />
           <Row label="Date" value={formatDate(bet.placed_at)} />
           <Row label="Stake" value={formatStake(bet.stake, currency, staking, { at: bet.placed_at })} />
+          <Row label="Each-way" value={bet.each_way ? `${formatStake(bet.stake / 2, currency, staking, { at: bet.placed_at })} win + ${formatStake(bet.stake / 2, currency, staking, { at: bet.placed_at })} place${bet.ew_fraction ? `, ${bet.ew_fraction} odds` : ''}${bet.ew_places ? `, ${bet.ew_places} places` : ''}` : null} />
           <Row label="Odds" value={Number(bet.odds) > 0 ? formatOdds(bet.odds, oddsFormat) : null} />
           <Row label="Winnings boost" value={Number(bet.boost) > 0 ? `+${Math.round(Number(bet.boost) * 100)}%` : null} />
           <Row label="Status" value={bet.status ? bet.status[0].toUpperCase() + bet.status.slice(1) : null} />
