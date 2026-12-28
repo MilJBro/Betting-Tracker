@@ -96,6 +96,7 @@ export function formatOdds(decimal, format = 'decimal') {
     return `${Math.round(-100 / (d - 1))}`;
   }
   if (format === 'fractional') {
+    if (d === 2) return 'Evens';
     const num = d - 1;
     // Approximate a tidy fraction.
     let bestN = 1, bestD = 1, bestErr = Infinity;
@@ -121,6 +122,7 @@ function gcd(a, b) {
 export function parseOdds(str, format = 'decimal') {
   const s = String(str == null ? '' : str).trim();
   if (!s) return 0;
+  if (/^(evens?|evs)$/i.test(s)) return 2; // "evens" means 1/1 in any format
   if (format === 'fractional') {
     const m = s.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
     if (m) { const den = Number(m[2]); return den ? 1 + Number(m[1]) / den : 0; }

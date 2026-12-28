@@ -349,6 +349,9 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
     const stakeN = Number(form.stake);
     if (!(stakeN > 0)) return 'Enter your stake.';
     if (kind === 'acca') {
+      // A selection whose odds can't be read would quietly be left out of the price, so stop and say which one.
+      const bad = legs.findIndex((l) => (l.selection || '').trim() && !(parseOdds(l.odds, oddsFormat) > 1));
+      if (bad >= 0) return `Check the odds for selection ${bad + 1}.`;
       const priced = legs.filter((l) => (l.selection || '').trim() && parseOdds(l.odds, oddsFormat) > 1);
       if (priced.length < 2) return 'Add at least two selections, each with its odds.';
       return '';
@@ -380,6 +383,13 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
       }
       if (form.payout !== '' && form.payout != null) {
         payload.payout = Number(form.payout) * scale;
+      }
+      // In units the return box is rounded to 2 decimal places of a unit, which is worth pennies once converted back to money.
+      // Unless the person typed the return themselves, work it out again from the exact money figures.
+      if (usesUnits && !payoutTouched && form.payout !== '' && form.payout != null) {
+        const dExact = kind === 'acca' ? accaOdds : parseOdds(form.odds, oddsFormat);
+        const exact = autoReturn({ d: dExact, p: Number(form.stake) * scale, status: form.status, eachWay: isEW, ewFraction: form.ew_fraction, boost: form.boost });
+        if (exact != null) payload.payout = exact;
       }
       payload.each_way = isEW;
       payload.ew_fraction = isEW ? form.ew_fraction : null;

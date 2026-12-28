@@ -14,6 +14,12 @@ const EXPORT_COLUMNS = [
   ['status', 'Status'],
   ['payout', 'Payout'],
   ['tags', 'Tags'],
+  // What an accumulator, bet builder or each-way bet is made of, so a re-import gives back the same bet.
+  ['each_way', 'Each-way'],
+  ['ew_fraction', 'Place terms'],
+  ['ew_places', 'Places'],
+  ['boost', 'Boost'],
+  ['legs', 'Legs'],
 ];
 
 // Quote a field only when it needs it (comma, quote, or newline).
@@ -22,11 +28,32 @@ function csvCell(value) {
   return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 
+// "Arsenal @ 1.5 | Spurs @ 2.1". A bet builder's selections have no price of their own, so they are just the names.
+const legsToText = (legs) => (Array.isArray(legs) ? legs : [])
+  .map((l) => {
+    const sel = String(l.selection || '').replace(/\s*\|\s*/g, ' / ');
+    return Number(l.odds) > 1 ? `${sel} @ ${Number(l.odds)}` : sel;
+  })
+  .join(' | ');
+
+function textToLegs(text) {
+  return String(text || '').split(/\s*\|\s*/).map((p) => p.trim()).filter(Boolean).map((p) => {
+    const i = p.lastIndexOf(' @ ');
+    const odds = i >= 0 ? Number(p.slice(i + 3)) : 0;
+    return i >= 0 && Number.isFinite(odds) ? { selection: p.slice(0, i).trim(), odds } : { selection: p, odds: 0 };
+  });
+}
+
 export function betsToCsv(bets) {
   const header = EXPORT_COLUMNS.map(([, label]) => label).join(',');
   const lines = bets.map((b) =>
     EXPORT_COLUMNS.map(([key]) => {
       if (key === 'tags') return csvCell((b.tags || []).join('; '));
+      if (key === 'each_way') return b.each_way ? 'yes' : '';
+      if (key === 'ew_fraction') return csvCell(b.each_way ? b.ew_fraction || '' : '');
+      if (key === 'ew_places') return b.each_way && b.ew_places != null ? String(b.ew_places) : '';
+      if (key === 'boost') return Number(b.boost) > 0 ? `${Math.round(Number(b.boost) * 1000) / 10}%` : '';
+      if (key === 'legs') return csvCell(legsToText(b.legs));
       return csvCell(b[key]);
     }).join(',')
   );
@@ -78,6 +105,11 @@ const HEADER_MAP = {
   status: 'status', result: 'status', outcome: 'status',
   payout: 'payout', return: 'payout', returns: 'payout', 'return amount': 'payout',
   tags: 'tags', tag: 'tags', labels: 'tags',
+  'each-way': 'each_way', 'each way': 'each_way', each_way: 'each_way', ew: 'each_way',
+  'place terms': 'ew_fraction', ew_fraction: 'ew_fraction', 'ew terms': 'ew_fraction',
+  places: 'ew_places', ew_places: 'ew_places',
+  boost: 'boost', 'winnings boost': 'boost',
+  legs: 'legs', selections: 'legs',
 };
 
 const STATUS_MAP = {
@@ -111,6 +143,20 @@ function num(v) {
   if (v == null) return '';
   const n = Number(String(v).replace(/[^0-9.\-]/g, ''));
   return Number.isFinite(n) ? n : '';
+}
+
+// The optional each-way, boost and legs columns (older files and other trackers' files don't have them).
+function extras(cells, get) {
+  const out = {};
+  if (/^(y|yes|true|1|ew|each-way)$/i.test(get(cells, 'each_way'))) {
+    out.each_way = true;
+    const frac = get(cells, 'ew_fraction'); if (/^\d+\s*\/\s*\d+$/.test(frac)) out.ew_fraction = frac.replace(/\s+/g, '');
+    const places = Number(get(cells, 'ew_places')); if (Number.isFinite(places) && places > 0) out.ew_places = places;
+  }
+  const boostRaw = get(cells, 'boost');
+  if (boostRaw) { const n = Number(boostRaw.replace(/[^0-9.]/g, '')); if (n > 0) out.boost = /%/.test(boostRaw) || n > 5 ? n / 100 : n; }
+  const legs = textToLegs(get(cells, 'legs')); if (legs.length >= 2) out.legs = legs;
+  return out;
 }
 
 // Parse a bets CSV into ready-to-POST bet objects. Returns { bets, skipped,
@@ -147,6 +193,7 @@ export function csvToBets(text) {
       status: STATUS_MAP[statusRaw] || 'pending',
       payout: idx.payout != null && get(cells, 'payout') !== '' ? num(get(cells, 'payout')) : '',
       tags: tagsRaw ? tagsRaw.split(/[;|]/).map((t) => t.trim()).filter(Boolean) : [],
+      ...extras(cells, get),
     });
   }
   return { bets, skipped, headers };

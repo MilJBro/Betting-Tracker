@@ -30,7 +30,7 @@ Betbooks (betbooks.co.uk) is a betting tracker. Users log bets and see profit, R
 - Football stats page: only an idea so far (would need a paid football data API, so check licensing first).
 
 ## Things to know about the code
-- Bet types are Single, Double, Treble, Accumulator (4+) and Bet builder. Each-way: the stored stake is the doubled total.
+- Bet types are Single, Double, Treble, Accumulator (4+) and Bet builder. Each-way: the stored stake is the doubled total. "Evens"/"evs" is accepted as odds in every format. CSV export carries each-way terms, boost and legs (`client/src/csv.js`) so a re-import gives the same bets back.
 - Telegram tip reading: free users get 5 tip reads and 5 scans a month, counted separately. Bets from tips are always auto-added (uncertain ones with a note). The owner can run an accuracy check from the Users page in the app (the real AI cannot be tested without an API key).
 - Telegram Pro nudge: free accounts get a message after their 4th ("1 left") and 5th ("last one") tip read, and when they try a 6th, each with the date the reads come back and a "See Pro" button (`proNudge` in `lib/telegramBot.js`; a plain link when `APP_URL` isn't https).
 - `server/src/lib/aiAlert.js` emails the owner when the AI account runs out of credit.

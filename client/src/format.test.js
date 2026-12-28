@@ -37,3 +37,13 @@ test('bets use the unit size from the day they were placed', async () => {
   const rows = toUnitBets([{ stake: 10, payout: 30, placed_at: '2026-09-15' }, { stake: 20, payout: null, placed_at: '2026-10-05' }], staking);
   assert.deepEqual(rows.map((r) => [r.stake, r.payout]), [[1, 3], [1, null]]);
 });
+
+test('"evens" is read as 1/1 in every odds format, and shown as Evens in fractions', async () => {
+  const { parseOdds, formatOdds } = await import('./format.js');
+  for (const f of ['decimal', 'fractional', 'american']) for (const w of ['evens', 'Evens', 'EVS', ' even ']) {
+    assert.equal(parseOdds(w, f), 2, `${w} in ${f}`);
+  }
+  assert.equal(formatOdds(2, 'fractional'), 'Evens');
+  assert.equal(parseOdds(formatOdds(2, 'fractional'), 'fractional'), 2, 'what is shown can be typed back');
+  assert.equal(parseOdds('11/10', 'fractional'), 2.1);
+});
