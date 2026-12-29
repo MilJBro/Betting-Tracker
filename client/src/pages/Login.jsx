@@ -195,6 +195,7 @@ export default function Login() {
         </section>
 
         {/* The Telegram bot: the feature most people will pay for, so it gets its own section. */}
+        {pricing?.telegram !== false && (
         <section className="lp-sec lp-tg reveal">
           <div className="lp-tg-text">
             <div className="lp-eyebrow">Telegram bot</div>
@@ -217,6 +218,7 @@ export default function Login() {
             <div className="lp-sample" style={{ position: 'static', marginTop: 10 }}>Illustration</div>
           </div>
         </section>
+        )}
 
         <section className="lp-sec reveal">
           <div className="lp-sec-title">How it works</div>

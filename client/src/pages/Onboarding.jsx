@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { currencySymbol } from '../format.js';
@@ -58,17 +58,17 @@ const QUESTIONS = [
 ];
 
 // The ordered screens. welcome + done bookend the "work" steps (the questions,
-// quick prefs and bankroll setup), which are the ones the progress bar counts.
-const PHASES = [
+// the Telegram question, quick prefs and bankroll setup), which are the ones the progress bar counts.
+// The Telegram screen only appears when the bot is switched on.
+const buildPhases = (telegramOn) => [
   { type: 'welcome' },
   ...QUESTIONS.map((q) => ({ type: 'question', q })),
+  ...(telegramOn ? [{ type: 'telegram' }] : []),
   { type: 'prefs' },
   { type: 'setup' },
   { type: 'done' },
 ];
-const WORK = ['question', 'prefs', 'setup'];
-const totalWork = PHASES.filter((p) => WORK.includes(p.type)).length;
-const prefsIndex = PHASES.findIndex((p) => p.type === 'prefs');
+const WORK = ['question', 'telegram', 'prefs', 'setup'];
 
 const WELCOME_POINTS = [
   { icon: 'camera', title: 'Log a bet in seconds', body: 'Type it in, or snap a photo of the slip and we read it for you.' },
@@ -82,6 +82,12 @@ export default function Onboarding() {
   const { ent } = usePlan();
   const navigate = useNavigate();
   const [i, setI] = useState(0);
+  const [telegramOn, setTelegramOn] = useState(false); // is the bot switched on? (public, so it works for guests too)
+  useEffect(() => { api.get('/pricing').then((d) => setTelegramOn(!!d?.telegram)).catch(() => {}); }, []);
+  const [tg, setTg] = useState(null); // 'yes' | 'no' | null (not answered)
+  const PHASES = buildPhases(telegramOn);
+  const totalWork = PHASES.filter((p) => WORK.includes(p.type)).length;
+  const prefsIndex = PHASES.findIndex((p) => p.type === 'prefs');
   const [answers, setAnswers] = useState({ trackingStyle: [], sports: [], volume: [], goal: [] });
   const [prefs, setPrefs] = useState({
     currency: settings?.currency || 'GBP',
@@ -93,6 +99,8 @@ export default function Onboarding() {
   const [saving, setSaving] = useState(false);
 
   const phase = PHASES[i];
+  const followsTipsters = (answers.trackingStyle || []).includes('tipster');
+  const wantsTelegram = telegramOn && (tg ? tg === 'yes' : followsTipsters); // people who follow tipsters start on "yes"
   const plan = personalise(answers, { pro: !!ent?.pro }); // what their answers set up (shown on the last screen)
   const firstName = user?.isGuest ? '' : (user?.username || '').trim().split(/\s+/)[0];
 
@@ -106,7 +114,8 @@ export default function Onboarding() {
 
   // Save everything at the very end, then land on the dashboard — optionally
   // opening the Add-bet slip so the first thing they do is log a bet.
-  async function complete(addFirstBet) {
+  // target: true = open the Add-bet slip, 'telegram' = go and connect the bot, anything else = just the dashboard.
+  async function complete(target) {
     setSaving(true);
     const a = answers;
     const followsTipster = (a.trackingStyle || []).includes('tipster');
@@ -130,6 +139,7 @@ export default function Onboarding() {
         sports: a.sports,
         goal: a.goal,
         volume: plan.volume,
+        telegram: telegramOn ? (wantsTelegram ? 'yes' : 'no') : '',
       },
     };
     try {
@@ -148,7 +158,7 @@ export default function Onboarding() {
         }
       }
       await save(next);
-      navigate('/' + (addFirstBet ? '?firstbet=1' : ''), { replace: true });
+      navigate(target === 'telegram' ? '/account?open=telegram' : '/' + (target ? '?firstbet=1' : ''), { replace: true });
     } finally {
       setSaving(false);
     }
@@ -212,6 +222,30 @@ export default function Onboarding() {
               <button className="btn-primary" onClick={() => setI(i + 1)}>Continue</button>
             </div>
             <button className="onb-skip" onClick={() => setI(prefsIndex)}>Skip these questions</button>
+          </div>
+        )}
+
+        {/* ---- Telegram bot ---- */}
+        {phase.type === 'telegram' && (
+          <div className="card">
+            <div className="onb-step">Step {workNo} of {totalWork}</div>
+            <h2 style={{ margin: '6px 0 4px', fontSize: 22 }}>Do you get tips on Telegram?</h2>
+            <p className="muted" style={{ margin: '0 0 14px', fontSize: 14 }}>
+              Forward a tip or a bet slip to the Betbooks bot and the bet is added for you.
+            </p>
+            <div className="lp-tg-chat onb-tg-chat" aria-hidden="true">
+              <div className="lp-tg-msg lp-tg-in"><small>Forwarded tip</small>Arsenal to beat Spurs @ 1.95. 1pt.</div>
+              <div className="lp-tg-msg lp-tg-bot"><b>✅ Added to Betbooks</b><br />Arsenal to win · 1.95 · 1pt<span className="lp-tg-undo">Undo</span></div>
+            </div>
+            <div className="chip-grid" style={{ marginTop: 16 }}>
+              <button className={`chip-btn ${wantsTelegram ? 'sel' : ''}`} onClick={() => setTg('yes')}>Yes, I do</button>
+              <button className={`chip-btn ${tg === 'no' ? 'sel' : ''}`} onClick={() => setTg('no')}>Not really</button>
+            </div>
+            <p className="muted" style={{ margin: '12px 0 0', fontSize: 12.5 }}>5 free tip reads a month, unlimited on Pro. You can set it up any time from the menu.</p>
+            <div className="row spread" style={{ marginTop: 20 }}>
+              <button className="btn-ghost btn-sm" onClick={() => setI(i - 1)}>← Back</button>
+              <button className="btn-primary" onClick={() => setI(i + 1)}>Continue</button>
+            </div>
           </div>
         )}
 
@@ -290,6 +324,11 @@ export default function Onboarding() {
             <p className="muted onb-lead">
               Add your first bet to see your numbers come to life. Snap a photo of a slip or add one by hand — it only takes a moment.
             </p>
+            {wantsTelegram && user?.isGuest && (
+              <p className="muted onb-lead" style={{ marginTop: -4 }}>
+                The Telegram bot needs a free account. Create one when you save your first bet and we’ll show you how to connect it.
+              </p>
+            )}
             {plan.notes.length > 0 && (
               <div className="onb-plan">
                 <strong>We’ve set Betbooks up for you</strong>
@@ -297,9 +336,20 @@ export default function Onboarding() {
                 <span className="muted">You can change any of this later in the app.</span>
               </div>
             )}
-            <button className="btn-primary" style={{ width: '100%' }} onClick={() => complete(true)} disabled={saving}>
-              {saving ? 'Setting up…' : 'Add my first bet'}
-            </button>
+            {wantsTelegram && !user?.isGuest ? (
+              <>
+                <button className="btn-primary" style={{ width: '100%' }} onClick={() => complete('telegram')} disabled={saving}>
+                  {saving ? 'Setting up…' : 'Connect Telegram'}
+                </button>
+                <button className="btn-ghost" style={{ width: '100%', marginTop: 10 }} onClick={() => complete(true)} disabled={saving}>
+                  Add my first bet instead
+                </button>
+              </>
+            ) : (
+              <button className="btn-primary" style={{ width: '100%' }} onClick={() => complete(true)} disabled={saving}>
+                {saving ? 'Setting up…' : 'Add my first bet'}
+              </button>
+            )}
             <button className="btn-ghost" style={{ width: '100%', marginTop: 10 }} onClick={() => complete(false)} disabled={saving}>
               I’ll explore first
             </button>

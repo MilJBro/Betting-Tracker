@@ -1,3 +1,4 @@
+import { telegramEnabled } from './lib/telegram.js';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -120,6 +121,8 @@ app.get('/api/pricing', (_req, res) => res.json({
   annualEnabled: !!config.stripe.priceIdAnnual,
   trialDays: config.stripe.trialDays || 0,
   freeScanLimit: FREE_SCAN_LIMIT,
+  // Whether the Telegram bot is switched on, so the landing page and sign-up questions only mention it when it works.
+  telegram: telegramEnabled,
 }));
 app.use('/api/auth', authGate, authRoutes);
 app.use('/api/bets', betRoutes);
