@@ -194,6 +194,30 @@ export default function Login() {
           ))}
         </section>
 
+        {/* The Telegram bot: the feature most people will pay for, so it gets its own section. */}
+        <section className="lp-sec lp-tg reveal">
+          <div className="lp-tg-text">
+            <div className="lp-eyebrow">Telegram bot</div>
+            <h2 className="lp-tg-h">Forward a tip. <span className="lp-h-accent">It’s tracked.</span></h2>
+            <p className="lp-tg-p">
+              Follow tipsters on Telegram? Send their tip, or a screenshot of a bet, to the Betbooks bot.
+              It reads the selection, odds and stake and adds the bet for you, with an Undo button if it gets one wrong.
+            </p>
+            <ul className="lp-tg-list">
+              <li>Works with tips and bet slips</li>
+              <li>Settle a bet with one tap, right in Telegram</li>
+              <li>5 free tip reads a month, unlimited on Pro</li>
+            </ul>
+            <button type="button" className="btn-primary lp-cta-main" onClick={begin} disabled={starting}>{starting ? 'Starting…' : 'Try it free'}</button>
+          </div>
+          <div className="lp-tg-chat" aria-hidden="true">
+            <div className="lp-tg-top"><span className="lp-tg-av"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 3 2 11l6 2.5L10 21l3.5-4.5L19 20z" /></svg></span>Betbooks bot</div>
+            <div className="lp-tg-msg lp-tg-in"><small>Forwarded tip</small>Arsenal to beat Spurs @ 1.95. 1pt.</div>
+            <div className="lp-tg-msg lp-tg-bot"><b>✅ Added to Betbooks</b><br />Arsenal to win · 1.95 · 1pt<span className="lp-tg-undo">Undo</span></div>
+            <div className="lp-sample" style={{ position: 'static', marginTop: 10 }}>Illustration</div>
+          </div>
+        </section>
+
         <section className="lp-sec reveal">
           <div className="lp-sec-title">How it works</div>
           <div className="lp-steps">

@@ -124,6 +124,15 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker, onDel
     return () => { off = true; };
   }, [activeId]);
 
+  // The Telegram bot: its status decides what the menu row says (hidden if the bot is off, or for guests).
+  const [tg, setTg] = useState(() => getCached('menuTg') ?? null);
+  useEffect(() => {
+    if (!user || user.isGuest) return undefined;
+    let off = false;
+    api.get('/telegram/status').then((d) => { if (!off) { setTg(d); setCached('menuTg', d); } }).catch(() => {});
+    return () => { off = true; };
+  }, [user]);
+
   const [openId, setOpenId] = useState(null); // the tracker row that's swiped open
   const unread = useCommunityUnread();
   const go = (path) => () => { onClose(); navigate(path); };
@@ -172,6 +181,18 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker, onDel
           {!pro && shown.length >= 1 && <span className="pro-pill">Pro</span>}
         </button>
       </div>
+
+      {/* Telegram bot: forward tips, they're tracked. Right under the trackers so it's easy to find. */}
+      {tg?.enabled && !user?.isGuest && (
+      <div className="drawer-list" style={{ marginTop: 10 }}>
+        <button type="button" className="drawer-item" onClick={go('/account?open=telegram')}>
+          <span className="di-ic"><Icon name="send" size={18} /></span>
+          <span className="di-main"><span className="di-name">Telegram bot</span><span className="di-sub">{tg.linked ? 'Connected. Send tips to the bot.' : 'Tips become bets'}</span></span>
+          {!tg.linked && <span className="pro-pill" style={{ background: 'var(--primary)', color: '#06210f' }}>Set up</span>}
+          <Icon name="chevron" size={16} className="sm-chev" />
+        </button>
+      </div>
+      )}
 
       {/* Racing: the day's horse races */}
       {FEATURES.racing && (

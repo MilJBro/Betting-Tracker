@@ -413,6 +413,15 @@ function MemberAccount() {
         </div>
       </div>
 
+      {/* Telegram: forward tips to the bot, first in the list because it's the headline feature */}
+      {tg?.enabled && (
+        <SetCard id="telegram" icon="send" title="Telegram" desc={tg.linked ? 'Connected. Send tips to the bot.' : 'Track tips sent to you on Telegram.'}
+          badge={tg.missed > 0 ? <span className="badge" style={{ textTransform: 'none', background: 'color-mix(in srgb, var(--loss) 20%, transparent)', color: 'var(--loss)' }}>{tg.missed} missed</span> : null}
+          open={isOpen('telegram')} onToggle={() => toggleSet('telegram')}>
+          <TelegramSettings onChange={setTg} />
+        </SetCard>
+      )}
+
       {/* Account settings */}
       <SetCard id="account" icon="account" title="Account settings" desc="Update your personal details and preferences." open={isOpen('account')} onToggle={() => toggleSet('account')}>
 
@@ -584,15 +593,6 @@ function MemberAccount() {
       <SetCard id="sharing" icon="share" title={FEATURES.community ? 'Sharing & community' : 'Sharing'} desc={FEATURES.community ? 'Your public page, and who can find you.' : 'Your public page.'} open={isOpen('sharing')} onToggle={() => toggleSet('sharing')}>
         <SharingSettings />
       </SetCard>
-
-      {/* Telegram: forward tips to the bot, confirm with one tap */}
-      {tg?.enabled && (
-        <SetCard id="telegram" icon="send" title="Telegram" desc={tg.linked ? 'Connected. Send tips to the bot.' : 'Track tips sent to you on Telegram.'}
-          badge={tg.missed > 0 ? <span className="badge" style={{ textTransform: 'none', background: 'color-mix(in srgb, var(--loss) 20%, transparent)', color: 'var(--loss)' }}>{tg.missed} missed</span> : null}
-          open={isOpen('telegram')} onToggle={() => toggleSet('telegram')}>
-          <TelegramSettings onChange={setTg} />
-        </SetCard>
-      )}
 
       {/* Notifications on this device */}
       <SetCard id="notifications" icon="bell" title="Notifications" desc="Get a nudge on this device when bets need settling." open={isOpen('notifications')} onToggle={() => toggleSet('notifications')}>
