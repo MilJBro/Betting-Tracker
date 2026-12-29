@@ -135,7 +135,7 @@ app.use('/api/community', blockGuests, communityRoutes);
 app.use('/api/telegram', blockGuests, telegramRoutes);
 app.use('/api/push', blockGuests, pushRoutes);
 app.use('/api/racing', racingRoutes);
-app.use('/api/offers', offerRoutes);
+app.use('/api/offers', blockGuests, offerRoutes);
 
 // Usage tracking beacon — high-frequency (a heartbeat per open tab), so give it
 // a generous but bounded rate limit to blunt abuse.

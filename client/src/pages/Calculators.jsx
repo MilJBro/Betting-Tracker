@@ -3,10 +3,12 @@ import { Link, useParams, Navigate } from 'react-router-dom';
 import Logo from '../components/Logo.jsx';
 import Icon from '../components/Icon.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import MembersOnly from '../components/MembersOnly.jsx';
 import { useSeo } from '../useSeo.js';
 import { parseAnyOdds, allFormats, singleBet, eachWay, accumulator, hedge } from '../calc.js';
 
-// Free betting calculators. Public (no account), everything runs in the browser and nothing is sent anywhere.
+// Free betting calculators, for people with an account (visitors and guests see a sign-up gate instead).
+// Everything runs in the browser and nothing is sent anywhere.
 
 const gbp = (n) => (n == null ? '–' : `${n < 0 ? '-' : ''}£${Math.abs(n).toFixed(2)}`);
 const tone = (n) => (n > 0 ? 'pos' : n < 0 ? 'neg' : '');
@@ -263,8 +265,16 @@ function Promo() {
   );
 }
 
+const GATE = { what: 'calculators', blurb: 'Each-way, accumulator, hedge, odds converter and bet returns.', icon: 'sliders' };
+
 export function CalculatorsIndex() {
-  useSeo('Free betting calculators | Betbooks', 'Free betting calculators: odds converter, bet returns, each-way, accumulator and hedge. No sign-up, and nothing leaves your browser.');
+  const { user } = useAuth();
+  if (!user || user.isGuest) return <MembersOnly {...GATE} />;
+  return <CalculatorsList />;
+}
+
+function CalculatorsList() {
+  useSeo('Betting calculators | Betbooks', 'Betting calculators: odds converter, bet returns, each-way, accumulator and hedge. Everything stays in your browser.');
   return (
     <PageShell>
       <div className="page-head calc-head">
@@ -288,6 +298,12 @@ export function CalculatorsIndex() {
 }
 
 export function CalculatorPage() {
+  const { user } = useAuth();
+  if (!user || user.isGuest) return <MembersOnly {...GATE} />;
+  return <CalculatorView />;
+}
+
+function CalculatorView() {
   const { slug } = useParams();
   const { user } = useAuth();
   const calc = CALCULATORS.find((c) => c.slug === slug);

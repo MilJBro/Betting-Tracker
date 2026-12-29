@@ -271,7 +271,7 @@ export default function App() {
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/terms" element={<Terms />} />
       <Route path="/privacy" element={<Privacy />} />
-      {/* Visitors get the public calculators; signed-in people get them inside the app (see AppBody). */}
+      {/* Calculators are for members: visitors see a sign-up gate here, members get them inside the app. */}
       {!user && !loading && <Route path="/calculators" element={<CalculatorsIndex />} />}
       {!user && !loading && <Route path="/calculators/:slug" element={<CalculatorPage />} />}
       <Route path="/blog" element={<Blog />} />
