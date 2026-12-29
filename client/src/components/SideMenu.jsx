@@ -216,7 +216,7 @@ export default function SideMenu({ onClose, onNewTracker, onManageTracker, onDel
       </div>
       )}
 
-      {/* Calculators (members only; guests see a sign-up gate) */}
+      {/* Free calculators (also public pages, good for search) */}
       <div className="drawer-list" style={{ marginTop: 10 }}>
         <button type="button" className="drawer-item" onClick={go('/calculators')}>
           <span className="di-ic"><Icon name="sliders" size={18} /></span>

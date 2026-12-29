@@ -1885,10 +1885,3 @@ a.dstat-locked { text-decoration: none; color: inherit; cursor: pointer; border-
 @media (min-width: 760px) { .lp-tg { grid-template-columns: 1.15fr 1fr; padding: 34px; gap: 38px; } .lp-tg-h { font-size: 34px; } }
 
 .onb-tg-chat { margin: 0; }
-
-/* Members-only gate (calculators, offers) */
-.members-only { text-align: center; padding: 26px 22px; }
-.members-only-ic { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; background: color-mix(in srgb, var(--primary) 16%, transparent); color: var(--primary); margin-bottom: 14px; }
-.members-only h1 { font-size: 22px; margin: 0 0 8px; }
-.members-only p { margin: 0 0 16px; font-size: 14.5px; line-height: 1.5; }
-.members-only p:last-child { margin-bottom: 0; }

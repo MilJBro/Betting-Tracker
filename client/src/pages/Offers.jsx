@@ -10,8 +10,6 @@ import { money } from '../format.js';
 import Icon from '../components/Icon.jsx';
 import Spinner from '../components/Spinner.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
-import MembersOnly from '../components/MembersOnly.jsx';
-import { useAuth } from '../context/AuthContext.jsx';
 
 // Free bets and boosts you've been given, so none run out unused.
 
@@ -186,12 +184,6 @@ function OfferRow({ o, currency, onOpen, onUsed, onBet }) {
 }
 
 export default function Offers() {
-  const { user } = useAuth();
-  if (user?.isGuest) return <MembersOnly what="offers" blurb="Keep track of your free bets and boosts so none run out unused." icon="gift" />;
-  return <OffersPage />;
-}
-
-function OffersPage() {
   const { settings } = useSettings();
   const { activeId } = useTracker();
   const { startBetWith } = useAddBet();
