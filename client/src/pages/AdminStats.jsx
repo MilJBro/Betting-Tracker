@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import {
@@ -168,6 +168,117 @@ function savedRange() {
   return 30;
 }
 
+// The sign-up journey for people who first showed up in the chosen range. Each step only counts people who also
+// got through the one before it, so the bars always shrink and the drop-offs are real.
+const STEP_LABELS = {
+  welcome: 'Welcome screen',
+  'q-1': 'Question 1 · How do you bet?',
+  'q-2': 'Question 2 · What do you bet on?',
+  'q-3': 'Question 3 · Bets per week',
+  'q-4': 'Question 4 · What you want',
+  telegram: 'Telegram question',
+  prefs: 'Currency and odds',
+  setup: 'Set-up',
+  done: 'Finished',
+};
+const STEP_ORDER = Object.keys(STEP_LABELS);
+const PROMPT_LABELS = {
+  track: 'Pressed Save on a bet',
+  saved: 'Tapped Create account',
+  pro: 'Tried to get Pro',
+  login: 'Chose Log in',
+  generic: 'Other',
+};
+
+function FunnelRow({ label, n, base, prev, strong }) {
+  const w = base > 0 ? Math.max(n > 0 ? 3 : 0, Math.round((n / base) * 100)) : 0;
+  return (
+    <div className="fn-row">
+      <div className="fn-top">
+        <span className={strong ? 'fn-l strong' : 'fn-l'}>{label}</span>
+        <span className="fn-n">{n}{prev != null && prev > 0 ? <em> · {pctOf(n, prev)}%</em> : null}</span>
+      </div>
+      <div className="fn-bar"><i style={{ width: `${w}%` }} /></div>
+    </div>
+  );
+}
+
+function FunnelCard({ f, days }) {
+  if (!f) return null;
+  const word = rangeWord(days);
+  const steps = [
+    ['Started (guest or sign-up)', f.started],
+    ['Made an account', f.accounts],
+    ['Logged their first bet', f.firstBet],
+    ['Logged 5 or more bets', f.fiveBets],
+  ];
+  const byPath = Object.fromEntries((f.steps || []).map((r) => [r.path, r.n]));
+  const screens = STEP_ORDER.map((k) => ({ k, n: byPath[`/onboarding/${k}`] || 0 })).filter((r) => r.n > 0);
+  const prompts = (f.steps || []).filter((r) => r.path.startsWith('/prompt/')).sort((a, b) => b.n - a.n);
+  const top = screens[0]?.n || 0;
+  return (
+    <div className="card perf-card">
+      <div className="perf-card-head static">
+        <span className="pch-title"><Icon name="trend" size={18} /> Sign-up funnel · {word}</span>
+      </div>
+      <p className="muted" style={{ fontSize: 12.5, margin: '0 2px 10px' }}>
+        People who first showed up in this period. Each step only counts people who got through the one above.
+      </p>
+      <div className="fn-lead">
+        <span><b>{f.landingVisitors}</b> visited the landing page</span>
+        <span className="fn-arrow">→</span>
+        <span><b>{f.started}</b> started{f.landingVisitors > 0 ? <em> · {pctOf(f.started, f.landingVisitors)}%</em> : null}</span>
+      </div>
+      {f.started === 0 ? (
+        <p className="muted" style={{ fontSize: 13, margin: '10px 2px 2px' }}>Nobody started in this period yet.</p>
+      ) : (
+        <>
+          {steps.map(([label, n], i) => (
+            <FunnelRow key={label} label={label} n={n} base={f.started} prev={i === 0 ? null : steps[i - 1][1]} strong={i === 0} />
+          ))}
+          <div className="fn-side">
+            <div className="tp-row"><span className="p" style={{ maxWidth: '70%' }}>Finished the sign-up questions</span><span className="tp-n" style={{ marginLeft: 'auto' }}>{f.questions} · {pctOf(f.questions, f.started)}%</span></div>
+            <div className="tp-row"><span className="p" style={{ maxWidth: '70%' }}>Came back on another day</span><span className="tp-n" style={{ marginLeft: 'auto' }}>{f.cameBackOf > 0 ? `${f.cameBack} of ${f.cameBackOf} · ${pctOf(f.cameBack, f.cameBackOf)}%` : 'too early'}</span></div>
+            <div className="tp-row"><span className="p" style={{ maxWidth: '70%' }}>Connected Telegram</span><span className="tp-n" style={{ marginLeft: 'auto' }}>{f.telegram} of {f.accounts}</span></div>
+            <div className="tp-row"><span className="p" style={{ maxWidth: '70%' }}>On Pro</span><span className="tp-n" style={{ marginLeft: 'auto' }}>{f.pro} of {f.accounts}</span></div>
+          </div>
+        </>
+      )}
+
+      <div className="fn-h">Where people stop in the sign-up</div>
+      {screens.length === 0 ? (
+        <p className="muted" style={{ fontSize: 12.5, margin: '2px 2px 0' }}>Nothing recorded yet. Each sign-up screen is counted from now on.</p>
+      ) : screens.map((r, i) => (
+        <FunnelRow key={r.k} label={STEP_LABELS[r.k]} n={r.n} base={top} prev={i === 0 ? null : screens[i - 1].n} />
+      ))}
+
+      {prompts.length > 0 && (
+        <>
+          <div className="fn-h">"Create an account" prompts shown to guests</div>
+          {prompts.map((r) => (
+            <div key={r.path} className="tp-row"><span className="p" style={{ maxWidth: '70%' }}>{PROMPT_LABELS[r.path.replace('/prompt/', '')] || r.path.replace('/prompt/', '')}</span><span className="tp-n" style={{ marginLeft: 'auto' }}>{r.n}</span></div>
+          ))}
+        </>
+      )}
+
+      {f.bySource?.length > 0 && (
+        <>
+          <div className="fn-h">By where they came from</div>
+          <div className="fn-tbl">
+            <span className="fn-th" /><span className="fn-th">Visits</span><span className="fn-th">Started</span><span className="fn-th">Account</span><span className="fn-th">1st bet</span>
+            {f.bySource.map((r) => (
+              <Fragment key={r.source}>
+                <span className="fn-src">{r.source}</span><span>{r.visitors}</span><span>{r.started}</span><span>{r.accounts}</span><span>{r.firstBet}</span>
+              </Fragment>
+            ))}
+          </div>
+        </>
+      )}
+      <p className="muted" style={{ fontSize: 12, margin: '10px 2px 0' }}>Your own devices are left out. Guests with no bets are cleared after 30 days, so the longer ranges can read a little low on "Started".</p>
+    </div>
+  );
+}
+
 export default function AdminStats() {
   const { user } = useAuth();
   const [days, setDaysState] = useState(savedRange);
@@ -321,26 +432,7 @@ export default function AdminStats() {
         );
       })()}
 
-      {/* Signup funnel */}
-      <div className="card perf-card">
-        <div className="perf-card-head static">
-          <span className="pch-title"><Icon name="trend" size={18} /> Signup funnel</span>
-        </div>
-        {[
-          { label: `Landing page visitors · ${rangeWord(days)}`, n: d.engagement?.landingVisitors ?? 0 },
-          { label: 'Accounts created (all time)', n: d.totals?.users ?? 0 },
-          { label: 'Logged at least 1 bet', n: d.engagement?.withBet ?? 0, of: d.totals?.users },
-          { label: 'Logged 5+ bets', n: d.engagement?.withFive ?? 0, of: d.totals?.users },
-          { label: 'Logged 10+ bets', n: d.engagement?.withTen ?? 0, of: d.totals?.users },
-          { label: 'On Pro', n: d.totals?.pro ?? 0, of: d.totals?.users },
-        ].map((r) => (
-          <div key={r.label} className="tp-row">
-            <span className="p">{r.label}</span>
-            <span className="tp-n">{r.n}{r.of > 0 ? ` · ${pctOf(r.n, r.of)}%` : ''}</span>
-          </div>
-        ))}
-        <p className="muted" style={{ fontSize: 12, margin: '8px 2px 0' }}>Percentages are of all accounts.</p>
-      </div>
+      <FunnelCard f={d.funnel} days={days} />
 
       {/* Trend chart */}
       <div className="card perf-card">

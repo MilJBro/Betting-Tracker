@@ -60,6 +60,62 @@ function fillWindow(win, rows) {
   });
 }
 
+
+// The sign-up journey for people who first appeared in the window (owner accounts left out): started -> made an
+// account -> first bet -> 5+ bets, plus a few side figures, a per-source version, and the sign-up screens people
+// reached. Every step counts only people who also passed the one before it, so the drop-offs add up.
+function funnelStats(win, sources) {
+  const owners = (config.adminEmails || []).map((e) => String(e).toLowerCase());
+  const marks = (owners.length ? owners : ['']).map(() => '?').join(',');
+  const ownerArgs = owners.length ? owners : [''];
+  const row = (extraWhere = '', ...args) => one(
+    `SELECT COUNT(*) started,
+            COALESCE(SUM(u.is_guest = 0), 0) accounts,
+            COALESCE(SUM(u.is_guest = 0 AND hasbet), 0) firstBet,
+            COALESCE(SUM(u.is_guest = 0 AND bets >= 5), 0) fiveBets,
+            COALESCE(SUM(onboarded), 0) questions,
+            COALESCE(SUM(u.is_guest = 0 AND u.created_at < ? AND back), 0) cameBack,
+            COALESCE(SUM(u.is_guest = 0 AND u.created_at < ?), 0) cameBackOf,
+            COALESCE(SUM(u.is_guest = 0 AND tg), 0) telegram,
+            COALESCE(SUM(u.is_guest = 0 AND u.plan = 'pro'), 0) pro
+       FROM (
+         SELECT u.*,
+                (SELECT COUNT(*) FROM bets b WHERE b.user_id = u.id) bets,
+                EXISTS(SELECT 1 FROM bets b WHERE b.user_id = u.id) hasbet,
+                COALESCE((SELECT json_extract(s.data, '$.profile.onboarded') FROM settings s WHERE s.user_id = u.id), 0) = 1 onboarded,
+                EXISTS(SELECT 1 FROM analytics_events e WHERE e.user_id = u.id
+                        AND e.ts > CAST(strftime('%s', u.created_at) AS INTEGER) * 1000 + ${DAY}) back,
+                EXISTS(SELECT 1 FROM telegram_links t WHERE t.user_id = u.id) tg
+           FROM users u
+          WHERE u.created_at >= ? AND lower(u.email) NOT IN (${marks}) ${extraWhere}
+       ) u`,
+    new Date(Date.now() - DAY).toISOString(), new Date(Date.now() - DAY).toISOString(), win.sinceIso, ...ownerArgs, ...args);
+  const all_ = row();
+
+  // The same figures for each place people came from (the tag on the link, or the referring site).
+  const bySource = {};
+  for (const r of sources) {
+    if (!r.visitors && !r.signups) continue;
+    const src = r.source;
+    const f = src === DIRECT
+      ? row(' AND u.signup_source IS NULL')
+      : row(' AND u.signup_source = ?', src);
+    bySource[src] = { visitors: r.visitors, started: f.started, accounts: f.accounts, firstBet: f.firstBet };
+  }
+
+  const steps = all(
+    "SELECT path, COUNT(DISTINCT session_id) n FROM analytics_events WHERE kind = 'step' AND ts >= ? GROUP BY path",
+    win.since
+  );
+  return {
+    landingVisitors: one("SELECT COUNT(DISTINCT session_id) n FROM analytics_events WHERE kind = 'view' AND path = '/' AND user_id IS NULL AND ts >= ?", win.since).n,
+    started: all_.started, accounts: all_.accounts, firstBet: all_.firstBet, fiveBets: all_.fiveBets,
+    questions: all_.questions, cameBack: all_.cameBack, cameBackOf: all_.cameBackOf, telegram: all_.telegram, pro: all_.pro,
+    bySource: Object.entries(bySource).map(([source, v]) => ({ source, ...v })).sort((a, b) => b.visitors - a.visitors).slice(0, 6),
+    steps,
+  };
+}
+
 // Everything the private Insights page needs, in one call it can poll for a
 // live feel. `days` selects the trailing window for the range figures.
 router.get('/stats', (req, res) => {
@@ -218,6 +274,7 @@ router.get('/stats', (req, res) => {
     topPages,
     topCountries,
     sources,
+    funnel: funnelStats(win, sources),
   });
 });
 

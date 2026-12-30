@@ -46,7 +46,10 @@ function isOwner(userId) {
   return owner;
 }
 
-const KINDS = new Set(['view', 'ping']);
+const KINDS = new Set(['view', 'ping', 'step']);
+// 'step' marks a screen in the sign-up journey (a question, the account prompt) so Insights can show where people stop.
+// Only these tidy names are kept, so nothing odd can be written into the table.
+const STEP_PATH = /^\/(onboarding|prompt)\/[a-z0-9-]{1,24}$/;
 const insert = db.prepare(
   'INSERT INTO analytics_events (ts, session_id, user_id, path, kind, country, source) VALUES (?, ?, ?, ?, ?, ?, ?)'
 );
@@ -66,6 +69,7 @@ router.post('/', optionalAuth, (req, res) => {
   const { sid, path, kind, ref, host } = req.body || {};
   if (sid && typeof sid === 'string' && !(req.userId && isOwner(req.userId))) {
     const k = KINDS.has(kind) ? kind : 'view';
+    if (k === 'step' && !STEP_PATH.test(String(path || ''))) return res.json({ ok: true });
     const country = cleanCountry(req.headers['cf-ipcountry']);
     try {
       insert.run(Date.now(), sid.slice(0, 40), req.userId || null, cleanPath(path), k, country, cleanSource(ref, host));

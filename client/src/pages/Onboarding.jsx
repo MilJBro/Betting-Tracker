@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { track } from '../analytics.js';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { currencySymbol } from '../format.js';
@@ -99,6 +100,9 @@ export default function Onboarding() {
   const [saving, setSaving] = useState(false);
 
   const phase = PHASES[i];
+  // Note each screen as it appears, so Insights can show where people stop. Just a screen name, never an answer.
+  const stepName = phase.type === 'question' ? `q-${PHASES.slice(0, i).filter((p) => p.type === 'question').length + 1}` : phase.type;
+  useEffect(() => { track(`/onboarding/${stepName}`, 'step'); }, [stepName]);
   const followsTipsters = (answers.trackingStyle || []).includes('tipster');
   const wantsTelegram = telegramOn && (tg ? tg === 'yes' : followsTipsters); // people who follow tipsters start on "yes"
   const plan = personalise(answers, { pro: !!ent?.pro }); // what their answers set up (shown on the last screen)
