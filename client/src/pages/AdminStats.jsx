@@ -157,9 +157,24 @@ function DetailSheet({ metric, days, onClose }) {
   );
 }
 
+// The range you last picked (Today, 7d, 30d, 90d) is remembered on this device, so a refresh stays where you were.
+const RANGE_KEY = 'bt_insights_range';
+function savedRange() {
+  try {
+    const v = localStorage.getItem(RANGE_KEY);
+    const hit = RANGES.find((r) => String(r.key) === v);
+    if (hit) return hit.key;
+  } catch { /* storage blocked: fall back to 30 days */ }
+  return 30;
+}
+
 export default function AdminStats() {
   const { user } = useAuth();
-  const [days, setDays] = useState(30);
+  const [days, setDaysState] = useState(savedRange);
+  const setDays = (k) => {
+    setDaysState(k);
+    try { localStorage.setItem(RANGE_KEY, String(k)); } catch { /* ignore */ }
+  };
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
