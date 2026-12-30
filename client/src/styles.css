@@ -1885,9 +1885,3 @@ a.dstat-locked { text-decoration: none; color: inherit; cursor: pointer; border-
 @media (min-width: 760px) { .lp-tg { grid-template-columns: 1.15fr 1fr; padding: 34px; gap: 38px; } .lp-tg-h { font-size: 34px; } }
 
 .onb-tg-chat { margin: 0; }
-
-/* One-time ad tracking question (only for people who arrive from an X ad) */
-.ad-consent { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 90; max-width: 520px; margin: 0 auto; padding: 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
-.ad-consent p { margin: 0 0 12px; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
-.ad-consent p a { color: var(--primary); font-weight: 700; }
-.ad-consent-btns { display: flex; gap: 8px; justify-content: flex-end; }

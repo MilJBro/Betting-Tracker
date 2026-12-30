@@ -27,7 +27,6 @@ import { useCommunityUnread } from './communityUnread.js';
 import { FEATURES } from './features.js';
 import InstallGate from './components/InstallGate.jsx';
 import OfflineBar from './components/OfflineBar.jsx';
-import AdConsent from './components/AdConsent.jsx';
 import PullToRefresh from './components/PullToRefresh.jsx';
 import { PreviewBar } from './components/PreviewSwitch.jsx';
 import { onRefreshRequest } from './refresh.js';
@@ -266,7 +265,6 @@ export default function App() {
   return (
     <>
       <UsageTracker />
-      <AdConsent />
       <Routes>
       {/* Public routes — accessible without a session. */}
       <Route path="/share/:publicId" element={<Share />} />

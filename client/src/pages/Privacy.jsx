@@ -2,7 +2,7 @@ import LegalLayout from '../components/LegalLayout.jsx';
 
 export default function Privacy() {
   return (
-    <LegalLayout title="Privacy Policy" updated="30 December 2026">
+    <LegalLayout title="Privacy Policy" updated="8 December 2026">
       <p>
         This policy explains what personal information Betbooks (“we”, “us”) collects, why, and
         what rights you have. Betbooks is a personal betting tracker at betbooks.co.uk. We aim to
@@ -40,16 +40,8 @@ export default function Privacy() {
       <h2>4. Cookies and local storage</h2>
       <p>
         Betbooks uses your browser’s local storage to keep you signed in and to remember small
-        preferences (like a dismissed reminder). We don’t use advertising or tracking cookies by
-        default.
-      </p>
-      <p>
-        If you arrive from one of our adverts on X (formerly Twitter), we ask first whether we may use
-        X’s measurement tool. Only if you say yes, X’s tool loads in your browser and tells X that you
-        visited and, if you go on to create an account, that an account was created. X can use this to
-        measure our adverts and to show them to people likely to be interested. We don’t send X your
-        bets, your email address or any other account details. You can say no, and you can change your
-        mind by clearing this site’s data in your browser.
+        preferences (like a dismissed reminder). We don’t use third-party advertising or tracking
+        cookies.
       </p>
 
       <h2>5. Third parties</h2>
@@ -59,7 +51,6 @@ export default function Privacy() {
         <li><strong>Email:</strong> if you request a password reset, the email is sent through Resend, our email provider, which receives your email address and the message.</li>
         <li><strong>Slip scanning:</strong> if you use “Scan a bet”, the photo you upload is sent to Anthropic, the AI provider that reads it, so the bet details can be filled in for you. We don’t keep the image — only the bet details you choose to save.</li>
         <li><strong>Telegram:</strong> if you connect the Betbooks bot, Telegram tells us your chat ID and the name on your Telegram account, and we receive the tips you send the bot. The tip is read by the same AI provider that reads bet slips (see “Slip scanning”). We keep only the bet details, not the original message or image. You can disconnect at any time under You → Telegram, which removes the link to your chat.</li>
-        <li><strong>Advert measurement (only if you agree):</strong> if you arrive from our advert on X and say yes to the question we ask, X receives the fact that you visited and that an account was created, as described under “Cookies and local storage”. It is not used for anyone who says no.</li>
         <li><strong>Payments:</strong> if you buy a paid plan, payment is handled by a payment processor (such as Stripe); they receive only what’s needed to take the payment.</li>
       </ul>
       <p>These providers process data under their own terms and only as needed to provide their service to us.</p>

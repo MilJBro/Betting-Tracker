@@ -1,4 +1,3 @@
-import { trackSignup } from '../adTracking.js';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { api, setToken, getToken } from '../api.js';
 import { acquisition, markOwnerDevice } from '../analytics.js';
@@ -60,7 +59,6 @@ export function AuthProvider({ children }) {
     try { localStorage.setItem('bt_install_gate', '1'); } catch { /* storage blocked: skip the step */ }
     setToken(d.token);
     setUser(d.user);
-    trackSignup(); // tells X (only if the visitor came from X and agreed)
     return d.user;
   }
 
@@ -77,7 +75,6 @@ export function AuthProvider({ children }) {
     const d = await api.post('/auth/upgrade', { email, password });
     setToken(d.token);
     setUser(d.user);
-    trackSignup();
     return d.user;
   }
 
