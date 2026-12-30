@@ -58,6 +58,13 @@ export const config = {
     pass: process.env.SMTP_PASS || '',
     from: process.env.MAIL_FROM || 'Betbooks <no-reply@betbooks.app>',
   },
+  // X (Twitter) ad tracking: tells X when someone creates an account so its ads can find more people like them.
+  // Off unless both are set in the host's settings (never in the repo). Pixel ID and the full sign-up event ID
+  // (looks like tw-xxxxx-xxxxx) both come from the Events tab in the X Ads manager.
+  xPixel: {
+    pixelId: (process.env.X_PIXEL_ID || '').trim(),
+    signupEvent: (process.env.X_SIGNUP_EVENT_ID || '').trim(),
+  },
   // Telegram bot: lets people forward a tip to the bot and confirm it with one tap.
   // Only on when TELEGRAM_BOT_TOKEN is set (from @BotFather).
   telegram: {

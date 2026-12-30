@@ -123,6 +123,10 @@ app.get('/api/pricing', (_req, res) => res.json({
   freeScanLimit: FREE_SCAN_LIMIT,
   // Whether the Telegram bot is switched on, so the landing page and sign-up questions only mention it when it works.
   telegram: telegramEnabled,
+  // X ad tracking (only if both IDs are set). The browser asks for consent before using it.
+  xPixel: /^[A-Za-z0-9]{3,20}$/.test(config.xPixel.pixelId) && /^tw-[A-Za-z0-9]+-[A-Za-z0-9]+$/.test(config.xPixel.signupEvent)
+    ? { pixelId: config.xPixel.pixelId, signupEvent: config.xPixel.signupEvent }
+    : null,
 }));
 app.use('/api/auth', authGate, authRoutes);
 app.use('/api/bets', betRoutes);
