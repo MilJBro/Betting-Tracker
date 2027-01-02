@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { currencySymbol } from '../format.js';
 import Logo from '../components/Logo.jsx';
-import TipChat from '../components/TipChat.jsx';
 import Icon from '../components/Icon.jsx';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -230,7 +229,6 @@ export default function Onboarding() {
             <>
               <h1>Do you get tips on Telegram?</h1>
               <p className="ob-sub">Forward a tip or a bet slip to the Betbooks bot and the bet is added for you.</p>
-              <div className="lp-tg-chat" aria-hidden="true"><TipChat /></div>
               <div className="ob-opts">
                 <Choice on={wantsTelegram} onClick={() => setTg('yes')}>Yes, I do</Choice>
                 <Choice on={tg === 'no'} onClick={() => setTg('no')}>Not really</Choice>

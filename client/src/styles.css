@@ -1410,13 +1410,7 @@ a.dstat-locked { text-decoration: none; color: inherit; cursor: pointer; border-
 .lp-tg-list li { position: relative; padding-left: 26px; font-size: 14.5px; font-weight: 700; }
 .lp-tg-list li::before { content: ''; position: absolute; left: 0; top: 2px; width: 17px; height: 17px; border-radius: 50%; background: color-mix(in srgb, var(--primary) 22%, transparent); box-shadow: inset 0 0 0 1.5px var(--primary); }
 .lp-tg-list li::after { content: ''; position: absolute; left: 6px; top: 6px; width: 4px; height: 7px; border: solid var(--primary); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.lp-tg-chat { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px; background: var(--bg); border: 1px solid var(--border); }
-.lp-tg-top { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 15px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
-.lp-tg-msg { max-width: 88%; padding: 10px 13px; border-radius: 16px 16px 16px 5px; font-size: 14px; line-height: 1.4; font-weight: 600; background: var(--surface-2); }
-.lp-tg-msg small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 700; margin-bottom: 3px; }
-.lp-tg-bot { background: color-mix(in srgb, var(--primary) 16%, var(--surface)); border: 1px solid color-mix(in srgb, var(--primary) 40%, var(--border)); }
-.lp-tg-bot b { color: var(--primary); }
-@media (min-width: 760px) { .lp-tg { grid-template-columns: 1.15fr 1fr; padding: 34px; gap: 38px; } }
+@media (min-width: 760px) { .lp-tg { padding: 34px; gap: 38px; } }
 
 /* Insights: sign-up funnel */
 .fn-lead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; font-size: 13.5px; margin: 0 0 6px; }
@@ -1878,14 +1872,6 @@ a.dstat-locked { text-decoration: none; color: inherit; cursor: pointer; border-
 .lp-tg-list { gap: 0; margin-bottom: 24px; }
 .lp-tg-list li { padding: 12px 0; font-size: 14.5px; font-weight: 500; border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent); }
 .lp-tg-list li::before, .lp-tg-list li::after { content: none; }
-.lp-tg-chat { background: var(--surface); border-radius: 16px; padding: 16px; gap: 12px; }
-.lp-tg-top { font-weight: 600; padding-bottom: 12px; }
-.lp-tg-msg { font-weight: 500; font-size: 14.5px; border-radius: 14px 14px 4px 14px; align-self: flex-end; background: var(--surface-2); }
-.lp-tg-msg small { font-weight: 500; font-size: 12px; }
-.lp-tg-bot { align-self: flex-start; border-radius: 14px 14px 14px 4px; min-width: 210px; border: 1px solid var(--border); background: none; font-weight: 600; }
-.lp-tg-bot small { color: var(--win); }
-.lp-tg-bot span { display: block; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
-.lp-tg-bot em { display: block; margin-top: 10px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent); font-style: normal; font-size: 13.5px; text-align: center; }
 .lp-steps { list-style: none; margin: 0; padding: 0; display: block; }
 .lp-steps li { display: flex; gap: 16px; padding: 20px 0; border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent); }
 .lp-steps b { flex: none; width: 24px; font-family: var(--font-head); font-size: 22px; line-height: 1.1; font-weight: 600; color: var(--primary); }
@@ -1921,7 +1907,6 @@ a.dstat-locked { text-decoration: none; color: inherit; cursor: pointer; border-
   .lp-shots { height: 620px; }
   .lp-shot { left: 0; width: 300px; transform: none; }
   .lp-shot-2 { display: block; left: auto; right: 0; top: 72px; width: 260px; z-index: 0; }
-  .lp-tg { grid-template-columns: minmax(0, 1fr) 420px; gap: 72px; }
 }
 
 /* ---- Sign-up questions ----
@@ -1945,7 +1930,6 @@ a.dstat-locked { text-decoration: none; color: inherit; cursor: pointer; border-
 .ob-opt svg { flex: none; color: var(--primary); opacity: 0; }
 .ob-opt.on { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, var(--surface)); }
 .ob-opt.on svg { opacity: 1; }
-.ob-body .lp-tg-chat { margin-bottom: 16px; }
 .ob-body .field { margin-bottom: 16px; } .ob-body .field label { font-weight: 500; }
 .ob-list { list-style: none; margin: 0; padding: 0; }
 .ob-list li { padding: 16px 0; border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent); line-height: 1.45; }

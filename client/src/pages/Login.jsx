@@ -7,7 +7,6 @@ import { api } from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { FEATURES as FLAGS } from '../features.js';
 import { REVIEWS } from '../reviews.js';
-import TipChat from '../components/TipChat.jsx';
 import InstallLink from '../components/InstallLink.jsx';
 
 // Real screens from the app (sample bets), cropped to the top in CSS.
@@ -156,11 +155,6 @@ export default function Login() {
               <li>5 free tip reads a month, unlimited on Pro</li>
             </ul>
             <button type="button" className="btn-ghost lp-go" onClick={begin} disabled={starting}>{starting ? 'Starting…' : 'Try it free'}</button>
-          </div>
-          <div className="lp-tg-chat" aria-hidden="true">
-            <div className="lp-tg-top">Betbooks bot</div>
-            <TipChat />
-            <span className="lp-sample">Illustration</span>
           </div>
         </section>
         )}
