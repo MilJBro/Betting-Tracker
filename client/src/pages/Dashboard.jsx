@@ -323,7 +323,8 @@ export default function Dashboard() {
     return <span className="dstat-sub muted"><span className={cls}>{v > 0 ? '+' : '-'}{fmt(Math.abs(v))}</span> vs prior {range === '7d' ? '7' : '30'} days</span>;
   };
 
-  const recent = bets.slice(0, 5);
+  // Open bets have their own card, so Recent activity is just what has been settled.
+  const recent = bets.filter((b) => b.status !== 'pending').slice(0, 5);
   const chartData = chartM.timeline;
   // Where break-even falls, so the chart is green above it and red below.
   const hi = Math.max(...chartData.map((d) => d.profit)), lo = Math.min(...chartData.map((d) => d.profit));
@@ -497,7 +498,7 @@ export default function Dashboard() {
           <span className="pch-title">Recent activity</span>
           <Link to="/bets" className="muted" style={{ fontSize: 13, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 3 }}>View all <Icon name="chevron" size={13} style={{ transform: 'rotate(-90deg)' }} /></Link>
         </div>
-        {recent.length === 0 ? <p className="muted" style={{ margin: '4px 2px' }}>No bets logged yet.</p> : (
+        {recent.length === 0 ? <p className="muted" style={{ margin: '4px 2px' }}>{bets.length === 0 ? 'No bets logged yet.' : 'Settled bets will show here.'}</p> : (
           <div className="act-list">
             {recent.map((b) => {
               const p = betProfit(b);
