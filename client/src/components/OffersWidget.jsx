@@ -22,7 +22,7 @@ export default function OffersWidget() {
   return (
     <div className="card perf-card">
       <div className="perf-card-head static">
-        <span className="pch-title"><Icon name="gift" size={17} /> Free bets &amp; boosts</span>
+        <span className="pch-title">Free bets &amp; boosts</span>
         <Link to="/offers" className="muted" style={{ fontSize: 13, fontWeight: 700 }}>Open</Link>
       </div>
       {!s || s.activeCount === 0 ? (

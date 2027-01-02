@@ -119,17 +119,17 @@ function computeMetrics(list) {
 // The catalog of tiles a user can put on their dashboard (label + icon). The
 // value/delta for each is built in tileData() from the computed metrics.
 export const TILE_CATALOG = [
-  { key: 'netProfit', label: 'Net Profit', icon: 'trend' },
+  { key: 'netProfit', label: 'Net profit', icon: 'trend' },
   { key: 'roi', label: 'ROI', icon: 'trend' },
-  { key: 'winRate', label: 'Win Rate', icon: 'target' },
-  { key: 'totalBets', label: 'Total Bets', icon: 'ticket' },
-  { key: 'avgStake', label: 'Avg. Stake', icon: 'clock' },
-  { key: 'totalStaked', label: 'Total Staked', icon: 'coins' },
-  { key: 'biggestWin', label: 'Best Win', icon: 'trophy' },
-  { key: 'biggestLoss', label: 'Biggest Loss', icon: 'target' },
-  { key: 'currentStreak', label: 'Current Streak', icon: 'calendar' },
-  { key: 'longestWin', label: 'Longest Streak', icon: 'analytics' },
-  { key: 'pending', label: 'Open Bets', icon: 'clock' },
+  { key: 'winRate', label: 'Win rate', icon: 'target' },
+  { key: 'totalBets', label: 'Total bets', icon: 'ticket' },
+  { key: 'avgStake', label: 'Average stake', icon: 'clock' },
+  { key: 'totalStaked', label: 'Total staked', icon: 'coins' },
+  { key: 'biggestWin', label: 'Best win', icon: 'trophy' },
+  { key: 'biggestLoss', label: 'Biggest loss', icon: 'target' },
+  { key: 'currentStreak', label: 'Current streak', icon: 'calendar' },
+  { key: 'longestWin', label: 'Longest streak', icon: 'analytics' },
+  { key: 'pending', label: 'Open bets', icon: 'clock' },
 ];
 
 export default function Dashboard() {
@@ -329,14 +329,18 @@ export default function Dashboard() {
     totalBets: m.totalBets - prevM.totalBets,
     avgStake: m.avgStake - prevM.avgStake,
   } : null;
-  const Delta = ({ v, fmt }) => {
-    if (!delta || v === 0) return <span className="dstat-sub muted">—</span>;
-    const cls = v > 0 ? 'pos' : 'neg';
-    return <span className={`dstat-sub ${cls}`}>{v > 0 ? '▲' : '▼'} {fmt(Math.abs(v))}</span>;
+  const Delta = ({ v, fmt, judged }) => {
+    if (!delta || v === 0) return null;
+    const cls = judged ? (v > 0 ? 'pos' : 'neg') : 'muted';
+    return <span className="dstat-sub muted"><span className={cls}>{v > 0 ? '+' : '-'}{fmt(Math.abs(v))}</span> vs prior {range === '7d' ? '7' : '30'} days</span>;
   };
 
   const recent = bets.slice(0, 5);
   const chartData = chartM.timeline;
+  // Where break-even falls, so the chart is green above it and red below.
+  const hi = Math.max(...chartData.map((d) => d.profit)), lo = Math.min(...chartData.map((d) => d.profit));
+  const cut = (top, bottom) => (bottom >= 0 ? 1 : top <= 0 ? 0 : top / (top - bottom));
+  const zeroLine = cut(hi, lo), zeroFill = cut(Math.max(hi, 0), Math.min(lo, 0));
   const pendingStake = pending.reduce((s, b) => s + b.stake, 0);
   const pendingStakeU = toUnitBets(pending, staking).reduce((s, b) => s + b.stake, 0);
 
@@ -386,13 +390,12 @@ export default function Dashboard() {
         <span className="muted" style={{ fontSize: 12.5, fontWeight: 700 }}>{rangeLabel(range)}</span>
         <button type="button" className="tile-edit" onClick={() => setEditTiles(true)}><Icon name="edit" size={13} /> Edit tiles</button>
       </div>
-      <div className="dstat-grid" style={{ gridTemplateColumns: `repeat(${dashTiles.length}, 1fr)` }}>
+      <div className={`dstat-grid n${dashTiles.length}`}>
         {dashTiles.map((key, i) => {
           if (lockedTile(key)) {
             const meta = TILE_CATALOG.find((t) => t.key === key) || {};
             return (
               <Link key={key} to="/pricing" className="dstat dstat-locked" aria-label={`${meta.label}: a Pro stat. See plans`}>
-                <div className="dstat-top"><span className="dstat-ic"><Icon name="lock" size={16} /></span></div>
                 <div className="dstat-label">{meta.label}</div>
                 <span className="dstat-val dstat-blur" aria-hidden="true">••••</span>
                 <span className="dstat-sub"><span className="pro-pill">Pro</span></span>
@@ -402,14 +405,13 @@ export default function Dashboard() {
           const td = tileData(key);
           return (
             <div key={key} className="dstat">
-              <div className="dstat-top"><span className="dstat-ic"><Icon name={td.icon} size={16} /></span></div>
               <div className="dstat-label">{td.label}</div>
-              <FitValue className={`dstat-val ${td.valCls || ''}`}>{td.value}</FitValue>
+              <FitValue max={24} min={13} className={`dstat-val ${td.valCls || ''}`}>{td.value}</FitValue>
               {td.sub != null
                 ? <span className={`dstat-sub ${td.subCls || 'muted'}`}>{td.sub}</span>
                 : td.delta !== undefined
-                  ? <Delta v={td.delta ?? 0} fmt={td.deltaFmt} />
-                  : <span className="dstat-sub muted">—</span>}
+                  ? <Delta v={td.delta ?? 0} fmt={td.deltaFmt} judged={key === 'winRate'} />
+                  : null}
             </div>
           );
         })}
@@ -417,33 +419,31 @@ export default function Dashboard() {
 
     </>),
     profit: (<>
-      {/* Profit Overview */}
+      {/* Profit overview */}
       <div className="card perf-card">
         <div className="perf-card-head static">
-          <span className="pch-title"><Icon name="trend" size={18} /> Profit Overview</span>
-          <div className="seg-mini">
-            {['7d', '30d', 'all'].map((k) => (
-              <button key={k} type="button" className={chartRange === k ? 'on' : ''} onClick={() => setChartRange(k)}>{k === 'all' ? 'ALL' : k.toUpperCase()}</button>
-            ))}
-          </div>
+          <span className="pch-title">Profit overview</span>
+          <span className="muted">{rangeLabel(chartRange)}</span>
         </div>
         <div className="po-body">
           <div className="po-figures">
-            <span className="po-label">Total Profit · {rangeLabel(chartRange)}</span>
             <span className={`po-big ${pcls(chartM.profit)}`}>{ap(chartM.profit, { signed: true, units: chartMU.profit }).main}</span>
             {ap(chartM.profit, { signed: true, units: chartMU.profit }).sub && <span className={`po-sub ${pcls(chartM.profit)}`}>{ap(chartM.profit, { signed: true, units: chartMU.profit }).sub}</span>}
           </div>
           <div className="po-chart">
             {chartData.length >= 2 ? (
-              <ResponsiveContainer width="100%" height={170}>
+              <ResponsiveContainer width="100%" height={230}>
                 <AreaChart data={chartData} margin={{ top: 8, right: 6, bottom: 0, left: -12 }}>
                   <defs>
+                    <linearGradient id="dashLine" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset={zeroLine} stopColor="var(--win)" /><stop offset={zeroLine} stopColor="var(--loss)" />
+                    </linearGradient>
                     <linearGradient id="dashFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.35} />
-                      <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
+                      <stop offset={0} stopColor="var(--win)" stopOpacity={0.3} /><stop offset={zeroFill} stopColor="var(--win)" stopOpacity={0.04} />
+                      <stop offset={zeroFill} stopColor="var(--loss)" stopOpacity={0.04} /><stop offset={1} stopColor="var(--loss)" stopOpacity={0.3} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                  <CartesianGrid stroke="var(--border)" strokeOpacity={0.55} vertical={false} />
                   <XAxis dataKey="date" stroke="var(--muted)" fontSize={10.5} tickLine={false} axisLine={false}
                     tickFormatter={(d) => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}
                     minTickGap={40} />
@@ -452,8 +452,8 @@ export default function Dashboard() {
                     contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontSize: 12 }}
                     labelFormatter={(d) => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
                     formatter={(v) => [money(v, currency, { signed: true }), 'Profit']} />
-                  <ReferenceLine y={0} stroke="var(--muted)" strokeOpacity={0.5} />
-                  <Area type="monotone" dataKey="profit" stroke="var(--primary)" strokeWidth={2.5} fill="url(#dashFill)" />
+                  <ReferenceLine y={0} stroke="var(--text)" strokeOpacity={0.55} />
+                  <Area type="monotone" dataKey="profit" stroke="url(#dashLine)" strokeWidth={2.25} fill="url(#dashFill)" />
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
@@ -465,32 +465,28 @@ export default function Dashboard() {
 
     </>),
     quickStats: (<>
-      {/* Quick Stats — deeper stats (Pro). Free accounts see a locked teaser. */}
+      {/* Quick stats — deeper stats (Pro). Free accounts see a locked teaser. */}
       <div className="card perf-card">
-        <div className="perf-card-head static"><span className="pch-title">Quick Stats</span></div>
+        <div className="perf-card-head static"><span className="pch-title">Quick stats</span></div>
         <div className={`qs-wrap${ent && !ent.pro ? ' locked' : ''}`}>
           <div className="qs-grid" aria-hidden={ent && !ent.pro ? 'true' : undefined}>
             <div className="qs">
-              <span className="qs-ic"><Icon name="trophy" size={16} /></span>
-              <span className="qs-label">Best Win</span>
+              <span className="qs-label">Best win</span>
               <span className="qs-val pos">{ap(m.biggestWin, { signed: true, units: unitsOfBest(cur.list, m.biggestWin) }).main}</span>
               {ap(m.biggestWin, { signed: true, units: unitsOfBest(cur.list, m.biggestWin) }).sub && <span className="qs-sub">({ap(m.biggestWin, { signed: true, units: unitsOfBest(cur.list, m.biggestWin) }).sub.replace(/^[+-]/, '')})</span>}
             </div>
             <div className="qs">
-              <span className="qs-ic"><Icon name="target" size={16} /></span>
-              <span className="qs-label">Biggest Loss</span>
+              <span className="qs-label">Biggest loss</span>
               <span className="qs-val neg">{ap(m.biggestLoss, { signed: true, units: unitsOfBest(cur.list, m.biggestLoss) }).main}</span>
               {ap(m.biggestLoss, { signed: true, units: unitsOfBest(cur.list, m.biggestLoss) }).sub && <span className="qs-sub">({ap(m.biggestLoss, { signed: true, units: unitsOfBest(cur.list, m.biggestLoss) }).sub.replace(/^[+-]/, '')})</span>}
             </div>
             <div className="qs">
-              <span className="qs-ic"><Icon name="analytics" size={16} /></span>
-              <span className="qs-label">Longest Win Streak</span>
+              <span className="qs-label">Longest win streak</span>
               <span className="qs-val">{m.longestWin}</span>
               <span className="qs-sub">(bets)</span>
             </div>
             <div className="qs">
-              <span className="qs-ic"><Icon name="calendar" size={16} /></span>
-              <span className="qs-label">Current Streak</span>
+              <span className="qs-label">Current streak</span>
               <span className={`qs-val ${m.currentType === 'won' ? 'pos' : m.currentType === 'lost' ? 'neg' : ''}`}>{m.current}</span>
               <span className="qs-sub">({m.currentType === 'won' ? 'wins' : m.currentType === 'lost' ? 'losses' : '—'})</span>
             </div>
@@ -499,7 +495,7 @@ export default function Dashboard() {
             <div className="qs-lock">
               <span className="qs-lock-ic"><Icon name="lock" size={20} /></span>
               <span className="qs-lock-txt">Deeper stats — best win, biggest loss &amp; streaks</span>
-              <Link to="/pricing" className="btn-primary btn-sm">Unlock with Pro</Link>
+              <Link to="/pricing" className="btn-primary btn-sm">See plans</Link>
             </div>
           )}
         </div>
@@ -507,10 +503,10 @@ export default function Dashboard() {
 
     </>),
     recent: (<>
-      {/* Recent Activity */}
+      {/* Recent activity */}
       <div className="card perf-card">
         <div className="perf-card-head static">
-          <span className="pch-title"><Icon name="clock" size={17} /> Recent Activity</span>
+          <span className="pch-title">Recent activity</span>
           <Link to="/bets" className="muted" style={{ fontSize: 13, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 3 }}>View all <Icon name="chevron" size={13} style={{ transform: 'rotate(-90deg)' }} /></Link>
         </div>
         {recent.length === 0 ? <p className="muted" style={{ margin: '4px 2px' }}>No bets logged yet.</p> : (
@@ -530,7 +526,7 @@ export default function Dashboard() {
                   </span>
                   <span className="act-stake">{formatStake(b.stake, currency, staking, { at: b.placed_at })}<span className="act-odds">@ {formatOdds(b.odds, settings.oddsFormat)}</span></span>
                   <span className="act-right">
-                    <span className={`act-badge ${b.status}`}>{b.status === 'won' ? 'Won' : b.status === 'lost' ? 'Lost' : b.status === 'pending' ? 'Open' : b.status}</span>
+                    <span className={`act-badge ${b.status}`} style={{ order: 2 }}>{b.status === 'won' ? 'Won' : b.status === 'lost' ? 'Lost' : b.status === 'pending' ? 'Open' : b.status}</span>
                     {settled && (
                       <span className="act-pl">
                         <span className={pcls(p)}>{ap(p, { signed: true, at: b.placed_at }).main}</span>
@@ -552,13 +548,13 @@ export default function Dashboard() {
       {pending.length > 0 && (
         <div className="card perf-card">
           <div className="perf-card-head static">
-            <span className="pch-title"><Icon name="bets" size={17} /> Open bets ({pending.length})</span>
+            <span className="pch-title">Open bets ({pending.length})</span>
             <span className="muted" style={{ fontSize: 12.5 }}>{ap(pendingStake, { units: pendingStakeU }).main} staked</span>
           </div>
           <div className="stack">
             {pending.slice(0, 6).map((b) => (
               <SwipeDelete key={b.id} solid onDelete={() => setDelBet(b)} onSettle={(st) => settle(b, st)} label="Delete bet">
-              <div className="row spread" style={{ flexWrap: 'wrap', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 10 }}>
+              <div className="row spread" style={{ flexWrap: 'wrap', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 600 }}>{b.selection || b.event || b.sport || 'Bet'}</div>
                   <div className="muted" style={{ fontSize: 12 }}>{formatDate(b.placed_at)} · {formatStake(b.stake, currency, staking, { at: b.placed_at })} @ {formatOdds(b.odds, settings.oddsFormat)}</div>
@@ -574,7 +570,7 @@ export default function Dashboard() {
     </>),
     bankroll: (
       <div className="card perf-card">
-        <div className="perf-card-head static"><span className="pch-title"><Icon name="bank" size={17} /> Bankroll</span></div>
+        <div className="perf-card-head static"><span className="pch-title">Bankroll</span></div>
         <div className="bk-row">
           <span className="bk-now">{money(bankNow, currency)}</span>
           {bankChange != null && <span className={`bk-chg ${bankChange > 0 ? 'pos' : bankChange < 0 ? 'neg' : 'muted'}`}>{bankChange > 0 ? '+' : ''}{bankChange.toFixed(1)}%</span>}
@@ -591,14 +587,11 @@ export default function Dashboard() {
   const widgetOrder = widgetList.filter((w) => w.enabled);
 
   return (
-    <div className="main">
+    <div className="main dash">
       <GuestBanner />
-      <TelegramNudge />
-      {!user?.isGuest && <InstallBanner />}
       <div className="page-head" style={{ marginBottom: 14 }}>
         <div>
           <h1>Dashboard</h1>
-          <p>Your betting performance at a glance.</p>
         </div>
         <button type="button" className="tile-edit eh-open" onClick={() => setEditHome(true)}><Icon name="edit" size={13} /> Edit home</button>
         <label className="range-pill">
@@ -610,15 +603,18 @@ export default function Dashboard() {
         </label>
       </div>
 
-      {ent && !ent.pro && (
-        <Link to="/pricing" className="go-pro">
-          <span className="gp-ic"><Icon name="zap" size={18} /></span>
-          <span className="gp-txt"><strong>Unlock Pro</strong><span>Unlimited scans, advanced stats &amp; more</span></span>
-          <span className="gp-cta">See plans</span>
-        </Link>
-      )}
-
-      <PendingReminder bets={bets} onReview={() => navigate('/bets')} reviewLabel="Show open bets" />
+      <div className="dash-notes">
+        <PendingReminder bets={bets} onReview={() => navigate('/bets')} reviewLabel="Show open bets" />
+        <TelegramNudge />
+        {!user?.isGuest && <InstallBanner />}
+        {ent && !ent.pro && (
+          <Link to="/pricing" className="go-pro">
+            <span className="gp-ic"><Icon name="zap" size={18} /></span>
+            <span className="gp-txt"><strong>Betbooks Pro</strong><span>Unlimited scans, advanced stats &amp; more</span></span>
+            <span className="gp-cta">See plans</span>
+          </Link>
+        )}
+      </div>
 
       {widgetOrder.map((w) => <Fragment key={w.key}>{WIDGETS[w.key]}</Fragment>)}
 
