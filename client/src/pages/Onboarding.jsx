@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { currencySymbol } from '../format.js';
 import Logo from '../components/Logo.jsx';
+import TipChat from '../components/TipChat.jsx';
 import Icon from '../components/Icon.jsx';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -31,7 +32,7 @@ const QUESTIONS = [
   {
     key: 'sports',
     title: 'What do you bet on?',
-    subtitle: 'Pick any that apply — we’ll suggest these first.',
+    subtitle: 'Pick any that apply. We’ll suggest these first.',
     options: SPORTS.map((s) => ({ value: s, label: s })),
   },
   {
@@ -72,10 +73,17 @@ const buildPhases = (telegramOn) => [
 const WORK = ['question', 'telegram', 'prefs', 'setup'];
 
 const WELCOME_POINTS = [
-  { icon: 'camera', title: 'Log a bet in seconds', body: 'Type it in, or snap a photo of the slip and we read it for you.' },
-  { icon: 'trend', title: 'See your real numbers', body: 'Profit, ROI and win rate worked out automatically — no spreadsheets.' },
-  { icon: 'sliders', title: 'Built around how you bet', body: 'Your sports, your stats, your dashboard.' },
+  { title: 'Log a bet in seconds', body: 'Type it in, or snap a photo of the slip and we read it for you.' },
+  { title: 'See your real numbers', body: 'Profit, ROI and win rate worked out for you, no spreadsheets.' },
+  { title: 'Built around how you bet', body: 'Your sports, your stats, your dashboard.' },
 ];
+
+// One answer: a full-width row with a tick when it's picked.
+const Choice = ({ on, children, ...rest }) => (
+  <button type="button" className={`ob-opt${on ? ' on' : ''}`} aria-pressed={on} {...rest}>
+    {children}<Icon name="check" size={18} />
+  </button>
+);
 
 export default function Onboarding() {
   const { settings, save } = useSettings();
@@ -103,6 +111,7 @@ export default function Onboarding() {
   // Note each screen as it appears, so Insights can show where people stop. Just a screen name, never an answer.
   const stepName = phase.type === 'question' ? `q-${PHASES.slice(0, i).filter((p) => p.type === 'question').length + 1}` : phase.type;
   useEffect(() => { track(`/onboarding/${stepName}`, 'step'); }, [stepName]);
+  useEffect(() => { window.scrollTo(0, 0); }, [i]); // each step starts at the top
   const followsTipsters = (answers.trackingStyle || []).includes('tipster');
   const wantsTelegram = telegramOn && (tg ? tg === 'yes' : followsTipsters); // people who follow tipsters start on "yes"
   const plan = personalise(answers, { pro: !!ent?.pro }); // what their answers set up (shown on the last screen)
@@ -173,97 +182,71 @@ export default function Onboarding() {
     ? PHASES.slice(0, i + 1).filter((p) => WORK.includes(p.type)).length
     : 0;
 
+  const next = () => setI(i + 1);
+  const toTelegram = wantsTelegram && !user?.isGuest;
+
   return (
-    <div className="auth-wrap">
-      <div className="onboard">
-        <div className="brand" style={{ justifyContent: 'center', marginBottom: 18 }}>
+    <div className="ob-wrap">
+      <div className="ob">
+        <header className="ob-top">
+          {workNo > 0
+            ? <button type="button" className="ob-back" onClick={() => setI(i - 1)} aria-label="Back"><Icon name="chevron" size={20} /></button>
+            : <span />}
           <Logo />
-        </div>
-
+          {phase.type === 'question'
+            ? <button type="button" className="ob-skip" onClick={() => setI(prefsIndex)}>Skip</button>
+            : <span />}
+        </header>
         {workNo > 0 && (
-          <div className="onboard-progress">
-            {Array.from({ length: totalWork }).map((_, k) => (
-              <span key={k} className={`dot ${k < workNo ? 'on' : ''}`} />
-            ))}
+          <div className="ob-bar" role="progressbar" aria-label={`Step ${workNo} of ${totalWork}`} aria-valuemin={0} aria-valuemax={totalWork} aria-valuenow={workNo}>
+            <i style={{ transform: `scaleX(${workNo / totalWork})` }} />
           </div>
         )}
 
-        {/* ---- Welcome ---- */}
-        {phase.type === 'welcome' && (
-          <div className="card onb-welcome">
-            <h2>Welcome{firstName ? `, ${firstName}` : ''}.</h2>
-            <p className="muted onb-lead">Let’s set Betbooks up around how you bet. Takes about a minute.</p>
-            <div className="onb-vps">
-              {WELCOME_POINTS.map((p) => (
-                <div key={p.title} className="onb-vp">
-                  <span className="onb-vp-ic"><Icon name={p.icon} size={18} /></span>
-                  <div><strong>{p.title}</strong><span className="muted">{p.body}</span></div>
-                </div>
-              ))}
-            </div>
-            <button className="btn-primary" style={{ width: '100%' }} onClick={() => setI(1)}>Get started</button>
-          </div>
-        )}
+        <main className="ob-body" key={i}>
+          {phase.type === 'welcome' && (
+            <>
+              <h1>Welcome{firstName ? `, ${firstName}` : ''}</h1>
+              <p className="ob-sub">Let’s set Betbooks up around how you bet. It takes about a minute.</p>
+              <ul className="ob-list">
+                {WELCOME_POINTS.map((p) => <li key={p.title}><strong>{p.title}</strong><span>{p.body}</span></li>)}
+              </ul>
+            </>
+          )}
 
-        {/* ---- Questions ---- */}
-        {phase.type === 'question' && (
-          <div className="card">
-            <div className="onb-step">Step {workNo} of {totalWork}</div>
-            <h2 style={{ margin: '6px 0 4px', fontSize: 22 }}>{phase.q.title}</h2>
-            <p className="muted" style={{ margin: '0 0 16px', fontSize: 14 }}>{phase.q.subtitle}</p>
-            <div className="chip-grid">
-              {phase.q.options.map((o) => {
-                const on = (answers[phase.q.key] || []).includes(o.value);
-                return (
-                  <button key={o.value} className={`chip-btn ${on ? 'sel' : ''}`} onClick={() => toggleMulti(phase.q.key, o.value, phase.q.single)}>
-                    {o.label}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="row spread" style={{ marginTop: 20 }}>
-              <button className="btn-ghost btn-sm" onClick={() => setI(i - 1)}>← Back</button>
-              <button className="btn-primary" onClick={() => setI(i + 1)}>Continue</button>
-            </div>
-            <button className="onb-skip" onClick={() => setI(prefsIndex)}>Skip these questions</button>
-          </div>
-        )}
+          {phase.type === 'question' && (
+            <>
+              <h1>{phase.q.title}</h1>
+              <p className="ob-sub">{phase.q.subtitle}</p>
+              <div className={`ob-opts${phase.q.options.length > 5 ? ' two' : ''}`}>
+                {phase.q.options.map((o) => (
+                  <Choice key={o.value} on={(answers[phase.q.key] || []).includes(o.value)} onClick={() => toggleMulti(phase.q.key, o.value, phase.q.single)}>{o.label}</Choice>
+                ))}
+              </div>
+            </>
+          )}
 
-        {/* ---- Telegram bot ---- */}
-        {phase.type === 'telegram' && (
-          <div className="card">
-            <div className="onb-step">Step {workNo} of {totalWork}</div>
-            <h2 style={{ margin: '6px 0 4px', fontSize: 22 }}>Do you get tips on Telegram?</h2>
-            <p className="muted" style={{ margin: '0 0 14px', fontSize: 14 }}>
-              Forward a tip or a bet slip to the Betbooks bot and the bet is added for you.
-            </p>
-            <div className="lp-tg-chat onb-tg-chat" aria-hidden="true">
-              <div className="lp-tg-msg lp-tg-in"><small>Forwarded tip</small>Arsenal to beat Spurs @ 1.95. 1pt.</div>
-              <div className="lp-tg-msg lp-tg-bot"><b>✅ Added to Betbooks</b><br />Arsenal to win · 1.95 · 1pt<span className="lp-tg-undo">Undo</span></div>
-            </div>
-            <div className="chip-grid" style={{ marginTop: 16 }}>
-              <button className={`chip-btn ${wantsTelegram ? 'sel' : ''}`} onClick={() => setTg('yes')}>Yes, I do</button>
-              <button className={`chip-btn ${tg === 'no' ? 'sel' : ''}`} onClick={() => setTg('no')}>Not really</button>
-            </div>
-            <p className="muted" style={{ margin: '12px 0 0', fontSize: 12.5 }}>5 free tip reads a month, unlimited on Pro. You can set it up any time from the menu.</p>
-            <div className="row spread" style={{ marginTop: 20 }}>
-              <button className="btn-ghost btn-sm" onClick={() => setI(i - 1)}>← Back</button>
-              <button className="btn-primary" onClick={() => setI(i + 1)}>Continue</button>
-            </div>
-          </div>
-        )}
+          {phase.type === 'telegram' && (
+            <>
+              <h1>Do you get tips on Telegram?</h1>
+              <p className="ob-sub">Forward a tip or a bet slip to the Betbooks bot and the bet is added for you.</p>
+              <div className="lp-tg-chat" aria-hidden="true"><TipChat /></div>
+              <div className="ob-opts">
+                <Choice on={wantsTelegram} onClick={() => setTg('yes')}>Yes, I do</Choice>
+                <Choice on={tg === 'no'} onClick={() => setTg('no')}>Not really</Choice>
+              </div>
+              <p className="ob-hint">5 free tip reads a month, unlimited on Pro. You can set it up any time from the menu.</p>
+            </>
+          )}
 
-        {/* ---- Quick preferences ---- */}
-        {phase.type === 'prefs' && (
-          <div className="card">
-            <div className="onb-step">Step {workNo} of {totalWork}</div>
-            <h2 style={{ margin: '6px 0 4px', fontSize: 22 }}>Quick preferences</h2>
-            <p className="muted" style={{ margin: '0 0 16px', fontSize: 14 }}>You can change these any time in settings.</p>
-            <div className="grid-2 onb-prefs">
+          {phase.type === 'prefs' && (
+            <>
+              <h1>Currency and odds</h1>
+              <p className="ob-sub">You can change these any time in your account.</p>
               <div className="field">
                 <label htmlFor="onb-currency">Currency</label>
                 <select id="onb-currency" value={prefs.currency} onChange={(e) => setPrefs({ ...prefs, currency: e.target.value })}>
-                  {['GBP', 'USD', 'EUR', 'AUD', 'CAD'].map((c) => <option key={c}>{c}</option>)}
+                  {['GBP', 'USD', 'EUR', 'AUD', 'CAD'].map((c) => <option key={c} value={c}>{c} ({currencySymbol(c)})</option>)}
                 </select>
               </div>
               <div className="field">
@@ -274,91 +257,60 @@ export default function Onboarding() {
                   <option value="american">American (+150)</option>
                 </select>
               </div>
-            </div>
-            <div className="row spread" style={{ marginTop: 20 }}>
-              <button className="btn-ghost btn-sm" onClick={() => setI(i - 1)}>← Back</button>
-              <button className="btn-primary" onClick={() => setI(i + 1)}>Continue</button>
-            </div>
-          </div>
-        )}
+            </>
+          )}
 
-        {/* ---- One last thing: bankroll setup ---- */}
-        {phase.type === 'setup' && (
-          <div className="card">
-            <div className="onb-step">Step {workNo} of {totalWork}</div>
-            <h2 style={{ margin: '6px 0 4px', fontSize: 22 }}>One last thing — set up your tracker</h2>
-            <p className="muted" style={{ margin: '0 0 16px', fontSize: 14 }}>
-              Your bankroll powers your growth and staking stats. You can skip and add it later.
-            </p>
-            <div className="grid-2 onb-prefs">
-              <div className="field" style={{ gridColumn: '1 / -1' }}>
-                <label htmlFor="onb-tracker-name">Tracker name <span className="muted" style={{ fontWeight: 400 }}>(optional)</span></label>
+          {phase.type === 'setup' && (
+            <>
+              <h1>Set up your tracker</h1>
+              <p className="ob-sub">All optional. Your bankroll powers your growth and staking stats, and you can add it later.</p>
+              <div className="field">
+                <label htmlFor="onb-tracker-name">Tracker name</label>
                 <input id="onb-tracker-name" value={prefs.trackerName} placeholder="e.g. My bets, Football tips" maxLength={60} onChange={(e) => setPrefs({ ...prefs, trackerName: e.target.value })} />
               </div>
               <div className="field">
-                <label htmlFor="onb-bankroll">Starting bankroll <span className="muted" style={{ fontWeight: 400 }}>(optional)</span></label>
-                <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-                  <span className="muted" style={{ fontWeight: 700 }}>{currencySymbol(prefs.currency)}</span>
-                  <input id="onb-bankroll" type="number" min="0" step="0.01" value={prefs.bankroll} placeholder="e.g. 500" onChange={(e) => setPrefs({ ...prefs, bankroll: e.target.value })} />
-                </div>
+                <label htmlFor="onb-bankroll">Starting bankroll ({currencySymbol(prefs.currency)})</label>
+                <input id="onb-bankroll" type="number" inputMode="decimal" min="0" step="0.01" value={prefs.bankroll} placeholder="e.g. 500" onChange={(e) => setPrefs({ ...prefs, bankroll: e.target.value })} />
               </div>
               <div className="field">
-                <label htmlFor="onb-unit">Unit size <span className="muted" style={{ fontWeight: 400 }}>(optional)</span></label>
-                <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-                  <span className="muted" style={{ fontWeight: 700 }}>{currencySymbol(prefs.currency)}</span>
-                  <input id="onb-unit" type="number" min="0.01" step="0.01" value={prefs.unitSize} placeholder="e.g. 10" onChange={(e) => setPrefs({ ...prefs, unitSize: e.target.value })} />
-                </div>
+                <label htmlFor="onb-unit">What 1 unit is worth ({currencySymbol(prefs.currency)})</label>
+                <input id="onb-unit" type="number" inputMode="decimal" min="0.01" step="0.01" value={prefs.unitSize} placeholder="e.g. 10" onChange={(e) => setPrefs({ ...prefs, unitSize: e.target.value })} />
+                <p className="ob-hint">Leave this blank if you don’t stake in units.</p>
               </div>
-              <div className="muted" style={{ gridColumn: '1 / -1', fontSize: 11.5, marginTop: -4 }}>
-                Unit size is what 1 unit is worth — leave blank if you don’t stake in units.
-              </div>
-            </div>
-            <div className="row spread" style={{ marginTop: 20 }}>
-              <button className="btn-ghost btn-sm" onClick={() => setI(i - 1)}>← Back</button>
-              <button className="btn-primary" onClick={() => setI(i + 1)}>Continue</button>
-            </div>
-          </div>
-        )}
+            </>
+          )}
 
-        {/* ---- Done: nudge the first bet ---- */}
-        {phase.type === 'done' && (
-          <div className="card onb-done">
-            <div className="onb-done-ic"><Icon name="check" size={30} /></div>
-            <h2>You’re all set{firstName ? `, ${firstName}` : ''}!</h2>
-            <p className="muted onb-lead">
-              Add your first bet to see your numbers come to life. Snap a photo of a slip or add one by hand — it only takes a moment.
-            </p>
-            {wantsTelegram && user?.isGuest && (
-              <p className="muted onb-lead" style={{ marginTop: -4 }}>
-                The Telegram bot needs a free account. Create one when you save your first bet and we’ll show you how to connect it.
-              </p>
-            )}
-            {plan.notes.length > 0 && (
-              <div className="onb-plan">
-                <strong>We’ve set Betbooks up for you</strong>
-                <ul>{plan.notes.map((n) => <li key={n}>{n}</li>)}</ul>
-                <span className="muted">You can change any of this later in the app.</span>
-              </div>
-            )}
-            {wantsTelegram && !user?.isGuest ? (
-              <>
-                <button className="btn-primary" style={{ width: '100%' }} onClick={() => complete('telegram')} disabled={saving}>
-                  {saving ? 'Setting up…' : 'Connect Telegram'}
-                </button>
-                <button className="btn-ghost" style={{ width: '100%', marginTop: 10 }} onClick={() => complete(true)} disabled={saving}>
-                  Add my first bet instead
-                </button>
-              </>
-            ) : (
-              <button className="btn-primary" style={{ width: '100%' }} onClick={() => complete(true)} disabled={saving}>
-                {saving ? 'Setting up…' : 'Add my first bet'}
+          {phase.type === 'done' && (
+            <>
+              <h1>You’re all set{firstName ? `, ${firstName}` : ''}</h1>
+              <p className="ob-sub">Add your first bet to start your record. Scan a slip or type it in.</p>
+              {(plan.notes.length > 0 || (wantsTelegram && user?.isGuest)) && (
+                <>
+                  <h2>Set up for you</h2>
+                  <ul className="ob-list ob-notes">
+                    {plan.notes.map((n) => <li key={n}>{n}</li>)}
+                    {wantsTelegram && user?.isGuest && <li>The Telegram bot needs a free account. Create one when you save your first bet and we’ll show you how to connect it.</li>}
+                  </ul>
+                  <p className="ob-hint">You can change any of this later in the app.</p>
+                </>
+              )}
+            </>
+          )}
+        </main>
+
+        <footer className="ob-foot">
+          {phase.type === 'done' ? (
+            <>
+              <button type="button" className="btn-primary" onClick={() => complete(toTelegram ? 'telegram' : true)} disabled={saving}>
+                {saving ? 'Setting up…' : toTelegram ? 'Connect Telegram' : 'Add my first bet'}
               </button>
-            )}
-            <button className="btn-ghost" style={{ width: '100%', marginTop: 10 }} onClick={() => complete(false)} disabled={saving}>
-              I’ll explore first
-            </button>
-          </div>
-        )}
+              {toTelegram && <button type="button" className="btn-ghost" onClick={() => complete(true)} disabled={saving}>Add my first bet instead</button>}
+              <button type="button" className="btn-ghost" onClick={() => complete(false)} disabled={saving}>I’ll explore first</button>
+            </>
+          ) : (
+            <button type="button" className="btn-primary" onClick={next}>{phase.type === 'welcome' ? 'Get started' : 'Continue'}</button>
+          )}
+        </footer>
       </div>
     </div>
   );

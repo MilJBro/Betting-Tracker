@@ -53,7 +53,7 @@ export function personalise(answers = {}, { pro = false } = {}) {
     dashTiles = base.includes('pending') ? base : [...base.slice(0, 3), 'pending'];
     notes.push('Your open bets are on the dashboard so you can settle them quickly.');
   }
-  if (dashTiles) notes.unshift(`Your dashboard leads with ${list(dashTiles.map((k) => TILE_LABELS[k].toLowerCase()))}.`);
+  if (dashTiles) notes.unshift(`Your dashboard leads with ${list(dashTiles.map((k) => k === 'roi' ? 'ROI' : TILE_LABELS[k].toLowerCase()))}.`);
 
   const oneSport = sports.length === 1 && sports[0] !== 'Other' ? sports[0] : '';
   if (oneSport) notes.push(`${oneSport} is filled in on every new bet, so there's one less thing to tap.`);

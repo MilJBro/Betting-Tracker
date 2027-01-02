@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import Icon from '../components/Icon.jsx';
 import CheckoutModal from '../components/CheckoutModal.jsx';
 import PlanCards from '../components/PlanCards.jsx';
 import { usePlan } from '../usePlan.js';
@@ -51,21 +50,13 @@ export default function Pricing() {
   const activePrice = billingInterval === 'annual' ? priceLabelAnnual : priceLabel;
 
   return (
-    <div className="main">
-      <div className="page-head" style={{ marginBottom: 8 }}>
+    <div className="main plans-page">
+      <div className="page-head">
         <div>
           <h1>Plans</h1>
-          <p>Start free. Upgrade when you want more.</p>
+          <p>{isPro ? 'You have everything Betbooks does.' : 'Free does the everyday tracking. Pro shows you where you win and lose.'}</p>
         </div>
       </div>
-
-      {isPro && (
-        <div className="pro-banner">
-          <span className="pb-ic"><Icon name="zap" size={18} /></span>
-          <div><strong>You’re on Pro</strong><span className="muted"> — everything’s unlocked. Thank you!</span></div>
-          <button className="btn-ghost btn-sm" onClick={() => navigate('/account')}>Manage</button>
-        </div>
-      )}
 
       <PlanCards
         priceLabel={priceLabel}
@@ -73,20 +64,19 @@ export default function Pricing() {
         annualSave={annualSave}
         interval={billingInterval}
         onInterval={setBillingInterval}
-        freeButton={<button className="btn-ghost plan-cta" disabled>{isPro ? 'Included' : 'Your current plan'}</button>}
+        current={ent ? (isPro ? 'pro' : 'free') : ''}
+        title={isPro && <div className="pl-price"><span>Your plan</span><b>Pro</b><span>Everything’s unlocked. Thank you</span></div>}
         proButton={isPro
-          ? <button className="btn-primary plan-cta" disabled>Current plan</button>
-          : <button className="btn-primary plan-cta" onClick={doUpgrade} disabled={busy || !ent}>
+          ? <button className="btn-ghost pl-cta" onClick={() => navigate('/account')}>Manage plan</button>
+          : <button className="btn-primary pl-cta" onClick={doUpgrade} disabled={busy || !ent}>
               {busy ? 'Working…' : trialDays > 0 ? `Start ${trialDays}-day free trial` : 'Upgrade to Pro'}
             </button>}
         proFine={!isPro && trialDays > 0 && activePrice
-          ? <p className="muted plan-fine">Free for {trialDays} days, then {activePrice}. Cancel anytime.</p>
+          ? `Free for ${trialDays} days, then ${activePrice.replace(' / ', ' a ')}. Cancel any time.`
           : null}
       />
 
-      <p className="muted" style={{ textAlign: 'center', fontSize: 12.5, marginTop: 18 }}>
-        No ads · Cancel anytime · Please gamble responsibly · 18+
-      </p>
+      <p className="muted pl-foot">No ads. 18+ only. Please gamble responsibly.</p>
 
       {showCheckout && <CheckoutModal publishableKey={billing?.publishableKey} interval={billingInterval} onClose={() => setShowCheckout(false)} />}
     </div>

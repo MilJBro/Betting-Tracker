@@ -50,9 +50,9 @@ export default function AuthPanel({ initialMode = 'login', mode: modeProp, onMod
   return (
     <div className="card auth-panel">
       {mode !== 'forgot' && (
-        <div className="tabs">
-          <div className={`tab ${mode === 'login' ? 'active' : ''}`} onClick={() => switchMode('login')}>Log in</div>
-          <div className={`tab ${mode === 'register' ? 'active' : ''}`} onClick={() => switchMode('register')}>Sign up</div>
+        <div className="lg-tabs">
+          <button type="button" aria-pressed={mode === 'login'} className={mode === 'login' ? 'on' : ''} onClick={() => switchMode('login')}>Log in</button>
+          <button type="button" aria-pressed={mode === 'register'} className={mode === 'register' ? 'on' : ''} onClick={() => switchMode('register')}>Sign up</button>
         </div>
       )}
 
