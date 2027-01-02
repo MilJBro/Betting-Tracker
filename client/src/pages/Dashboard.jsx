@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import StatCard from '../components/StatCard.jsx';
 import SettleControls from '../components/SettleControls.jsx';
 import SwipeDelete from '../components/SwipeDelete.jsx';
+import { briefSelection } from '../betTypes.js';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import PendingReminder from '../components/PendingReminder.jsx';
 import BetPreview from '../components/BetPreview.jsx';
@@ -503,8 +504,9 @@ export default function Dashboard() {
             {recent.map((b) => {
               const p = betProfit(b);
               const settled = SETTLED.includes(b.status);
-              const title = b.event || b.selection || b.sport || 'Bet';
-              const sub = b.event ? (b.selection || b.bet_type || b.sport) : (b.bet_type || b.sport || '');
+              const brief = briefSelection(b);
+              const title = b.event || brief || b.sport || 'Bet';
+              const sub = b.event ? (brief || b.bet_type || b.sport) : (b.bet_type || b.sport || '');
               return (
                 <SwipeDelete key={b.id} solid onDelete={() => setDelBet(b)} onSettle={b.status === 'pending' ? (st) => settle(b, st) : undefined} label="Delete bet">
                 <button type="button" className="act-row" onClick={() => setPreview(b)}>
@@ -545,7 +547,8 @@ export default function Dashboard() {
               <SwipeDelete key={b.id} solid onDelete={() => setDelBet(b)} onSettle={(st) => settle(b, st)} label="Delete bet">
               <div className="row spread" style={{ flexWrap: 'wrap', gap: 8, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 600 }}>{b.selection || b.event || b.sport || 'Bet'}</div>
+                  <div style={{ fontWeight: 600, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{b.event || briefSelection(b) || b.sport || 'Bet'}</div>
+                  {b.event && b.selection ? <div className="muted" style={{ fontSize: 12.5, display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{briefSelection(b)}</div> : null}
                   <div className="muted" style={{ fontSize: 12 }}>{formatDate(b.placed_at)} · {formatStake(b.stake, currency, staking, { at: b.placed_at })} @ {formatOdds(b.odds, settings.oddsFormat)}</div>
                 </div>
                 <SettleControls bet={b} onSettle={(status) => settle(b, status)} />

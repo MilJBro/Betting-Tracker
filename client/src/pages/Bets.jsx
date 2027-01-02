@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { isAccaType } from '../betTypes.js';
+import { isAccaType, briefSelection } from '../betTypes.js';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { api } from '../api.js';
 import { usePlan } from '../usePlan.js';
@@ -459,13 +459,13 @@ export default function Bets() {
   const renderBet = (b, { first = false, dated = false, showMonth = false } = {}) => {
     const p = profitOf(b);
     const isMulti = isAccaType(b.bet_type) || b.bet_type === 'Bet builder';
-    const title = (b.event && b.event.trim()) || (isMulti && b.selection) || b.selection || (col('sport') && b.sport) || b.bet_type || 'Bet';
+    const title = (b.event && b.event.trim()) || (isMulti && briefSelection(b)) || briefSelection(b) || (col('sport') && b.sport) || b.bet_type || 'Bet';
     const meta = [
       b._queued ? (b._sent ? 'Just added' : 'Waiting to send') : null,
       ['void', 'cashout', 'placed'].includes(b.status) ? STATUS_NAMES[b.status] : null,
       dated ? formatDate(b.placed_at) : null,
       isMulti ? b.bet_type : null,
-      col('selection') && b.selection && b.selection !== title ? b.selection : null,
+      col('selection') && b.selection && briefSelection(b) !== title ? briefSelection(b) : null,
       b.each_way ? 'Each-way' : null,
       col('bookmaker') && b.bookmaker ? b.bookmaker : null,
       col('tipster') && b.tipster ? b.tipster : null,

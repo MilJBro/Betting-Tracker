@@ -51,6 +51,10 @@ listed underneath it in "selections". This is not a single bet, and it is not se
 the row has a stake box.
 
 - selection (string): the main pick. For a multiple/bet builder, join each leg with " / ".
+  Keep every pick SHORT, a few words, in plain form: "Aston Villa over 0 cards 2nd half", "Aston Villa most
+  cards", "Saka to score", "Over 2.5 goals". Drop filler and the bookmaker's wording. The small grey line under
+  a pick on a slip (for example "Away Team 2nd Half Cards 3-Way" or "Team to Get Most Cards") is only the name of
+  the market: it is NOT another pick, so never add it as a selection, and count each pick once.
 - event (string): the match or event. Head-to-head (football, tennis, basketball, boxing,
   MMA, rugby, cricket, baseball, ice hockey...): write "Home v Away" with a lowercase "v",
   also for US-style "Away @ Home" (so "Lakers @ Celtics" becomes "Celtics v Lakers").
