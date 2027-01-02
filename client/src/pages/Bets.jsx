@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { isAccaType } from '../betTypes.js';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { api } from '../api.js';
@@ -12,7 +12,6 @@ import BetPreview from '../components/BetPreview.jsx';
 import SettleControls from '../components/SettleControls.jsx';
 import SwipeDelete from '../components/SwipeDelete.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
-import PendingReminder from '../components/PendingReminder.jsx';
 import { settlePayout } from '../settle.js';
 import { getCached, setCached, subscribeInvalidate } from '../dataCache.js';
 import { NEED_TRACKER_MSG, promptNewTracker } from '../needTracker.js';
@@ -50,14 +49,10 @@ function profitUnitsOf(b, staking) {
 }
 
 const SETTLED = ['won', 'lost', 'void', 'cashout', 'placed'];
-const STATUS_FILTERS = ['all', 'pending', 'won', 'placed', 'lost', 'void', 'cashout'];
-// How many bets to show in an opened month before a "Show more" toggle (used
-// only when the list isn't grouped by day).
-const BET_PREVIEW = 15;
-// How many day groups to show in an opened month before a "Show more" toggle.
-const DAY_PREVIEW = 8;
-const titleCase = (s) => s[0].toUpperCase() + s.slice(1);
-const statusFilterLabel = (s) => (s === 'all' ? 'All bets' : titleCase(s));
+const STATUS_FILTERS = ['all', 'pending', 'won', 'lost', 'placed', 'void', 'cashout'];
+const STATUS_NAMES = { all: 'All', pending: 'Open', won: 'Won', lost: 'Lost', placed: 'Placed', void: 'Void', cashout: 'Cashed out' };
+// How many bets to show in an opened month before a "Show more" toggle.
+const BET_PREVIEW = 20;
 const SORTS = [
   { key: 'date', label: 'Date' },
   { key: 'stake', label: 'Stake' },
@@ -97,7 +92,6 @@ export default function Bets() {
 
   // Filtering / search / sort state
   const [status, setStatus] = useState('all');
-  const [statusMenu, setStatusMenu] = useState(false);
   const [sortMenu, setSortMenu] = useState(false);
   const [search, setSearch] = useState('');
   const [sport, setSport] = useState('');
@@ -176,10 +170,10 @@ export default function Bets() {
     return out.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
   }, [bets, settings]);
 
-  const filtered = useMemo(() => {
+  // Everything that matches the search, whatever its result. The tabs count these.
+  const matching = useMemo(() => {
     const q = search.trim().toLowerCase();
-    let list = bets.filter((b) => {
-      if (status !== 'all' && b.status !== status) return false;
+    return bets.filter((b) => {
       if (sport && b.sport !== sport) return false;
       if (bookie && b.bookmaker !== bookie) return false;
       if (from && b.placed_at < from) return false;
@@ -191,6 +185,11 @@ export default function Bets() {
       }
       return true;
     });
+  }, [bets, search, sport, bookie, from, to]);
+  const counts = useMemo(() => matching.reduce((c, b) => ({ ...c, [b.status]: (c[b.status] || 0) + 1 }), { all: matching.length }), [matching]);
+
+  const filtered = useMemo(() => {
+    const list = matching.filter((b) => status === 'all' || b.status === status);
     const dir = sortDir === 'asc' ? 1 : -1;
     const val = (b) => {
       if (sortBy === 'stake') return b.stake;
@@ -204,7 +203,12 @@ export default function Bets() {
       if (va > vb) return 1 * dir;
       return 0;
     });
-  }, [bets, status, search, sport, bookie, from, to, sortBy, sortDir]);
+  }, [matching, status, sortBy, sortDir]);
+
+  // Open bets sit in their own block at the top; the months below hold the settled ones. Sorting by anything but the
+  // date gives one plain list instead.
+  const groupByDay = sortBy === 'date';
+  const openBets = useMemo(() => (groupByDay ? filtered.filter((b) => b.status === 'pending') : []), [filtered, groupByDay]);
 
   // Group the (already sorted/filtered) bets by month. Each month carries its
   // bet count and net profit; bets sit directly under it (the date shows on
@@ -214,6 +218,7 @@ export default function Bets() {
     const sumProfitU = (list) => list.reduce((s, b) => s + profitUnitsOf(b, staking), 0);
     const months = new Map();
     for (const b of filtered) {
+      if (b.status === 'pending') continue;
       const date = b.placed_at || '';
       const monthKey = /^\d{4}-\d{2}/.test(date) ? date.slice(0, 7) : '—';
       if (!months.has(monthKey)) months.set(monthKey, []);
@@ -224,27 +229,19 @@ export default function Bets() {
     }));
   }, [filtered, staking]);
 
-  // Months start collapsed; we track only what the user has opened. State resets
-  // when leaving the tab (the page unmounts), so returning always shows months
-  // folded. Busy months show a preview of bets until "Show more" is tapped.
-  const [openMonths, setOpenMonths] = useState(() => new Set());
-  const [showAllMonths, setShowAllMonths] = useState(() => new Set());
-  // Day groups start collapsed when a month is opened; track which are open.
-  const [openDays, setOpenDays] = useState(() => new Set());
+  // The latest month starts open and older ones folded; a search opens every month it finds something in. `flipped`
+  // holds what the user has changed from that, so tapping always works.
+  const [flipped, setFlipped] = useState(() => new Set());
+  const [showAll, setShowAll] = useState(() => new Set());
   const toggleIn = (setter) => (key) => setter((s) => {
     const n = new Set(s);
     n.has(key) ? n.delete(key) : n.add(key);
     return n;
   });
-  const toggleMonth = toggleIn(setOpenMonths);
-  const toggleShowAll = toggleIn(setShowAllMonths);
-  const toggleDay = toggleIn(setOpenDays);
-  // People who bet only a few times a week get their latest month (and its days) open to begin with, so everything is
-  // visible without tapping. The sets above hold what they've *flipped* from that starting state, so tapping still works.
-  const openLatest = settings?.profile?.volume === 'few';
-  const latestMonth = grouped.map((g) => g.month).filter((m) => m !== '—').sort().pop(); // newest month, whatever the sort order
-  const monthOpen = (m) => (openLatest && m === latestMonth) !== openMonths.has(m);
-  const dayOpen = (dk, m) => (openLatest && m === latestMonth) !== openDays.has(dk);
+  const toggleMonth = toggleIn(setFlipped);
+  const toggleShowAll = toggleIn(setShowAll);
+  const latestMonth = grouped.map((g) => g.month).filter((m) => m !== '—').sort().pop();
+  const monthOpen = (m) => (m === latestMonth || !!search.trim()) !== flipped.has(m);
   // Bucket a month's (date-sorted) bets into [{ day, bets, profit }] in order.
   // Each day carries its net profit so the collapsed row can show up/down.
   const bucketByDay = (list) => {
@@ -267,15 +264,12 @@ export default function Bets() {
     const [y, m] = key.split('-').map(Number);
     return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   };
-  // A short day header, e.g. "Tue 16 Sep", used to split a month's bets by day.
-  const formatDayLabel = (iso) => {
-    if (!/^\d{4}-\d{2}-\d{2}/.test(iso || '')) return 'Undated';
+  // The date column: "27" over "Sun", written once per day.
+  const dayParts = (iso) => {
+    if (!/^\d{4}-\d{2}-\d{2}/.test(iso || '')) return null;
     const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+    return { num: d, name: new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short' }), month: new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short' }) };
   };
-  // Only split by day when the list is actually in date order; sorting by
-  // stake/odds/profit would make day headers meaningless.
-  const groupByDay = sortBy === 'date';
 
   // Live totals for whatever is currently filtered.
   const summary = useMemo(() => {
@@ -472,117 +466,74 @@ export default function Bets() {
   }
   const sortArrow = (key) => (sortBy === key ? (sortDir === 'asc' ? ' ↑' : ' ↓') : '');
 
-  // Desktop table row for one bet.
-  const renderRow = (b) => {
-    const p = profitOf(b);
-    return (
-      <tr key={b.id} className={selected.has(b.id) ? 'row-selected' : ''}>
-        <td>
-          {b.status === 'pending' ? (
-            <input
-              type="checkbox"
-              checked={selected.has(b.id)}
-              onChange={() => toggleOne(b.id)}
-              aria-label={`Select bet ${b.selection || b.event || ''}`}
-            />
-          ) : null}
-        </td>
-        <td>{formatDate(b.placed_at)}</td>
-        {col('sport') && <td>{b.sport || '—'}</td>}
-        {col('selection') && (
-          <td>
-            <div style={{ fontWeight: 600 }}>{b.selection || b.event || '—'}{b._queued && <span className="muted" style={{ fontWeight: 700, fontSize: 11.5 }}> · {b._sent ? 'Just added' : 'Waiting to send'}</span>}</div>
-            {b.event && b.selection && <div className="muted" style={{ fontSize: 12 }}>{b.event}</div>}
-          </td>
-        )}
-        {col('bookmaker') && <td>{b.bookmaker || '—'}</td>}
-        {col('tipster') && <td>{b.tipster || '—'}</td>}
-        {col('stake') && <td>{formatStake(b.stake, currency, staking, { at: b.placed_at })}</td>}
-        {col('odds') && <td>{formatOdds(b.odds, oddsFormat)}</td>}
-        {col('status') && <td><span className={`badge ${b.status}`}>{b.status}</span></td>}
-        <td className={p > 0 ? 'pos' : p < 0 ? 'neg' : 'muted'}>
-          {p == null ? '—' : formatStake(p, currency, staking, { signed: true, at: b.placed_at })}
-        </td>
-        <td>
-          <div className="row" style={{ flexWrap: 'nowrap' }}>
-            {b.status === 'pending' && (
-              <SettleControls bet={b} onSettle={(s) => settle(b, s)} />
-            )}
-            <button className="btn-ghost btn-sm" onClick={() => openEdit(b)}>Edit</button>
-            <button className="btn-danger btn-sm" onClick={() => remove(b.id)}>✕</button>
-          </div>
-        </td>
-      </tr>
-    );
-  };
-
-  // Mobile bet card: a status-striped, tappable row. Info only — actions
-  // (edit / delete) live in the tap-to-open preview to keep it uncluttered.
-  const renderCard = (b) => {
+  // One bet. Phone and desktop share this row; on a wide screen the stake, odds and profit become columns.
+  // `first` writes the date beside it, `dated` puts the date in the small print instead (lists that aren't by day).
+  const renderBet = (b, { first = false, dated = false, showMonth = false } = {}) => {
     const p = profitOf(b);
     const isMulti = isAccaType(b.bet_type) || b.bet_type === 'Bet builder';
-    // Accumulators have no single event, so name them by their selections.
-    const title = (b.event && b.event.trim()) || (isMulti && b.selection) || (col('sport') && b.sport) || b.bet_type || 'Bet';
+    const title = (b.event && b.event.trim()) || (isMulti && b.selection) || b.selection || (col('sport') && b.sport) || b.bet_type || 'Bet';
     const meta = [
       b._queued ? (b._sent ? 'Just added' : 'Waiting to send') : null,
-      col('sport') && b.sport && b.sport !== title ? b.sport : null,
+      ['void', 'cashout', 'placed'].includes(b.status) ? STATUS_NAMES[b.status] : null,
+      dated ? formatDate(b.placed_at) : null,
       isMulti ? b.bet_type : null,
+      col('selection') && b.selection && b.selection !== title ? b.selection : null,
       b.each_way ? 'Each-way' : null,
       col('bookmaker') && b.bookmaker ? b.bookmaker : null,
-      formatDate(b.placed_at),
+      col('tipster') && b.tipster ? b.tipster : null,
+      col('sport') && b.sport && b.sport !== title ? b.sport : null,
     ].filter(Boolean).join(' · ');
-    const selecting = selectMode && b.status === 'pending';
+    const pending = b.status === 'pending';
+    const selecting = selectMode && pending;
     const cls = p > 0 ? 'pos' : p < 0 ? 'neg' : 'muted';
-    const profitParts = p == null ? null : amountParts(p, currency, staking, { signed: true, at: b.placed_at });
-    const sub = [
-      col('stake') && formatStake(b.stake, currency, staking, { at: b.placed_at }),
-      col('odds') && Number(b.odds) > 0 ? `@ ${formatOdds(b.odds, oddsFormat)}` : null,
-    ].filter(Boolean).join(' ');
+    const parts = p == null ? null : amountParts(p, currency, staking, { signed: true, at: b.placed_at });
+    const stake = col('stake') ? formatStake(b.stake, currency, staking, { at: b.placed_at }) : '';
+    const odds = col('odds') && Number(b.odds) > 0 ? formatOdds(b.odds, oddsFormat) : '';
+    const day = dayParts(b.placed_at);
     return (
-      <SwipeDelete key={b.id} radius={12} disabled={selectMode || !!b._queued} onDelete={() => setDelBet(b)} onSettle={b.status === 'pending' ? (st) => settle(b, st) : undefined} label="Delete bet">
-      <div className={`bet2 s-${b.status}` + (selected.has(b.id) ? ' sel' : '')}>
-        <button
-          type="button"
-          className="bet2-main"
-          onClick={() => (selecting ? toggleOne(b.id) : setPreview(b))}
-        >
-          {selecting && (
-            <span className={'bet2-check' + (selected.has(b.id) ? ' on' : '')} aria-hidden="true">
-              {selected.has(b.id) ? '✓' : ''}
+      <SwipeDelete key={b.id} solid disabled={selectMode || !!b._queued} onDelete={() => setDelBet(b)} onSettle={pending ? (st) => settle(b, st) : undefined} label="Delete bet">
+        <div className={'lb' + (first ? ' lb-first' : '') + (selected.has(b.id) ? ' sel' : '')}>
+          <button type="button" className="lb-main" disabled={selectMode && !pending} onClick={() => (selecting ? toggleOne(b.id) : setPreview(b))} aria-pressed={selecting ? selected.has(b.id) : undefined}>
+            {selecting
+              ? <span className={'lb-tick' + (selected.has(b.id) ? ' on' : '')} aria-hidden="true">{selected.has(b.id) && <Icon name="check" size={14} />}</span>
+              : !dated && <span className="lb-day">{first && day && <><b>{day.num}</b><i>{showMonth ? day.month : day.name}</i></>}</span>}
+            <span className="lb-body">
+              <span className="lb-title">{title}{Number(b.boost) > 0 && <span className="lb-boost">+{Math.round(Number(b.boost) * 100)}%</span>}</span>
+              <span className="lb-meta">{meta}</span>
             </span>
-          )}
-          <span className="bet2-body">
-            <span className="bet2-title">
-              {title}
-              {Number(b.boost) > 0 && <span className="boost-tag">+{Math.round(Number(b.boost) * 100)}%</span>}
+            <span className="lb-col lb-stake">{stake}</span>
+            <span className="lb-col lb-odds">{odds}</span>
+            <span className="lb-pl">
+              {parts ? <b className={cls}>{parts.main}</b> : <b className="lb-open">{stake}</b>}
+              {parts?.sub && <span className={cls}>{parts.sub}</span>}
+              <span className="lb-sub">{parts ? [stake, odds && `@ ${odds}`].filter(Boolean).join(' ') : odds && `@ ${odds}`}</span>
             </span>
-            <span className="bet2-meta">{meta}</span>
-          </span>
-          <span className="bet2-right">
-            {p == null ? (
-              <>
-                <span className="bet2-open">Open</span>
-                {sub && <span className="bet2-sub">{sub}</span>}
-              </>
-            ) : (
-              <>
-                <span className={`bet2-profit ${cls}`}>{profitParts.main}</span>
-                {profitParts.sub
-                  ? <span className={`bet2-punits ${cls}`}>{profitParts.sub}</span>
-                  : (sub && <span className="bet2-sub">{sub}</span>)}
-              </>
-            )}
-          </span>
-        </button>
-        {b.status === 'pending' && !selectMode && !b._queued && (
-          <div className="bet2-settle">
-            <SettleControls bet={b} onSettle={(s) => settle(b, s)} />
-          </div>
-        )}
-      </div>
+          </button>
+          {pending && !selectMode && !b._queued && <div className="lb-settle"><SettleControls bet={b} onSettle={(s) => settle(b, s)} /></div>}
+        </div>
       </SwipeDelete>
     );
   };
+  // A run of bets in date order, with each date written once and (Pro) a total under any day with more than one bet.
+  const renderDays = (list, showMonth) => bucketByDay(list).map(({ day, bets: dayBets, profit, profitU }) => (
+    <div key={day} className="lb-daygroup">
+      {dayBets.map((b, i) => renderBet(b, { first: i === 0, showMonth }))}
+      {isPro && !showMonth && dayBets.length > 1 && <div className="lb-daytotal"><span>Day total</span><b className={profitClass(profit)}>{signedProfit(profit, profitU)}</b></div>}
+    </div>
+  ));
+  const more = (key, list) => (showAll.has(key) || shown(key, list).length < list.length) && (
+    <button type="button" className="lb-more" onClick={() => toggleShowAll(key)}>{showAll.has(key) ? 'Show fewer' : `Show all ${list.length}`}</button>
+  );
+  // The preview never stops halfway through a day, so a day's total always matches the bets above it.
+  const shown = (key, list) => {
+    if (showAll.has(key) || list.length <= BET_PREVIEW) return list;
+    let n = BET_PREVIEW;
+    if (groupByDay) while (n < list.length && (list[n].placed_at || '').slice(0, 10) === (list[n - 1].placed_at || '').slice(0, 10)) n++;
+    return list.slice(0, n);
+  };
+  const openStake = amountParts(openBets.reduce((s, b) => s + b.stake, 0), currency, staking, {
+    units: openBets.reduce((s, b) => { const u = unitSizeAt(staking, b.placed_at); return s + (u > 0 ? b.stake / u : 0); }, 0),
+  }).main;
 
   // Group-header helpers (used for both month and day headers).
   const countLabel = (n) => `${n} bet${n !== 1 ? 's' : ''}`;
@@ -594,7 +545,7 @@ export default function Bets() {
   const heroStaked = amountParts(summary.staked, currency, staking, { units: summary.stakedU });
 
   return (
-    <div className="main">
+    <div className="main ledger">
       <GuestBanner />
       <div className="page-head">
         <div>
@@ -604,7 +555,7 @@ export default function Bets() {
           <button className="btn-ghost" onClick={() => setDataMenu((v) => !v)} aria-haspopup="true" aria-expanded={dataMenu} disabled={importing}>
             <Icon name="log" size={15} /> {importing ? 'Importing…' : 'Data'}
           </button>
-          <button className="btn-primary" onClick={openNew}>+ Add bet</button>
+          <button className="btn-primary lg-add" onClick={openNew}>+ Add bet</button>
           {dataMenu && (
             <>
               <div className="csv-menu-backdrop" onClick={() => setDataMenu(false)} />
@@ -630,8 +581,6 @@ export default function Bets() {
 
       <input ref={csvRef} type="file" accept=".csv,text/csv" onChange={onImportFile} style={{ display: 'none' }} />
 
-      <PendingReminder bets={bets} onReview={() => { clearFilters(); setStatus('pending'); }} reviewLabel="Show open bets" />
-
       {error && <div className="error-banner">{error} <button className="btn-ghost btn-sm" onClick={() => { setLoading(true); load(); }} style={{ marginLeft: 8 }}>Retry</button></div>}
 
       {loading ? (
@@ -647,99 +596,50 @@ export default function Bets() {
         </div>
       ) : (
       <>
-      {/* Status dropdown + search + filter toggle */}
-      <div className="stack" style={{ marginBottom: 14 }}>
-        <div className="row" style={{ gap: 8 }}>
-          <div className="data-menu status-menu">
-            <button
-              className={`btn-sm status-toggle ${status !== 'all' ? 'btn-accent' : 'btn-ghost'}`}
-              onClick={() => setStatusMenu((v) => !v)}
-              aria-haspopup="true"
-              aria-expanded={statusMenu}
-            >
-              {statusFilterLabel(status)} <span aria-hidden="true">▾</span>
-            </button>
-            {statusMenu && (
-              <>
-                <div className="data-menu-backdrop" onClick={() => setStatusMenu(false)} />
-                <div className="data-menu-pop" role="menu">
-                  {STATUS_FILTERS.map((f) => (
-                    <button
-                      key={f}
-                      role="menuitem"
-                      className={status === f ? 'on' : ''}
-                      onClick={() => { setStatus(f); setStatusMenu(false); }}
-                    >
-                      {statusFilterLabel(f)}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-
-          <div className="data-menu status-menu">
-            <button
-              className="btn-sm status-toggle btn-ghost"
-              onClick={() => setSortMenu((v) => !v)}
-              aria-haspopup="true"
-              aria-expanded={sortMenu}
-            >
-              Sort: {SORTS.find((s) => s.key === sortBy)?.label}{sortArrow(sortBy)} <span aria-hidden="true">▾</span>
-            </button>
-            {sortMenu && (
-              <>
-                <div className="data-menu-backdrop" onClick={() => setSortMenu(false)} />
-                <div className="data-menu-pop" role="menu">
-                  {SORTS.map((s) => (
-                    <button
-                      key={s.key}
-                      role="menuitem"
-                      className={sortBy === s.key ? 'on' : ''}
-                      onClick={() => toggleSort(s.key)}
-                    >
-                      {s.label}{sortArrow(s.key)}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-
-          <span style={{ flex: 1 }} />
-          {pendingInView.length > 0 && (
-            <button
-              className={`btn-sm ${selectMode ? 'btn-accent' : 'btn-ghost'}`}
-              onClick={toggleSelectMode}
-              style={{ flex: 'none' }}
-            >
-              {selectMode ? 'Done' : 'Select'}
-            </button>
-          )}
+      <div className="card lg-sum">
+        <div className="lg-net">
+          <span>Net profit{status !== 'all' ? ` · ${STATUS_NAMES[status]}` : ''}</span>
+          <b className={profitClass(summary.profit)}>{heroProfit.main}</b>
+          {heroProfit.sub && <i className={profitClass(summary.profit)}>{heroProfit.sub}</i>}
+        </div>
+        <div className="lg-stats">
+          <div><span>ROI</span><b className={profitClass(summary.roi)}>{summary.roi}%</b></div>
+          <div><span>Win rate</span><b>{summary.winRate == null ? '—' : summary.winRate + '%'}</b></div>
+          <div><span>Staked</span><b>{heroStaked.main}</b></div>
         </div>
       </div>
 
-      {/* Clean summary: net profit hero + supporting stats. */}
-      <div className="card bets-summary">
-        <div className="bs-hero">
-          <span className="bs-label">Net profit{status !== 'all' ? ` · ${statusFilterLabel(status)}` : ''}</span>
-          <span className="bs-figures">
-            <span className={`bs-profit ${summary.profit > 0 ? 'pos' : summary.profit < 0 ? 'neg' : ''}`}>
-              {heroProfit.main}
-            </span>
-            {heroProfit.sub && (
-              <span className={`bs-units ${summary.profit > 0 ? 'pos' : summary.profit < 0 ? 'neg' : 'muted'}`}>
-                {heroProfit.sub}
-              </span>
-            )}
-          </span>
+      <div className="lg-tabs" role="group" aria-label="Show">
+        {STATUS_FILTERS.filter((f) => ['all', 'pending', 'won', 'lost'].includes(f) || counts[f] || status === f).map((f) => (
+          <button key={f} type="button" className={`${status === f ? 'on' : ''}${f === 'pending' && counts[f] ? ' has-open' : ''}`} aria-pressed={status === f} onClick={() => setStatus(f)}>
+            {STATUS_NAMES[f]} <span>{counts[f] || 0}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="lg-tools">
+        <label className="lg-search">
+          <Icon name="search" size={16} />
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search bets" aria-label="Search bets" />
+        </label>
+        <div className="data-menu">
+          <button type="button" className="btn-ghost" onClick={() => setSortMenu((v) => !v)} aria-haspopup="true" aria-expanded={sortMenu} aria-label={`Sort by ${SORTS.find((s) => s.key === sortBy)?.label}`}>
+            {SORTS.find((s) => s.key === sortBy)?.label}{sortArrow(sortBy)}
+          </button>
+          {sortMenu && (
+            <>
+              <div className="data-menu-backdrop" onClick={() => setSortMenu(false)} />
+              <div className="data-menu-pop" role="menu">
+                {SORTS.map((s) => (
+                  <button key={s.key} role="menuitem" className={sortBy === s.key ? 'on' : ''} onClick={() => toggleSort(s.key)}>{s.label}{sortArrow(s.key)}</button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
-        <div className="bs-stats">
-          <div><span className="bs-k">ROI</span><span className={`bs-v ${summary.roi > 0 ? 'pos' : summary.roi < 0 ? 'neg' : ''}`}>{summary.roi}%</span></div>
-          <div><span className="bs-k">Win rate</span><span className="bs-v">{summary.winRate == null ? '—' : summary.winRate + '%'}</span></div>
-          <div><span className="bs-k">Staked</span><span className="bs-v">{heroStaked.main}</span></div>
-          <div><span className="bs-k">Bets</span><span className="bs-v">{summary.count}</span></div>
-        </div>
+        {pendingInView.length > 0 && (
+          <button type="button" className={`btn-ghost${selectMode ? ' on' : ''}`} onClick={toggleSelectMode}>{selectMode ? 'Done' : 'Select'}</button>
+        )}
       </div>
 
       {(selectMode || selectedCount > 0) && (
@@ -754,147 +654,44 @@ export default function Bets() {
         </div>
       )}
 
-      <div className="card">
-        {filtered.length === 0 ? (
-          <div className="empty">
-            <div className="em"><Icon name="search" size={40} /></div>
-            <h3>No {status === 'all' ? '' : statusFilterLabel(status).toLowerCase() + ' '}bets</h3>
-            <p>{status === 'all' ? 'Add a bet to see it here.' : 'Nothing matches this status.'}</p>
-            {status !== 'all' && <button className="btn-ghost btn-sm" onClick={() => setStatus('all')} style={{ marginTop: 8 }}>Show all bets</button>}
-          </div>
-        ) : (
-          <>
-          <div className="table-wrap bets-table">
-            <table>
-              <thead>
-                <tr>
-                  <th style={{ width: 28 }}>
-                    <input
-                      type="checkbox"
-                      checked={allSelected}
-                      onChange={toggleAll}
-                      disabled={pendingInView.length === 0}
-                      aria-label="Select all pending bets"
-                    />
-                  </th>
-                  <th style={{ cursor: 'pointer' }} onClick={() => toggleSort('date')}>Date{sortArrow('date')}</th>
-                  {col('sport') && <th>Sport</th>}
-                  {col('selection') && <th>Selection</th>}
-                  {col('bookmaker') && <th>Bookie</th>}
-                  {col('tipster') && <th>Tipster</th>}
-                  {col('stake') && <th style={{ cursor: 'pointer' }} onClick={() => toggleSort('stake')}>Stake{sortArrow('stake')}</th>}
-                  {col('odds') && <th style={{ cursor: 'pointer' }} onClick={() => toggleSort('odds')}>Odds{sortArrow('odds')}</th>}
-                  {col('status') && <th>Status</th>}
-                  <th style={{ cursor: 'pointer' }} onClick={() => toggleSort('profit')}>Profit{sortArrow('profit')}</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {grouped.map((mo) => {
-                  const moCollapsed = !monthOpen(mo.month);
-                  const showAll = showAllMonths.has(mo.month);
-                  const dayGroups = groupByDay ? bucketByDay(mo.bets) : null;
-                  const visibleDays = dayGroups ? (showAll ? dayGroups : dayGroups.slice(0, DAY_PREVIEW)) : null;
-                  const visibleFlat = showAll ? mo.bets : mo.bets.slice(0, BET_PREVIEW);
-                  const hasMore = dayGroups ? dayGroups.length > DAY_PREVIEW : mo.bets.length > BET_PREVIEW;
-                  return (
-                    <Fragment key={mo.month}>
-                      <tr className="month-group-row" onClick={() => toggleMonth(mo.month)}>
-                        <td colSpan={20}>
-                          <div className="day-head-inner">
-                            <span>{formatMonth(mo.month)} · {countLabel(mo.count)}</span>
-                            <span className={profitClass(mo.profit)}>{signedProfit(mo.profit, mo.profitU)}</span>
-                          </div>
-                        </td>
-                      </tr>
-                      {!moCollapsed && (
-                        <>
-                          {dayGroups
-                            ? visibleDays.map(({ day, bets: dayBets, profit: dayProfit, profitU: dayProfitU }) => {
-                                const dk = mo.month + '|' + day;
-                                const dopen = dayOpen(dk, mo.month);
-                                return (
-                                  <Fragment key={dk}>
-                                    <tr className="day-group-row" onClick={() => toggleDay(dk)}>
-                                      <td colSpan={20}>
-                                        <div className="day-head-inner">
-                                          <span><span className="day-chevron" aria-hidden>{dopen ? '▾' : '▸'}</span> {formatDayLabel(day)} · {countLabel(dayBets.length)}</span>
-                                          {isPro && <span className={profitClass(dayProfit)}>{signedProfit(dayProfit, dayProfitU)}</span>}
-                                        </div>
-                                      </td>
-                                    </tr>
-                                    {dopen && dayBets.map(renderRow)}
-                                  </Fragment>
-                                );
-                              })
-                            : visibleFlat.map(renderRow)}
-                          {hasMore && (
-                            <tr className="day-more-row" onClick={() => toggleShowAll(mo.month)}>
-                              <td colSpan={20}>{showAll ? 'Show less' : 'Show more'}</td>
-                            </tr>
-                          )}
-                        </>
-                      )}
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Mobile: bets grouped under collapsible months. */}
-          <div className="bets-cards">
-            {grouped.map((mo) => {
-              const moCollapsed = !monthOpen(mo.month);
-              const showAll = showAllMonths.has(mo.month);
-              const dayGroups = groupByDay ? bucketByDay(mo.bets) : null;
-              const visibleDays = dayGroups ? (showAll ? dayGroups : dayGroups.slice(0, DAY_PREVIEW)) : null;
-              const visibleFlat = showAll ? mo.bets : mo.bets.slice(0, BET_PREVIEW);
-              const hasMore = dayGroups ? dayGroups.length > DAY_PREVIEW : mo.bets.length > BET_PREVIEW;
-              return (
-                <div key={mo.month} className="month-group">
-                  <button type="button" className="month-head" onClick={() => toggleMonth(mo.month)}>
-                    <span className="day-head-l">
-                      <span className="day-chevron" aria-hidden>{moCollapsed ? '▸' : '▾'}</span>
-                      {formatMonth(mo.month)} <span className="muted" style={{ fontWeight: 600 }}>· {countLabel(mo.count)}</span>
-                    </span>
-                    <span className={profitClass(mo.profit)} style={{ fontWeight: 800 }}>{signedProfit(mo.profit, mo.profitU)}</span>
-                  </button>
-                  {!moCollapsed && (
-                    <div className="month-bets">
-                      {dayGroups
-                        ? visibleDays.map(({ day, bets: dayBets, profit: dayProfit, profitU: dayProfitU }) => {
-                            const dk = mo.month + '|' + day;
-                            const dopen = dayOpen(dk, mo.month);
-                            return (
-                              <div key={dk} className="day-group2">
-                                <button type="button" className="day-subhead" onClick={() => toggleDay(dk)}>
-                                  <span className="day-subhead-l">
-                                    <span className="day-chevron" aria-hidden>{dopen ? '▾' : '▸'}</span>
-                                    {formatDayLabel(day)}
-                                    <span className="muted" style={{ fontWeight: 600 }}> · {countLabel(dayBets.length)}</span>
-                                  </span>
-                                  {isPro && <span className={profitClass(dayProfit)} style={{ fontWeight: 700 }}>{signedProfit(dayProfit, dayProfitU)}</span>}
-                                </button>
-                                {dopen && dayBets.map(renderCard)}
-                              </div>
-                            );
-                          })
-                        : visibleFlat.map(renderCard)}
-                      {hasMore && (
-                        <button type="button" className="day-more" onClick={() => toggleShowAll(mo.month)}>
-                          {showAll ? 'Show less' : 'Show more'}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          </>
-        )}
-      </div>
+      {filtered.length === 0 ? (
+        <div className="card empty">
+          <h3>{search.trim() ? 'No bets match your search' : `No ${STATUS_NAMES[status].toLowerCase()} bets`}</h3>
+          <button className="btn-ghost btn-sm" onClick={() => { setStatus('all'); clearFilters(); }} style={{ marginTop: 8 }}>Show all bets</button>
+        </div>
+      ) : !groupByDay ? (
+        <div className="card lg-list">
+          {shown('flat', filtered).map((b) => renderBet(b, { dated: true }))}
+          {more('flat', filtered)}
+        </div>
+      ) : (
+        <>
+          {openBets.length > 0 && (
+            <div className="card lg-list">
+              <div className="lg-head"><h2>Open</h2><span className="muted">{countLabel(openBets.length)}</span><span className="lg-amt muted">{openStake} staked</span></div>
+              {renderDays(shown('open', openBets), true)}
+              {more('open', openBets)}
+            </div>
+          )}
+          {grouped.length > 0 && (
+            <div className="card lg-list">
+              {grouped.map((mo) => {
+                const isOpen = monthOpen(mo.month);
+                return (
+                  <section key={mo.month} className="lg-month">
+                    <button type="button" className="lg-head" aria-expanded={isOpen} onClick={() => toggleMonth(mo.month)}>
+                      <h2>{formatMonth(mo.month)}</h2><span className="muted">{countLabel(mo.count)}</span>
+                      <b className={`lg-amt ${profitClass(mo.profit)}`}>{signedProfit(mo.profit, mo.profitU)}</b>
+                      <Icon name="chevron" size={16} className="lg-chev" style={{ transform: isOpen ? 'rotate(180deg)' : 'none' }} />
+                    </button>
+                    {isOpen && <>{renderDays(shown(mo.month, mo.bets))}{more(mo.month, mo.bets)}</>}
+                  </section>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
       </>
       )}
 
