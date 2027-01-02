@@ -6,11 +6,13 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { applyTheme } from '../context/SettingsContext.jsx';
 import { DEFAULT_THEME } from '../themes.js';
 import ProfitChart from '../components/ProfitChart.jsx';
-import Icon from '../components/Icon.jsx';
-import { formatStake, formatOdds, formatDate } from '../format.js';
+import Logo from '../components/Logo.jsx';
+import PublicTop from '../components/PublicTop.jsx';
+import { formatStake, formatOdds, money } from '../format.js';
 
-// Anchors styled as buttons need the padding/shape a <button> gets for free.
-const LINK_BTN = { display: 'inline-block', padding: '10px 16px', borderRadius: 'var(--radius-sm)', fontWeight: 700, fontSize: 14, textDecoration: 'none' };
+const STATUS = { won: 'Won', lost: 'Lost', void: 'Void', cashout: 'Cashed out', placed: 'Placed', pending: 'Open' };
+const cls = (n) => (n > 0 ? 'pos' : n < 0 ? 'neg' : '');
+const day = (iso) => { const d = new Date(iso); return { n: d.getDate(), m: d.toLocaleDateString('en-GB', { month: 'short' }) }; };
 
 export default function Share() {
   const { publicId } = useParams();
@@ -28,7 +30,7 @@ export default function Share() {
         setProfile(d.profile);
         applyTheme(DEFAULT_THEME);
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => setError(e.status === 404 ? 'The link may be wrong, or the person has stopped sharing it.' : e.message));
   }, [publicId]);
 
   useEffect(() => {
@@ -50,10 +52,13 @@ export default function Share() {
   if (error) {
     return (
       <div className="auth-wrap">
-        <div className="card empty" style={{ maxWidth: 420 }}>
-          <div className="em"><Icon name="lock" size={38} /></div>
-          <h3>Not available</h3>
-          <p>{error}</p>
+        <div className="auth-card">
+          <div className="brand"><Logo /></div>
+          <div className="card auth-panel">
+            <h1>This record isn’t available</h1>
+            <p className="muted">{error}</p>
+            <p className="auth-alt"><a href="/">Go to Betbooks</a></p>
+          </div>
         </div>
       </div>
     );
@@ -62,123 +67,88 @@ export default function Share() {
 
   const { stats, currency, reveal } = profile;
   const staking = profile.staking;
+  // Lead with the strongest figure they chose to share; the rest sit beside it.
+  const figures = [
+    reveal.profit && { label: 'Net profit', value: formatStake(stats.netProfit, currency, staking, { signed: true, units: stats.netProfitU }), tone: cls(stats.netProfit) },
+    reveal.roi && { label: 'ROI', value: `${stats.roi}%`, tone: cls(stats.roi) },
+    reveal.winRate && { label: 'Win rate', value: `${stats.winRate}%` },
+    { label: 'Bets', value: stats.totalBets },
+    reveal.stakes && stats.totalStaked != null && { label: 'Staked', value: formatStake(stats.totalStaked, currency, staking, { units: stats.totalStakedU }) },
+  ].filter(Boolean);
+  const [lead, ...rest] = figures;
 
   return (
-    <div className="main" style={{ maxWidth: 900 }}>
+    <div className="main share-page">
+      <PublicTop label={user ? 'Back to Betbooks' : 'Track your own bets'} />
       <div className="page-head">
         <div>
           <h1>{profile.displayName}</h1>
-          <p>Betting performance · shared publicly{FEATURES.community ? ` · ${followers} follower${followers === 1 ? '' : 's'}` : ''}</p>
+          <p>Betting record{FEATURES.community ? `, ${followers} follower${followers === 1 ? '' : 's'}` : ''}</p>
         </div>
-        <div className="follow-row">
-          {follow && !follow.you && (
-            <button type="button" disabled={busy} className={follow.following ? 'btn-ghost' : 'btn-primary'} onClick={toggleFollow}>
-              {follow.following ? 'Following' : 'Follow'}
-            </button>
-          )}
-          {FEATURES.community && !user && <a href="/" className="btn-primary" style={LINK_BTN}>Sign up to follow</a>}
-          <a href="/" className="btn-ghost" style={LINK_BTN}>{user ? 'Back to Betbooks' : 'Track your own →'}</a>
-        </div>
-      </div>
-
-      <div className="stat-grid">
-        <div className="stat">
-          <div className="label">Total Bets</div>
-          <div className="value">{stats.totalBets}</div>
-        </div>
-        {reveal.winRate && (
-          <div className="stat">
-            <div className="label">Win Rate</div>
-            <div className="value">{stats.winRate}%</div>
-          </div>
-        )}
-        {reveal.roi && (
-          <div className="stat">
-            <div className="label">ROI</div>
-            <div className={`value ${stats.roi > 0 ? 'pos' : stats.roi < 0 ? 'neg' : ''}`}>{stats.roi}%</div>
-          </div>
-        )}
-        {reveal.profit && (
-          <div className="stat">
-            <div className="label">Net Profit</div>
-            <div className={`value ${stats.netProfit > 0 ? 'pos' : stats.netProfit < 0 ? 'neg' : ''}`}>
-              {formatStake(stats.netProfit, currency, staking, { signed: true, units: stats.netProfitU })}
-            </div>
-          </div>
-        )}
-        {reveal.stakes && stats.totalStaked != null && (
-          <div className="stat">
-            <div className="label">Total Staked</div>
-            <div className="value">{formatStake(stats.totalStaked, currency, staking, { units: stats.totalStakedU })}</div>
+        {FEATURES.community && (
+          <div className="follow-row">
+            {follow && !follow.you && (
+              <button type="button" disabled={busy} className={follow.following ? 'btn-ghost' : 'btn-primary'} onClick={toggleFollow}>
+                {follow.following ? 'Following' : 'Follow'}
+              </button>
+            )}
+            {!user && <a href="/">Sign up to follow</a>}
           </div>
         )}
       </div>
 
-      {reveal.profit && stats.timeline.length > 0 && (
-        <div className="card" style={{ marginBottom: 24 }}>
-          <h3 className="section-title">Profit over time</h3>
-          <ProfitChart timeline={stats.timeline} primary={DEFAULT_THEME.primary} />
-        </div>
-      )}
+      <div className="card pf-hero">
+        <div className="pf-net"><span>{lead.label}</span><b className={lead.tone}>{lead.value}</b></div>
+        {rest.length > 0 && (
+          <div className="pf-stats">
+            {rest.map((f) => <div key={f.label}><span>{f.label}</span><b className={f.tone}>{f.value}</b></div>)}
+          </div>
+        )}
+        {reveal.profit && stats.timeline.length >= 2 && (
+          <div className="pf-chart"><ProfitChart timeline={stats.timeline} formatValue={(v) => money(v, currency, { signed: true })} /></div>
+        )}
+      </div>
 
       {stats.sportBreakdown.length > 0 && (
-        <div className="card" style={{ marginBottom: 24 }}>
-          <h3 className="section-title">By sport / category</h3>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr><th>Category</th><th>Bets</th>{reveal.roi && <th>ROI</th>}{reveal.profit && <th>Profit</th>}</tr>
-              </thead>
-              <tbody>
-                {stats.sportBreakdown.map((s) => (
-                  <tr key={s.sport}>
-                    <td>{s.sport}</td>
-                    <td>{s.bets}</td>
-                    {reveal.roi && <td className={s.roi > 0 ? 'pos' : s.roi < 0 ? 'neg' : ''}>{s.roi}%</td>}
-                    {reveal.profit && (
-                      <td className={s.profit > 0 ? 'pos' : s.profit < 0 ? 'neg' : ''}>
-                        {formatStake(s.profit, currency, staking, { signed: true, units: s.profitU })}
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <section className="card pf-card">
+          <h2>By sport</h2>
+          {stats.sportBreakdown.map((s) => (
+            <div key={s.sport} className="sh-sport">
+              <span className="sp-name"><b>{s.sport}</b><span className="muted">{s.bets} bet{s.bets === 1 ? '' : 's'}</span></span>
+              <span className="sp-amt">
+                {reveal.profit && <b className={cls(s.profit)}>{formatStake(s.profit, currency, staking, { signed: true, units: s.profitU })}</b>}
+                {reveal.roi && (reveal.profit ? <span className="muted">{s.roi}% ROI</span> : <b className={cls(s.roi)}>{s.roi}% ROI</b>)}
+              </span>
+            </div>
+          ))}
+        </section>
       )}
 
       {profile.recent.length > 0 && (
-        <div className="card">
-          <h3 className="section-title">Recent bets</h3>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr><th>Date</th><th>Sport</th><th>Selection</th><th>Odds</th>{reveal.stakes && <th>Stake</th>}<th>Result</th></tr>
-              </thead>
-              <tbody>
-                {profile.recent.map((b, i) => (
-                  <tr key={i}>
-                    <td>{formatDate(b.placed_at)}</td>
-                    <td>{b.sport || '—'}</td>
-                    <td>{b.selection || '—'}</td>
-                    <td>{formatOdds(b.odds)}</td>
-                    {reveal.stakes && <td>{b.stake != null ? formatStake(b.stake, currency, staking, { units: b.stakeUnitSize > 0 ? b.stake / b.stakeUnitSize : null }) : '—'}</td>}
-                    <td><span className={`badge ${b.status}`}>{b.status}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <section className="card pf-card">
+          <h2>Latest bets</h2>
+          {profile.recent.map((b, i) => {
+            const d = day(b.placed_at);
+            const stake = reveal.stakes && b.stake != null ? formatStake(b.stake, currency, staking, { units: b.stakeUnitSize > 0 ? b.stake / b.stakeUnitSize : null }) : '';
+            return (
+              <div key={i} className="lb-main sh-bet">
+                <span className="lb-day"><b>{d.n}</b><i>{d.m}</i></span>
+                <span className="lb-body">
+                  <span className="lb-title">{b.selection || b.sport || 'Bet'}</span>
+                  <span className="lb-meta">{[b.selection && b.sport, stake && `${stake} staked`].filter(Boolean).join(' · ')}</span>
+                </span>
+                <span className="lb-pl">
+                  <b className={b.status === 'won' ? 'pos' : b.status === 'lost' ? 'neg' : 'muted'}>{STATUS[b.status] || b.status}</b>
+                  {b.odds ? <span className="muted">@ {formatOdds(b.odds)}</span> : null}
+                </span>
+              </div>
+            );
+          })}
+        </section>
       )}
 
       {/* The "Powered by Betbooks" badge is removed on Pro accounts. */}
-      {!profile.pro && (
-        <p className="muted" style={{ textAlign: 'center', fontSize: 12, marginTop: 30 }}>
-          <a href="/" style={{ color: 'inherit', textDecoration: 'none' }}>Powered by Betbooks</a>
-        </p>
-      )}
+      {!profile.pro && <p className="sh-by"><a href="/">Powered by Betbooks</a></p>}
     </div>
   );
 }

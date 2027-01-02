@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import {
@@ -11,9 +11,9 @@ import Spinner from '../components/Spinner.jsx';
 
 const RANGES = [
   { key: 'today', label: 'Today' },
-  { key: 7, label: '7d' },
-  { key: 30, label: '30d' },
-  { key: 90, label: '90d' },
+  { key: 7, label: '7 days' },
+  { key: 30, label: '30 days' },
+  { key: 90, label: '90 days' },
 ];
 
 // Friendly labels for the app's routes so the pages list reads plainly.
@@ -24,7 +24,10 @@ const PAGE_LABELS = {
   '/customise': 'Customise',
   '/pricing': 'Plans / pricing',
   '/account': 'Account',
-  '/admin': 'Insights (admin)',
+  '/admin': 'Insights',
+  '/admin/users': 'Users',
+  '/offers': 'Offers',
+  '/calculators': 'Calculators',
   '/share/:id': 'Shared record',
   '/blog': 'Guides',
   '/blog/:slug': 'Guide article',
@@ -53,25 +56,54 @@ const countryName = (code) => {
 const pctOf = (a, b) => (b > 0 ? Math.round((a / b) * 100) : 0);
 // "Today" is measured in YOUR time zone, so tell the server the offset.
 const tzQuery = () => `&tz=${new Date().getTimezoneOffset()}`;
-const rangeWord = (days) => (days === 'today' ? 'today' : `${days}d`);
+const rangeWord = (days) => (days === 'today' ? 'today' : `last ${days} days`);
 const fmtDay = (d) => {
   if (/^\d{2}$/.test(d)) return `${d}:00`; // an hour of today
   const dt = new Date(d + 'T00:00:00');
   return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 };
 
-// A tile. With `onOpen` it's a button that opens that metric's deep dive.
-function Kpi({ icon, label, value, sub, live, onOpen }) {
+// A line in a card: what it is, a note under it, and the figure on the right. With `onOpen` it opens the detail.
+function Line({ label, sub, value, bar, onOpen, title }) {
   const body = (
     <>
-      <span className="k">{live && <span className="live-dot" />}<Icon name={icon} size={13} /> {label}{onOpen && <Icon name="chevron" size={13} className="kpi-go" />}</span>
-      <span className="v">{value}</span>
-      {sub && <span className="s">{sub}</span>}
+      <span className="in-l"><b title={title}>{label}</b>{sub && <span className="muted">{sub}</span>}</span>
+      {bar != null && <span className="in-bar" aria-hidden="true"><i style={{ width: `${Math.max(2, bar)}%` }} /></span>}
+      <span className="in-v">{value}</span>
+      {onOpen && <Icon name="chevron" size={14} className="in-go" />}
     </>
   );
   return onOpen
-    ? <button type="button" className="kpi tap" onClick={onOpen}>{body}</button>
-    : <div className="kpi">{body}</div>;
+    ? <button type="button" className="in-line" onClick={onOpen}>{body}</button>
+    : <div className="in-line">{body}</div>;
+}
+
+// A headline figure in the strip at the top of a card.
+function Fig({ label, value, live, onOpen }) {
+  return (
+    <button type="button" className="in-fig" onClick={onOpen}>
+      <span>{live && <i className={value > 0 ? 'in-dot on' : 'in-dot'} />}{label}</span>
+      <b>{value}</b>
+    </button>
+  );
+}
+
+const TIP = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontSize: 12 };
+const TICK = { fill: 'var(--muted)', fontSize: 11 };
+
+// Simple bars, one per day (or hour).
+function DayBars({ data, label, unit = '', height = 150 }) {
+  return (
+    <ResponsiveContainer width="100%" height={height}>
+      <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: -14 }}>
+        <CartesianGrid stroke="var(--border)" strokeOpacity={0.55} vertical={false} />
+        <XAxis dataKey="d" tickFormatter={fmtDay} tick={TICK} minTickGap={24} axisLine={false} tickLine={false} />
+        <YAxis allowDecimals={false} tick={TICK} axisLine={false} tickLine={false} width={40} />
+        <Tooltip cursor={{ fill: 'var(--border)', opacity: 0.4 }} contentStyle={TIP} labelFormatter={fmtDay} formatter={(v) => [v + unit, label]} />
+        <Bar dataKey="v" fill="var(--primary)" radius={[2, 2, 0, 0]} />
+      </BarChart>
+    </ResponsiveContainer>
+  );
 }
 
 // The deep-dive sheet: summary figures, a daily chart, then ranked lists. The
@@ -97,54 +129,33 @@ function DetailSheet({ metric, days, onClose }) {
   return createPortal(
     <div className="modal-overlay" onMouseDown={onClose}>
       <div className="modal detail-sheet" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label={d?.title || 'Details'}>
-        <div className="row spread" style={{ marginBottom: 12 }}>
-          <h2 style={{ margin: 0, fontSize: 20 }}>{d?.title || 'Loading…'}</h2>
-          <button type="button" className="btn-ghost btn-sm" onClick={onClose} aria-label="Close">✕</button>
+        <div className="in-sheethead">
+          <h2>{d?.title || 'Loading…'}</h2>
+          <button type="button" className="in-x" onClick={onClose} aria-label="Close">✕</button>
         </div>
         {err && <div className="error-banner">{err}</div>}
         {!d && !err && <Spinner />}
         {d && (
           <>
-            <div className="ds-summary">
-              {d.summary.map((x) => (
-                <div key={x.label}><span className="k">{x.label}</span><span className="v">{x.value}</span></div>
-              ))}
+            <div className="in-sum">
+              {d.summary.map((x) => <div key={x.label}><span>{x.label}</span><b>{x.value}</b></div>)}
             </div>
             {data.length >= 2 && (
-              <div className="ds-chart">
-                <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>{d.series.label}</div>
-                <ResponsiveContainer width="100%" height={150}>
-                  <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: -18 }}>
-                    <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="d" tickFormatter={fmtDay} tick={{ fill: 'var(--muted)', fontSize: 10 }} minTickGap={22} axisLine={false} tickLine={false} />
-                    <YAxis allowDecimals={false} tick={{ fill: 'var(--muted)', fontSize: 10 }} axisLine={false} tickLine={false} width={34} />
-                    <Tooltip
-                      cursor={{ fill: 'var(--border)', opacity: 0.4 }}
-                      contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontSize: 12 }}
-                      labelFormatter={fmtDay}
-                      formatter={(v) => [v + (d.series.unit || ''), d.series.label]}
-                    />
-                    <Bar dataKey="v" fill="var(--primary)" radius={[3, 3, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+              <div className="in-sec">
+                <h3>{d.series.label}</h3>
+                <DayBars data={data} label={d.series.label} unit={d.series.unit || ''} />
               </div>
             )}
             {d.lists.map((l) => {
               const nums = l.rows.map((r) => (typeof r.value === 'number' ? r.value : null));
               const max = Math.max(1, ...nums.filter((n) => n != null));
               return (
-                <div key={l.title} className="ds-list">
-                  <div className="set-subhead" style={{ marginTop: 14 }}>{l.title}</div>
-                  {l.rows.length === 0 && <p className="muted" style={{ fontSize: 13, margin: '6px 0' }}>Nothing yet.</p>}
+                <div key={l.title} className="in-sec">
+                  <h3>{l.title}</h3>
+                  {l.rows.length === 0 && <p className="muted in-note">Nothing yet</p>}
                   {l.rows.map((r, i) => (
-                    <div key={i} className="ds-row">
-                      <div className="ds-main">
-                        <span className="p">{l.page ? pageLabel(r.label) : (/^[A-Z]{2}$/.test(r.label) ? countryName(r.label) : r.label)}</span>
-                        {r.sub && <span className="s">{r.sub}</span>}
-                      </div>
-                      {nums[i] != null && <span className="tp-bar"><i style={{ width: `${Math.max(4, (nums[i] / max) * 100)}%` }} /></span>}
-                      <span className="tp-n">{r.value}</span>
-                    </div>
+                    <Line key={i} sub={r.sub} value={r.value} bar={nums[i] != null ? (nums[i] / max) * 100 : null}
+                      label={l.page ? pageLabel(r.label) : (/^[A-Z]{2}$/.test(r.label) ? countryName(r.label) : r.label)} />
                   ))}
                 </div>
               );
@@ -190,22 +201,19 @@ const PROMPT_LABELS = {
   generic: 'Other',
 };
 
-function FunnelRow({ label, n, base, prev, strong }) {
-  const w = base > 0 ? Math.max(n > 0 ? 3 : 0, Math.round((n / base) * 100)) : 0;
+// One step: the bar is its share of everyone who started, the percentage is how many got here from the step above.
+function FunnelRow({ label, n, base, prev }) {
+  const w = base > 0 ? Math.max(n > 0 ? 2 : 0, Math.round((n / base) * 100)) : 0;
   return (
     <div className="fn-row">
-      <div className="fn-top">
-        <span className={strong ? 'fn-l strong' : 'fn-l'}>{label}</span>
-        <span className="fn-n">{n}{prev != null && prev > 0 ? <em> · {pctOf(n, prev)}%</em> : null}</span>
-      </div>
+      <div className="fn-top"><span>{label}</span><span>{prev > 0 ? <em>{pctOf(n, prev)}%</em> : null}<b>{n}</b></span></div>
       <div className="fn-bar"><i style={{ width: `${w}%` }} /></div>
     </div>
   );
 }
 
-function FunnelCard({ f, days }) {
+function FunnelCard({ f, range, days }) {
   if (!f) return null;
-  const word = rangeWord(days);
   const steps = [
     ['Started (guest or sign-up)', f.started],
     ['Made an account', f.accounts],
@@ -216,66 +224,68 @@ function FunnelCard({ f, days }) {
   const screens = STEP_ORDER.map((k) => ({ k, n: byPath[`/onboarding/${k}`] || 0 })).filter((r) => r.n > 0);
   const prompts = (f.steps || []).filter((r) => r.path.startsWith('/prompt/')).sort((a, b) => b.n - a.n);
   const top = screens[0]?.n || 0;
+  const guests = range?.guestsStarted || 0;
+  const joined = range?.guestsJoined || 0;
   return (
-    <div className="card perf-card">
-      <div className="perf-card-head static">
-        <span className="pch-title"><Icon name="trend" size={18} /> Sign-up funnel · {word}</span>
-      </div>
-      <p className="muted" style={{ fontSize: 12.5, margin: '0 2px 10px' }}>
-        People who first showed up in this period. Each step only counts people who got through the one above.
+    <section className="card pf-card">
+      <h2>From visitor to regular</h2>
+      <p className="muted in-note">
+        People who first showed up {days === 'today' ? 'today' : `in the last ${days} days`}. Each step only counts people who got through the one above.
       </p>
-      <div className="fn-lead">
-        <span><b>{f.landingVisitors}</b> visited the landing page</span>
-        <span className="fn-arrow">→</span>
-        <span><b>{f.started}</b> started{f.landingVisitors > 0 ? <em> · {pctOf(f.started, f.landingVisitors)}%</em> : null}</span>
+      <p className="fn-lead">
+        <b>{f.landingVisitors}</b> visited the landing page, <b>{f.started}</b> started{f.landingVisitors > 0 ? ` (${pctOf(f.started, f.landingVisitors)}%)` : ''}
+      </p>
+      <div className="in-two">
+        <div>
+          {f.started === 0
+            ? <p className="muted in-note">Nobody started in this period yet</p>
+            : steps.map(([label, n], i) => <FunnelRow key={label} label={label} n={n} base={f.started} prev={i === 0 ? null : steps[i - 1][1]} />)}
+        </div>
+        <div className="in-lines">
+          <Line label="Tried it as a guest" value={guests} />
+          <Line label="Guests who made an account" value={guests ? `${joined} (${pctOf(joined, guests)}%)` : 'None yet'} />
+          {f.started > 0 && (
+            <>
+              <Line label="Finished the sign-up questions" value={`${f.questions} (${pctOf(f.questions, f.started)}%)`} />
+              <Line label="Came back on another day" value={f.cameBackOf > 0 ? `${f.cameBack} of ${f.cameBackOf} (${pctOf(f.cameBack, f.cameBackOf)}%)` : 'Too early'} />
+              <Line label="Connected Telegram" value={`${f.telegram} of ${f.accounts}`} />
+              <Line label="On Pro" value={`${f.pro} of ${f.accounts}`} />
+            </>
+          )}
+        </div>
       </div>
-      {f.started === 0 ? (
-        <p className="muted" style={{ fontSize: 13, margin: '10px 2px 2px' }}>Nobody started in this period yet.</p>
-      ) : (
-        <>
-          {steps.map(([label, n], i) => (
-            <FunnelRow key={label} label={label} n={n} base={f.started} prev={i === 0 ? null : steps[i - 1][1]} strong={i === 0} />
-          ))}
-          <div className="fn-side">
-            <div className="tp-row"><span className="p" style={{ maxWidth: '70%' }}>Finished the sign-up questions</span><span className="tp-n" style={{ marginLeft: 'auto' }}>{f.questions} · {pctOf(f.questions, f.started)}%</span></div>
-            <div className="tp-row"><span className="p" style={{ maxWidth: '70%' }}>Came back on another day</span><span className="tp-n" style={{ marginLeft: 'auto' }}>{f.cameBackOf > 0 ? `${f.cameBack} of ${f.cameBackOf} · ${pctOf(f.cameBack, f.cameBackOf)}%` : 'too early'}</span></div>
-            <div className="tp-row"><span className="p" style={{ maxWidth: '70%' }}>Connected Telegram</span><span className="tp-n" style={{ marginLeft: 'auto' }}>{f.telegram} of {f.accounts}</span></div>
-            <div className="tp-row"><span className="p" style={{ maxWidth: '70%' }}>On Pro</span><span className="tp-n" style={{ marginLeft: 'auto' }}>{f.pro} of {f.accounts}</span></div>
-          </div>
-        </>
-      )}
 
-      <div className="fn-h">Where people stop in the sign-up</div>
-      {screens.length === 0 ? (
-        <p className="muted" style={{ fontSize: 12.5, margin: '2px 2px 0' }}>Nothing recorded yet. Each sign-up screen is counted from now on.</p>
-      ) : screens.map((r, i) => (
-        <FunnelRow key={r.k} label={STEP_LABELS[r.k]} n={r.n} base={top} prev={i === 0 ? null : screens[i - 1].n} />
-      ))}
-
-      {prompts.length > 0 && (
-        <>
-          <div className="fn-h">"Create an account" prompts shown to guests</div>
-          {prompts.map((r) => (
-            <div key={r.path} className="tp-row"><span className="p" style={{ maxWidth: '70%' }}>{PROMPT_LABELS[r.path.replace('/prompt/', '')] || r.path.replace('/prompt/', '')}</span><span className="tp-n" style={{ marginLeft: 'auto' }}>{r.n}</span></div>
-          ))}
-        </>
-      )}
-
-      {f.bySource?.length > 0 && (
-        <>
-          <div className="fn-h">By where they came from</div>
-          <div className="fn-tbl">
-            <span className="fn-th" /><span className="fn-th">Visits</span><span className="fn-th">Started</span><span className="fn-th">Account</span><span className="fn-th">1st bet</span>
-            {f.bySource.map((r) => (
-              <Fragment key={r.source}>
-                <span className="fn-src">{r.source}</span><span>{r.visitors}</span><span>{r.started}</span><span>{r.accounts}</span><span>{r.firstBet}</span>
-              </Fragment>
-            ))}
-          </div>
-        </>
-      )}
-      <p className="muted" style={{ fontSize: 12, margin: '10px 2px 0' }}>Your own devices are left out. Guests with no bets are cleared after 30 days, so the longer ranges can read a little low on "Started".</p>
-    </div>
+      <div className="in-two">
+        <div className="in-sec">
+          <h3>Where people stop in the sign-up</h3>
+          {screens.length === 0
+            ? <p className="muted in-note">Nothing recorded in this period</p>
+            : screens.map((r, i) => <FunnelRow key={r.k} label={STEP_LABELS[r.k]} n={r.n} base={top} prev={i === 0 ? null : screens[i - 1].n} />)}
+        </div>
+        <div>
+          {f.bySource?.length > 0 && (
+            <div className="in-sec">
+              <h3>By where they came from</h3>
+              <table className="in-tbl">
+                <thead><tr><th><span className="sr-only">Source</span></th><th>Visits</th><th>Started</th><th>Account</th><th>1st bet</th></tr></thead>
+                <tbody>
+                  {f.bySource.map((r) => (
+                    <tr key={r.source}><td>{r.source}</td><td>{r.visitors}</td><td>{r.started}</td><td>{r.accounts}</td><td>{r.firstBet}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {prompts.length > 0 && (
+            <div className="in-sec">
+              <h3>What made guests see “Create an account”</h3>
+              {prompts.map((r) => { const k = r.path.replace('/prompt/', ''); return <Line key={r.path} label={PROMPT_LABELS[k] || k} value={r.n} />; })}
+            </div>
+          )}
+        </div>
+      </div>
+      <p className="muted in-foot">Your own devices are left out. Guests with no bets are cleared after 30 days, so longer ranges can read a little low on “Started”.</p>
+    </section>
   );
 }
 
@@ -318,8 +328,8 @@ export default function AdminStats() {
 
   if (err && !data) {
     return (
-      <div className="main">
-        <h1>Insights</h1>
+      <div className="main own">
+        <div className="page-head"><h1>Insights</h1></div>
         <div className="error-banner">{err}</div>
       </div>
     );
@@ -327,202 +337,136 @@ export default function AdminStats() {
 
   const d = data || {};
   const series = d.series || [];
-  const maxPage = Math.max(1, ...(d.topPages || []).map((p) => p.views));
-  const maxCountry = Math.max(1, ...(d.topCountries || []).map((c) => c.visitors));
+  const e = d.engagement || {};
+  const users = d.totals?.users ?? 0;
+  const pro = d.totals?.pro ?? 0;
+  const sources = d.sources || [];
+  const ai = d.aiReads;
+  const max = (list, k) => Math.max(1, ...(list || []).map((x) => x[k]));
+  const maxPage = max(d.topPages, 'views');
+  const maxCountry = max(d.topCountries, 'visitors');
+  const maxSource = max(sources, 'visitors');
+  const tok = (n) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(n));
 
   return (
-    <div className="main">
-      <div className="perf-head">
+    <div className="main own">
+      <div className="page-head">
         <h1>Insights</h1>
-        <div className="seg-mini">
-          {RANGES.map((r) => (
-            <button key={r.key} type="button" className={days === r.key ? 'on' : ''} onClick={() => setDays(r.key)}>
-              {r.label}
-            </button>
-          ))}
-        </div>
-      </div>
-      <p className="muted" style={{ fontSize: 13, margin: '-4px 2px 16px' }}>
-        Live app usage · updates automatically · tap any tile for the detail · <Link to="/admin/users">Manage users</Link>
-      </p>
-
-      {/* Live + today */}
-      <div className="kpi-grid">
-        <Kpi icon="pulse" label="Online now" value={d.liveNow ?? 0} sub="active in last 3 min" live onOpen={() => setOpen('live')} />
-        <Kpi icon="account" label="Visitors today" value={d.today?.visitors ?? 0} onOpen={() => setOpen('visitors')} />
-        <Kpi icon="eye" label="Views today" value={d.today?.views ?? 0} onOpen={() => setOpen('views')} />
-        <Kpi icon="trend" label="Signups today" value={d.today?.signups ?? 0} onOpen={() => setOpen('signups')} />
+        <Link to="/admin/users" className="in-link">Manage users</Link>
       </div>
 
-      {/* Range figures */}
-      <div className="kpi-grid">
-        <Kpi icon="account" label={`Visitors · ${rangeWord(days)}`} value={d.range?.visitors ?? 0} sub={`${d.range?.signups ?? 0} new signups`} onOpen={() => setOpen('visitors')} />
-        <Kpi icon="eye" label={`Page views · ${rangeWord(days)}`} value={d.range?.views ?? 0} onOpen={() => setOpen('views')} />
-        <Kpi icon="clock" label="Avg. time on app" value={fmtDuration(d.range?.avgSessionSec)} sub="per visit" onOpen={() => setOpen('session')} />
-        <Kpi icon="coins" label="Total users" value={d.totals?.users ?? 0} sub={`${d.totals?.pro ?? 0} on Pro`} onOpen={() => setOpen('signups')} />
+      {/* Right now and today, whatever range is picked below */}
+      <section className="card in-figs">
+        <Fig label="Online now" value={d.liveNow ?? 0} live onOpen={() => setOpen('live')} />
+        <Fig label="Visitors today" value={d.today?.visitors ?? 0} onOpen={() => setOpen('visitors')} />
+        <Fig label="Views today" value={d.today?.views ?? 0} onOpen={() => setOpen('views')} />
+        <Fig label="Sign-ups today" value={d.today?.signups ?? 0} onOpen={() => setOpen('signups')} />
+      </section>
+
+      <div className="lg-tabs" role="group" aria-label="Period">
+        {RANGES.map((r) => (
+          <button key={r.key} type="button" className={days === r.key ? 'on' : ''} aria-pressed={days === r.key} onClick={() => setDays(r.key)}>{r.label}</button>
+        ))}
       </div>
 
-      {/* "Get started" (guest) funnel: how many tried the app, and how many of those then made an account */}
-      <div className="kpi-grid">
-        <Kpi icon="users" label={`Got started · ${rangeWord(days)}`} value={d.range?.guestsStarted ?? 0} sub="tried the app as a guest" />
-        <Kpi icon="check" label={`Then made an account · ${rangeWord(days)}`} value={d.range?.guestsJoined ?? 0}
-          sub={d.range?.guestsStarted ? `${Math.round(((d.range.guestsJoined || 0) / d.range.guestsStarted) * 100)}% of guests` : 'none yet'} />
-      </div>
-
-      {/* Where they came from */}
-      {(() => {
-        const list = d.sources || [];
-        const x = list.find((r) => r.source === 'X / Twitter') || { visitors: 0, signups: 0 };
-        const other = list.filter((r) => r.source !== 'X / Twitter' && r.source !== 'Direct / unknown');
-        const otherVisitors = other.reduce((n, r) => n + r.visitors, 0);
-        const direct = list.find((r) => r.source === 'Direct / unknown') || { visitors: 0 };
-        return (
-          <div className="kpi-grid">
-            <Kpi icon="globe" label={`From X / Twitter · ${rangeWord(days)}`} value={x.visitors} sub={`${x.signups} signup${x.signups === 1 ? '' : 's'}`} onOpen={() => setOpen('sources')} />
-            <Kpi icon="globe" label={`Other sites · ${rangeWord(days)}`} value={otherVisitors} sub={`${direct.visitors} direct or unknown`} onOpen={() => setOpen('sources')} />
-          </div>
-        );
-      })()}
-
-      {/* Who's using it, and are they sticking? */}
-      <div className="kpi-grid">
-        <Kpi icon="account" label="Active today" value={d.engagement?.dau ?? 0} sub="signed-in users" onOpen={() => setOpen('active')} />
-        <Kpi icon="account" label="Active · 7 days" value={d.engagement?.wau ?? 0} sub={`${d.engagement?.mau ?? 0} in 30 days`} onOpen={() => setOpen('active')} />
-        <Kpi icon="trend" label="Came back" value={`${d.engagement?.retention7 ?? 0}%`} sub={`of ${d.engagement?.retentionBase ?? 0} signed up 7+ days ago, active this week`} onOpen={() => setOpen('retention')} />
-        <Kpi icon="coins" label="Pro conversion" value={`${pctOf(d.totals?.pro, d.totals?.users)}%`} sub={`${d.totals?.pro ?? 0} of ${d.totals?.users ?? 0} users`} onOpen={() => setOpen('pro')} />
-      </div>
-      <div className="kpi-grid">
-        <Kpi icon="bets" label="Bets logged today" value={d.engagement?.betsToday ?? 0} sub={days === 'today' ? undefined : `${d.engagement?.betsRange ?? 0} in ${days}d`} onOpen={() => setOpen('bets')} />
-        <Kpi icon="bets" label="Bets logged · all time" value={d.engagement?.betsTotal ?? 0} onOpen={() => setOpen('bets')} />
-        <Kpi icon="eye" label="AI scans this month" value={d.engagement?.scansThisMonth ?? 0} onOpen={() => setOpen('scans')} />
-        <Kpi icon="globe" label="Public records shared" value={d.engagement?.shares ?? 0} onOpen={() => setOpen('shares')} />
-      </div>
-
-      {/* AI reads: every paid call to the AI (scans, Telegram tips, owner checks). The balance itself is in the Anthropic Console. */}
-      {d.aiReads && (() => {
-        const a = d.aiReads;
-        const src = [['scan', 'Scan a bet'], ['telegram', 'Telegram tips'], ['selftest', 'Tip reader checks']];
-        const tok = (n) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(n));
-        return (
-          <>
-            <div className="kpi-grid">
-              <Kpi icon="camera" label="AI reads today" value={a.today} />
-              <Kpi icon="camera" label="AI reads this month" value={a.month} sub={`${a.lastMonth} last month`} />
-            </div>
-            <div className="card perf-card">
-              <div className="perf-card-head static">
-                <span className="pch-title"><Icon name="camera" size={18} /> AI reads · last 30 days</span>
-              </div>
-              <ResponsiveContainer width="100%" height={120}>
-                <BarChart data={a.daily} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
-                  <XAxis dataKey="d" tickFormatter={fmtDay} tick={{ fill: 'var(--muted)', fontSize: 10 }} minTickGap={28} axisLine={false} tickLine={false} />
-                  <YAxis allowDecimals={false} tick={{ fill: 'var(--muted)', fontSize: 10 }} axisLine={false} tickLine={false} width={34} />
-                  <Tooltip cursor={{ fill: 'var(--border)', opacity: 0.4 }} contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontSize: 12 }} labelFormatter={fmtDay} formatter={(v) => [v, 'AI reads']} />
-                  <Bar dataKey="v" fill="var(--primary)" radius={[3, 3, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-              <div className="muted" style={{ fontSize: 12, fontWeight: 700, margin: '10px 2px 2px' }}>This month</div>
-              {src.map(([k, label]) => (
-                <div key={k} className="tp-row"><span className="p">{label}</span><span className="tp-n" style={{ marginLeft: 'auto' }}>{a.bySource?.[k] ?? 0}</span></div>
-              ))}
-              <div className="tp-row"><span className="p">Tokens used</span><span className="tp-n" style={{ marginLeft: 'auto' }}>{tok(a.tokensIn)} in · {tok(a.tokensOut)} out</span></div>
-              <p className="muted" style={{ fontSize: 12, margin: '8px 2px 0' }}>Each read is one paid AI call. A Telegram album counts one per picture. For the balance and cost, open the Anthropic Console → Billing.</p>
-            </div>
-          </>
-        );
-      })()}
-
-      <FunnelCard f={d.funnel} days={days} />
-
-      {/* Trend chart */}
-      <div className="card perf-card">
-        <div className="perf-card-head static">
-          <span className="pch-title"><Icon name="analytics" size={18} /> Visitors &amp; views</span>
+      <section className="card pf-hero">
+        <button type="button" className="pf-net in-plain" onClick={() => setOpen('visitors')}>
+          <span>Visitors, {rangeWord(days)}</span><b>{d.range?.visitors ?? 0}</b>
+        </button>
+        <div className="pf-stats">
+          <button type="button" className="in-plain" onClick={() => setOpen('views')}><span>Page views</span><b>{d.range?.views ?? 0}</b></button>
+          <button type="button" className="in-plain" onClick={() => setOpen('signups')}><span>Sign-ups</span><b>{d.range?.signups ?? 0}</b></button>
+          <button type="button" className="in-plain" onClick={() => setOpen('session')}><span>Time per visit</span><b>{fmtDuration(d.range?.avgSessionSec)}</b></button>
         </div>
         {series.length >= 2 ? (
-          <ResponsiveContainer width="100%" height={220}>
-            <AreaChart data={series} margin={{ top: 8, right: 6, bottom: 0, left: -14 }}>
-              <defs>
-                <linearGradient id="visFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.35} />
-                  <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
-                </linearGradient>
-                <linearGradient id="viewFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#64748b" stopOpacity={0.22} />
-                  <stop offset="100%" stopColor="#64748b" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="d" tickFormatter={fmtDay} tick={{ fill: 'var(--muted)', fontSize: 11 }} minTickGap={24} axisLine={false} tickLine={false} />
-              <YAxis allowDecimals={false} tick={{ fill: 'var(--muted)', fontSize: 11 }} axisLine={false} tickLine={false} width={34} />
-              <Tooltip
-                contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontSize: 12 }}
-                labelFormatter={fmtDay}
-                formatter={(v, name) => [v, name === 'views' ? 'Views' : 'Visitors']}
-              />
-              <Area type="monotone" dataKey="views" stroke="#94a3b8" strokeWidth={1.6} fill="url(#viewFill)" />
-              <Area type="monotone" dataKey="visitors" stroke="var(--primary)" strokeWidth={2.4} fill="url(#visFill)" />
-            </AreaChart>
-          </ResponsiveContainer>
-        ) : (
-          <p className="muted" style={{ fontSize: 13, padding: '8px 2px' }}>
-            Not enough data yet — visitor trends appear here as the app is used.
-          </p>
-        )}
-      </div>
-
-      {/* Live now — what people are viewing */}
-      {(d.livePages?.length > 0) && (
-        <div className="card perf-card">
-          <div className="perf-card-head static">
-            <span className="pch-title"><span className="live-dot" /> On the app right now</span>
+          <div className="in-chart">
+            <div className="in-key"><span><i />Visitors</span><span><i className="v" />Page views</span></div>
+            <ResponsiveContainer width="100%" height={220}>
+              <AreaChart data={series} margin={{ top: 8, right: 4, bottom: 0, left: -12 }}>
+                <CartesianGrid stroke="var(--border)" strokeOpacity={0.55} vertical={false} />
+                <XAxis dataKey="d" tickFormatter={fmtDay} tick={TICK} minTickGap={32} axisLine={false} tickLine={false} />
+                <YAxis allowDecimals={false} tick={TICK} axisLine={false} tickLine={false} width={46} />
+                <Tooltip contentStyle={TIP} labelFormatter={fmtDay} formatter={(v, name) => [v, name === 'views' ? 'Page views' : 'Visitors']} />
+                <Area type="monotone" dataKey="views" stroke="var(--muted)" strokeWidth={1.5} fill="none" />
+                <Area type="monotone" dataKey="visitors" stroke="var(--primary)" strokeWidth={2.25} fill="var(--primary)" fillOpacity={0.14} />
+              </AreaChart>
+            </ResponsiveContainer>
           </div>
-          {d.livePages.map((p) => (
-            <div key={p.path} className="tp-row">
-              <span className="p">{pageLabel(p.path)}</span>
-              <span className="tp-n">{p.n} {p.n === 1 ? 'person' : 'people'}</span>
-            </div>
-          ))}
-        </div>
-      )}
+        ) : <p className="muted in-note">The chart appears once there are two or more days to compare</p>}
+      </section>
 
-      {/* Most visited pages */}
-      <div className="card perf-card">
-        <div className="perf-card-head static">
-          <span className="pch-title"><Icon name="bets" size={18} /> Most visited pages</span>
-        </div>
-        {(d.topPages?.length > 0) ? d.topPages.map((p) => (
-          <div key={p.path} className="tp-row">
-            <span className="p" title={p.path}>{pageLabel(p.path)}</span>
-            <span className="tp-bar"><i style={{ width: `${Math.max(4, (p.views / maxPage) * 100)}%` }} /></span>
-            <span className="tp-n">{p.views}</span>
-          </div>
-        )) : (
-          <p className="muted" style={{ fontSize: 13, padding: '8px 2px' }}>No page views recorded yet.</p>
-        )}
-      </div>
+      <FunnelCard f={d.funnel} range={d.range} days={days} />
 
-      {/* Where visitors are from */}
-      <div className="card perf-card">
-        <div className="perf-card-head static">
-          <span className="pch-title"><Icon name="globe" size={18} /> Top countries</span>
+      <div className="in-cols">
+        <section className="card pf-card">
+          <h2>People</h2>
+          <Line label="Accounts" value={users} onOpen={() => setOpen('signups')} />
+          <Line label="On Pro" sub={`${pctOf(pro, users)}% of accounts`} value={pro} onOpen={() => setOpen('pro')} />
+          <Line label="Active today" value={e.dau ?? 0} onOpen={() => setOpen('active')} />
+          <Line label="Active in the last 7 days" sub={`${e.mau ?? 0} in the last 30`} value={e.wau ?? 0} onOpen={() => setOpen('active')} />
+          <Line label="Still using it" sub={`Of ${e.retentionBase ?? 0} who joined over a week ago, active this week`} value={`${e.retention7 ?? 0}%`} onOpen={() => setOpen('retention')} />
+        </section>
+
+        <section className="card pf-card">
+          <h2>What they do</h2>
+          <Line label="Bets logged today" value={e.betsToday ?? 0} onOpen={() => setOpen('bets')} />
+          {days !== 'today' && <Line label={`Bets logged, ${rangeWord(days)}`} value={e.betsRange ?? 0} onOpen={() => setOpen('bets')} />}
+          <Line label="Bets logged, all time" value={e.betsTotal ?? 0} onOpen={() => setOpen('bets')} />
+          <Line label="Slips scanned this month" value={e.scansThisMonth ?? 0} onOpen={() => setOpen('scans')} />
+          <Line label="Records shared publicly" value={e.shares ?? 0} onOpen={() => setOpen('shares')} />
+        </section>
+
+        <section className="card pf-card">
+          <h2>Where visitors come from</h2>
+          {sources.length > 0 ? sources.slice(0, 6).map((s) => (
+            <Line key={s.source} label={s.source} sub={`${s.signups} sign-up${s.signups === 1 ? '' : 's'}`} value={s.visitors} bar={(s.visitors / maxSource) * 100} />
+          )) : <p className="muted in-note">No visits in this period</p>}
+          {sources.length > 0 && <button type="button" className="in-more" onClick={() => setOpen('sources')}>See every source</button>}
+        </section>
+
+        <section className="card pf-card">
+          <h2>Countries</h2>
+          {d.topCountries?.length > 0 ? d.topCountries.map((c) => (
+            <Line key={c.country} label={countryName(c.country)} value={c.visitors} bar={(c.visitors / maxCountry) * 100} />
+          )) : <p className="muted in-note">No country data yet</p>}
+        </section>
+
+        <section className="card pf-card">
+          <h2>Most visited pages</h2>
+          {d.topPages?.length > 0 ? d.topPages.map((p) => (
+            <Line key={p.path} label={pageLabel(p.path)} title={p.path} value={p.views} bar={(p.views / maxPage) * 100} />
+          )) : <p className="muted in-note">No page views yet</p>}
+        </section>
+
+        <div>
+          {d.livePages?.length > 0 && (
+            <section className="card pf-card">
+              <h2>Open right now</h2>
+              {d.livePages.map((p) => <Line key={p.path} label={pageLabel(p.path)} value={`${p.n} ${p.n === 1 ? 'person' : 'people'}`} />)}
+            </section>
+          )}
+
+          {/* Every paid call to the AI: scans, Telegram tips and the owner's checks. The balance itself is in the Anthropic Console. */}
+          {ai && (
+            <section className="card pf-card">
+              <h2>AI reads</h2>
+              <p className="muted in-note">Each one is a paid AI call. A Telegram album counts one per picture.</p>
+              <DayBars data={ai.daily} label="AI reads" height={130} />
+              <Line label="Today" value={ai.today} />
+              <Line label="This month" sub={`${ai.lastMonth} last month`} value={ai.month} />
+              <Line label="Scanned slips this month" value={ai.bySource?.scan ?? 0} />
+              <Line label="Telegram tips this month" value={ai.bySource?.telegram ?? 0} />
+              <Line label="Your tip reader checks this month" value={ai.bySource?.selftest ?? 0} />
+              <Line label="Tokens this month" value={`${tok(ai.tokensIn)} in, ${tok(ai.tokensOut)} out`} />
+              <p className="muted in-foot">For the balance and cost, open the Anthropic Console, then Billing.</p>
+            </section>
+          )}
         </div>
-        {(d.topCountries?.length > 0) ? d.topCountries.map((c) => (
-          <div key={c.country} className="tp-row">
-            <span className="p">{countryName(c.country)}</span>
-            <span className="tp-bar"><i style={{ width: `${Math.max(4, (c.visitors / maxCountry) * 100)}%` }} /></span>
-            <span className="tp-n">{c.visitors}</span>
-          </div>
-        )) : (
-          <p className="muted" style={{ fontSize: 13, padding: '8px 2px' }}>No country data yet.</p>
-        )}
       </div>
 
       {open && <DetailSheet metric={open} days={days} onClose={() => setOpen(null)} />}
 
-      <p className="muted" style={{ fontSize: 12, textAlign: 'center', margin: '4px 0 8px' }}>
-        Private to you · first-party analytics · no third parties
-      </p>
+      <p className="muted in-foot">Only you can see this page. It updates every 15 seconds.</p>
     </div>
   );
 }

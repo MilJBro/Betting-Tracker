@@ -17,7 +17,7 @@ export default function ResetPassword() {
   async function submit(e) {
     e.preventDefault();
     setError('');
-    if (password !== confirm) return setError('Passwords do not match');
+    if (password !== confirm) return setError('Those two passwords don’t match');
     setBusy(true);
     try {
       await api.post('/auth/reset-password', { token, newPassword: password });
@@ -33,35 +33,30 @@ export default function ResetPassword() {
   return (
     <div className="auth-wrap">
       <div className="auth-card">
-        <div className="brand" style={{ justifyContent: 'center', fontSize: 22, marginBottom: 18 }}>
-          <Logo />
-        </div>
-        <div className="card">
-          <h2 style={{ margin: '0 0 14px', fontSize: 19 }}>Choose a new password</h2>
-          {!token && <div className="error-banner">This reset link is missing its token. Request a new one from the login screen.</div>}
-          {done ? (
-            <div className="success-banner">Password updated — taking you to log in…</div>
+        <div className="brand"><Logo /></div>
+        <div className="card auth-panel">
+          <h1>{token ? 'Choose a new password' : 'This link doesn’t work'}</h1>
+          {!token ? (
+            <p className="muted">Part of the reset link is missing. Go to log in, tap “Forgot your password?” and we’ll email you a new one.</p>
+          ) : done ? (
+            <div className="success-banner">Password updated. Taking you to log in…</div>
           ) : (
-            <>
+            <form onSubmit={submit}>
               {error && <div className="error-banner">{error}</div>}
-              <form onSubmit={submit}>
-                <div className="field">
-                  <label>New password</label>
-                  <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" autoComplete="new-password" ariaLabel="New password" required />
-                </div>
-                <div className="field">
-                  <label>Confirm password</label>
-                  <PasswordInput value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="Re-enter it" autoComplete="new-password" ariaLabel="Confirm new password" required />
-                </div>
-                <button type="submit" className="btn-primary" style={{ width: '100%' }} disabled={busy || !token}>
-                  {busy ? 'Updating…' : 'Update password'}
-                </button>
-              </form>
-            </>
+              <div className="field">
+                <label>New password</label>
+                <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" autoComplete="new-password" ariaLabel="New password" required />
+              </div>
+              <div className="field">
+                <label>Type it again</label>
+                <PasswordInput value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" ariaLabel="Confirm new password" required />
+              </div>
+              <button type="submit" className="btn-primary" style={{ width: '100%' }} disabled={busy}>
+                {busy ? 'Updating…' : 'Update password'}
+              </button>
+            </form>
           )}
-          <p style={{ textAlign: 'center', margin: '14px 0 0', fontSize: 13 }}>
-            <Link to="/">← Back to log in</Link>
-          </p>
+          <p className="auth-alt"><Link to="/">Back to log in</Link></p>
         </div>
       </div>
     </div>

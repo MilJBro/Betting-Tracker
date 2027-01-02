@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import Logo from '../components/Logo.jsx';
+import PublicTop from '../components/PublicTop.jsx';
 import { POSTS } from '../blog/posts.js';
 import { useSeo } from '../useSeo.js';
 
@@ -13,30 +13,25 @@ export default function Blog() {
   return (
     <div className="legal-wrap">
       <div className="legal">
-        <div className="row spread" style={{ marginBottom: 20 }}>
-          <Link to="/" className="brand" style={{ fontSize: 20, textDecoration: 'none', color: 'var(--text)' }}>
-            <Logo />
-          </Link>
-          <Link to="/" className="btn-ghost btn-sm">← Back</Link>
-        </div>
-        <h1 style={{ marginBottom: 4, fontSize: 26 }}>Betting guides</h1>
-        <p className="muted" style={{ marginTop: 0 }}>
-          Straight-talking guides on tracking your bets, working out your ROI, and managing a bankroll.
-        </p>
+        <PublicTop />
+        <h1>Betting guides</h1>
+        <p className="muted pub-sub">How to track your bets, work out your ROI and manage a bankroll</p>
 
         <div className="blog-list">
           {POSTS.map((p) => (
-            <Link key={p.slug} to={`/blog/${p.slug}`} className="blog-card">
+            <Link key={p.slug} to={`/blog/${p.slug}`} className="blog-row">
               <h2>{p.title}</h2>
               <p className="muted">{p.description}</p>
-              <span className="blog-meta">{p.read}</span>
+              <span className="muted">{p.read}</span>
             </Link>
           ))}
         </div>
 
-        <div className="legal-foot muted">
-          <Link to="/">Home</Link> · <Link to="/terms">Terms</Link> · <Link to="/privacy">Privacy</Link>
-        </div>
+        <nav className="legal-foot">
+          <Link to="/calculators">Calculators</Link>
+          <Link to="/terms">Terms</Link>
+          <Link to="/privacy">Privacy</Link>
+        </nav>
       </div>
     </div>
   );

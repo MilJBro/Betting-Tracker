@@ -59,10 +59,11 @@ function TipReaderCheck() {
   const canRun = info?.ai && (fixed || chosen.length > 0);
 
   return (
-    <div className="card perf-card" style={{ marginBottom: 14 }}>
-      <button type="button" className="perf-card-head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        <span className="pch-title"><Icon name="send" size={18} /> Check the Telegram tip reader</span>
-        <span className="muted" style={{ fontSize: 13 }}>{open ? 'Close' : 'Run a check'}</span>
+    <div className="set-item">
+      <button type="button" className="set-line" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <Icon name="send" size={18} />
+        <span className="set-line-txt"><strong>Check the Telegram tip reader</strong><span className="muted">Runs sample tips through the real AI</span></span>
+        <Icon name="chevron" size={16} className={open ? 'in-go open' : 'in-go down'} />
       </button>
       {open && (
         <div className="email-composer">
@@ -115,7 +116,7 @@ function TipReaderCheck() {
 
           {res && (
             <div style={{ marginTop: 12 }}>
-              <div style={{ fontWeight: 800, fontSize: 17 }} className={res.failures.length ? 'neg' : 'pos'}>{res.passed} of {res.total} read correctly</div>
+              <div style={{ fontWeight: 600, fontSize: 17 }} className={res.failures.length ? 'neg' : 'pos'}>{res.passed} of {res.total} read correctly</div>
               {res.seed && (
                 <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
                   Sample set #{res.seed}. <button type="button" className="link-btn" onClick={() => { setReuseSeed(res.seed); setConfirming(true); }}>Run these same samples again</button>
@@ -190,10 +191,11 @@ function EmailComposer() {
 
   const job = aud?.job;
   return (
-    <div className="card perf-card" style={{ marginBottom: 14 }}>
-      <button type="button" className="perf-card-head" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        <span className="pch-title"><Icon name="log" size={18} /> Email users</span>
-        <span className="muted" style={{ fontSize: 13 }}>{open ? 'Close' : 'Write an email'}</span>
+    <div className="set-item">
+      <button type="button" className="set-line" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <Icon name="log" size={18} />
+        <span className="set-line-txt"><strong>Email users</strong><span className="muted">One email to everyone who hasn’t unsubscribed</span></span>
+        <Icon name="chevron" size={16} className={open ? 'in-go open' : 'in-go down'} />
       </button>
       {open && (
         <div className="email-composer">
@@ -251,8 +253,9 @@ export default function AdminUsers() {
   const [users, setUsers] = useState(null);
   const [err, setErr] = useState('');
   const [q, setQ] = useState('');
-  const [noBets, setNoBets] = useState(false);
-  const [open, setOpen] = useState(null); // id of the row showing its delete confirm
+  const [show, setShow] = useState('all'); // all | none (no bets) | pro
+  const [open, setOpen] = useState(null); // id of the account whose details are open
+  const [asking, setAsking] = useState(false); // ...and whether it's showing the delete confirm
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [rowErr, setRowErr] = useState('');
@@ -265,8 +268,8 @@ export default function AdminUsers() {
     const needle = q.trim().toLowerCase();
     return (users || []).filter((u) =>
       (!needle || u.email.toLowerCase().includes(needle) || u.username.toLowerCase().includes(needle)) &&
-      (!noBets || u.bets === 0));
-  }, [users, q, noBets]);
+      (show === 'all' || (show === 'none' ? u.bets === 0 : u.plan === 'pro' || u.paying)));
+  }, [users, q, show]);
 
   if (user && !user.isAdmin) return <Navigate to="/" replace />;
 
@@ -278,7 +281,7 @@ export default function AdminUsers() {
     } catch (e) { toast(e.message || 'Could not update', 'error'); }
   }
 
-  const begin = (id) => { setOpen(id); setTyped(''); setRowErr(''); };
+  const view = (id) => { setOpen((o) => (o === id ? null : id)); setAsking(false); setTyped(''); setRowErr(''); };
   async function remove(u) {
     setBusy(true); setRowErr('');
     try {
@@ -291,81 +294,91 @@ export default function AdminUsers() {
     } finally { setBusy(false); }
   }
 
-  return (
-    <div className="main">
-      <div className="perf-head">
-        <h1>Users{users ? ` · ${users.length}` : ''}</h1>
-        <Link to="/admin" className="btn-ghost btn-sm">← Insights</Link>
-      </div>
-      <p className="muted" style={{ fontSize: 13, margin: '-4px 2px 14px' }}>
-        Every account on the site. Deleting one is permanent and removes its bets, settings and any subscription.
-      </p>
+  const count = (fn) => (users || []).filter(fn).length;
+  const TABS = [
+    ['all', 'All', (users || []).length],
+    ['none', 'No bets', count((u) => u.bets === 0)],
+    ['pro', 'Pro', count((u) => u.plan === 'pro' || u.paying)],
+  ];
 
-      <EmailComposer />
-      <TipReaderCheck />
+  return (
+    <div className="main own">
+      <div className="page-head">
+        <h1>Users</h1>
+        <Link to="/admin" className="in-link">Back to Insights</Link>
+      </div>
+
+      <div className="card us-tools">
+        <EmailComposer />
+        <TipReaderCheck />
+      </div>
 
       {err && <div className="error-banner">{err}</div>}
       {!users && !err && <Spinner />}
 
       {users && (
         <>
-          <div className="user-tools">
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or email" aria-label="Search users" />
-            <div className="user-filter">
-              <span>No bets only</span>
-              <label className="switch">
-                <input type="checkbox" checked={noBets} onChange={(e) => setNoBets(e.target.checked)} aria-label="Show only accounts with no bets" />
-                <span className="slider" />
-              </label>
-            </div>
+          <div className="lg-tabs" role="group" aria-label="Show">
+            {TABS.map(([k, label, n]) => (
+              <button key={k} type="button" className={show === k ? 'on' : ''} aria-pressed={show === k} onClick={() => setShow(k)}>{label} <span>{n}</span></button>
+            ))}
           </div>
+          <input type="search" className="us-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or email" aria-label="Search users" />
 
-          <div className="user-list">
+          <div className="card us-list">
             {shown.map((u) => (
-              <div className="user-row" key={u.id}>
-                <div className="user-main">
-                  <div className="user-name">
-                    {u.username}
-                    {u.you && <span className="badge won" style={{ textTransform: 'none', marginLeft: 8 }}>You</span>}
-                    {!u.you && u.owner && <span className="badge" style={{ textTransform: 'none', marginLeft: 8 }}>Owner</span>}
-                  </div>
-                  <div className="user-email">{u.email}</div>
-                  <div className="user-meta">
-                    Joined {joined(u.createdAt)} · {u.bets} bet{u.bets === 1 ? '' : 's'} · {u.paying ? 'Paying (Pro)' : u.plan === 'pro' ? 'Pro' : 'Free'}
-                    {u.source ? ` · from ${u.source}` : ''} · last seen {ago(u.lastSeen)}
-                    {u.blocked ? ' · hidden from community' : u.listed ? ` · in community (${u.followers} follower${u.followers === 1 ? '' : 's'})` : u.shared ? ' · share page on' : ''}
-                  </div>
-                  {(u.shared || u.blocked) && !u.owner && (
-                    <button type="button" className="btn-ghost btn-sm" style={{ marginTop: 8 }} onClick={() => toggleBlock(u)}>
-                      {u.blocked ? 'Allow in community' : 'Hide from community'}
-                    </button>
-                  )}
-                </div>
-                {!u.owner && !u.you && open !== u.id && (
-                  <button type="button" className="btn-ghost btn-sm user-del" onClick={() => begin(u.id)}>Delete</button>
-                )}
+              <div className="us-item" key={u.id}>
+                <button type="button" className="us-row" aria-expanded={open === u.id} onClick={() => view(u.id)}>
+                  <span className="in-l">
+                    <b>{u.username}{u.you ? <i>You</i> : u.owner ? <i>Owner</i> : null}</b>
+                    <span className="muted">{u.email}</span>
+                  </span>
+                  <span className="us-side">
+                    <b>{u.bets} bet{u.bets === 1 ? '' : 's'}</b>
+                    <span className="muted">{u.plan === 'pro' || u.paying ? 'Pro' : 'Free'}, {ago(u.lastSeen)}</span>
+                  </span>
+                </button>
                 {open === u.id && (
-                  <div className="user-confirm">
-                    <div style={{ fontSize: 13, lineHeight: 1.45 }}>
-                      This permanently deletes <strong>{u.username}</strong>, {u.bets} bet{u.bets === 1 ? '' : 's'} included.
-                      {u.paying && ' Their subscription will be cancelled.'} Type their email to confirm:
-                    </div>
-                    <input
-                      type="email" value={typed} onChange={(e) => setTyped(e.target.value)}
-                      placeholder={u.email} aria-label={`Type ${u.email} to confirm`} autoComplete="off" autoCapitalize="off" spellCheck="false"
-                    />
-                    {rowErr && <div className="error-banner" style={{ margin: 0 }}>{rowErr}</div>}
-                    <div className="row" style={{ gap: 8 }}>
-                      <button type="button" className="btn-danger btn-sm" disabled={busy || typed.trim().toLowerCase() !== u.email.toLowerCase()} onClick={() => remove(u)}>
-                        {busy ? 'Deleting…' : 'Delete forever'}
-                      </button>
-                      <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={() => setOpen(null)}>Cancel</button>
-                    </div>
+                  <div className="us-more">
+                    <dl className="pf-list">
+                      <div><dt>Joined</dt><dd>{joined(u.createdAt)}</dd></div>
+                      <div><dt>Plan</dt><dd>{u.paying ? 'Pro, paying' : u.plan === 'pro' ? 'Pro' : 'Free'}</dd></div>
+                      <div><dt>Came from</dt><dd>{u.source || 'Unknown'}</dd></div>
+                      <div><dt>Last seen</dt><dd>{ago(u.lastSeen)}</dd></div>
+                      <div><dt>Share page</dt><dd>{u.blocked ? 'Hidden from community' : u.listed ? `In community, ${u.followers} follower${u.followers === 1 ? '' : 's'}` : u.shared ? 'On' : 'Off'}</dd></div>
+                    </dl>
+                    {!asking && (
+                      <div className="us-acts">
+                        {(u.shared || u.blocked) && !u.owner && (
+                          <button type="button" className="btn-ghost" onClick={() => toggleBlock(u)}>{u.blocked ? 'Allow in community' : 'Hide from community'}</button>
+                        )}
+                        {!u.owner && !u.you && <button type="button" className="btn-ghost neg" onClick={() => setAsking(true)}>Delete account</button>}
+                      </div>
+                    )}
+                    {asking && (
+                      <div className="user-confirm">
+                        <div>
+                          This permanently deletes <strong>{u.username}</strong> with their settings and {u.bets} bet{u.bets === 1 ? '' : 's'}.
+                          {u.paying && ' Their subscription will be cancelled.'} Type their email to confirm.
+                        </div>
+                        <input
+                          type="email" value={typed} onChange={(e) => setTyped(e.target.value)}
+                          placeholder={u.email} aria-label={`Type ${u.email} to confirm`} autoComplete="off" autoCapitalize="off" spellCheck="false"
+                        />
+                        {rowErr && <div className="error-banner" style={{ margin: 0 }}>{rowErr}</div>}
+                        <div className="us-acts">
+                          <button type="button" className="btn-danger" disabled={busy || typed.trim().toLowerCase() !== u.email.toLowerCase()} onClick={() => remove(u)}>
+                            {busy ? 'Deleting…' : 'Delete forever'}
+                          </button>
+                          <button type="button" className="btn-ghost" disabled={busy} onClick={() => setAsking(false)}>Cancel</button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
             ))}
-            {shown.length === 0 && <div className="muted" style={{ padding: 14 }}>No accounts match.</div>}
+            {shown.length === 0 && <p className="muted us-none">No accounts match</p>}
           </div>
         </>
       )}
