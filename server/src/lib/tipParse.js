@@ -248,10 +248,25 @@ function lineOfBet(b, lines) {
 // bet the tipster calls a double across two teams is an accumulator, whatever the AI labelled it.
 const ACCA_WORD = /\b(?:double|treble|(?:four|five|six|seven|eight)[\s-]?fold|\d+[\s-]?fold|acca|accumulator|multiple)\b/i;
 const BUILDER_WORD = /bet\s*builder|\bBB\b|\bSGM\b|same[\s-]game|build(?:er)?\b/i;
+// A "pick" that is only the match itself ("Bournemouth v Aston Villa") means the reader took a slip's match title for the
+// selection and lost the real picks (a bet builder's selections are listed under the title).
+const norm2 = (x) => String(x || '').toLowerCase().replace(/[^\p{L}\d]+/gu, ' ').trim();
+export function selectionIsJustMatch(b) {
+  if ((b.legs || []).length >= 2) return false;
+  const sel = String(b.selection || '').trim();
+  if (!sel) return false;
+  if (b.event && norm2(sel) === norm2(b.event)) return true;
+  return /^[\p{L}][\p{L}.'’ -]{1,30}\s(?:v|vs\.?)\s[\p{L}][\p{L}.'’ -]{1,30}$/u.test(sel);
+}
+
 function fixBetType(bets, text) {
   const lines = String(text || '').split(/\r?\n/);
   return bets.map((b) => {
     let out = b;
+    // The post says "Bet Builder" and the only thing read is the match: it is a bet builder whose selections are in the picture.
+    if ((!b.bet_type || b.bet_type === 'Single') && selectionIsJustMatch(b) && bets.length === 1 && BUILDER_WORD.test(String(text || ''))) {
+      out = { ...b, bet_type: 'Bet builder', event: b.event || b.selection };
+    }
     if (b.bet_type === 'Bet builder') {
       const line = lineOfBet(b, lines) || (bets.length === 1 ? String(text || '') : '');
       const w = line.match(ACCA_WORD);
@@ -302,6 +317,8 @@ export function reconcile(rawBets, text, { textOnly = false } = {}) {
   let ambiguous = false;
 
   const out = bets.map((b) => ({ ...b }));
+  // Only the match was read, not what was backed: add it, but say a person should check it.
+  if (out.some(selectionIsJustMatch)) ambiguous = true;
   // Sanity: a stake of over 100 units or odds above 1000 is a misread, not a bet.
   for (const b of out) {
     if (b.stake_units > 100) b.stake_units = 0;
@@ -323,6 +340,10 @@ export function reconcile(rawBets, text, { textOnly = false } = {}) {
   // Prices: one clearly marked price per bet, in order. Fill a gap, or correct a different reading.
   if (prices.length === n && n > 0) {
     out.forEach((b, i) => {
+      // A tipster often quotes the boosted price ("@ 3.40 boosted") while the slip shows the base price plus the boost
+      // (2.60 with 50%): that is the same bet, and swapping in the quoted price would count the boost twice.
+      const boosted = b.odds > 1 && b.boost > 0 ? 1 + (b.odds - 1) * (1 + b.boost) : 0;
+      if (boosted && Math.abs(boosted - prices[i]) / prices[i] < 0.02) return;
       if (!(b.odds > 1) || Math.abs(b.odds - prices[i]) / prices[i] > 0.01) {
         // Only override an accumulator/builder price if the AI had none: the marked price might be a leg.
         if (!(b.odds > 1) || (b.legs || []).length < 2) b.odds = prices[i];

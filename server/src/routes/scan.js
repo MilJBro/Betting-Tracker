@@ -43,6 +43,12 @@ because it spans different matches. Example: "BET BUILDER 6.50" (Belgium v Türk
 "BET BUILDER 2.70" (Croatia v England) + a single at 2.60 (North Macedonia v Scotland) is
 ONE accumulator of three parts priced 6.50, 2.70 and 2.60 — not a bet builder.
 Only call it a bet builder when every selection belongs to the same single match.
+A bet builder slip often looks like ONE row: the match title ("Bournemouth v Aston Villa"), one combined
+price (2.60) and one stake box, with the selections listed underneath it, indented and joined by a
+vertical line (or each with an "x" to remove it), and NO price of their own. That row is the match and
+the price of ONE bet builder: the match title is the event, NEVER the selection. Put every selection
+listed underneath it in "selections". This is not a single bet, and it is not several bets, even though
+the row has a stake box.
 
 - selection (string): the main pick. For a multiple/bet builder, join each leg with " / ".
 - event (string): the match or event. Head-to-head (football, tennis, basketball, boxing,
@@ -318,7 +324,8 @@ THIS IS A TIPSTER POST. It may contain ONE bet, SEVERAL SEPARATE bets, or NO bet
   price: two is a Double, three a Treble, four or more an Accumulator. A bet builder is only for selections from ONE match.
   Never call a double across two teams a bet builder.
 - A slip with a "Stake" box beside each selection, each selection with its own price, is several SINGLE bets
-  waiting to be placed, not one bet builder, even when the slip is built from one match.
+  waiting to be placed, not one bet builder, even when the slip is built from one match. But ONE match title with ONE
+  price and ONE stake box, and selections with no price of their own listed underneath it, is ONE bet builder.
 - ONE BET: selections that share ONE combined price and ONE stake (an accumulator, double, treble, a priced
   bet builder) are a single bet, as described above.
 - SYSTEM and LAY bets are not supported. For a system/permutation bet (Trixie, Yankee, Lucky 15, Lucky 31,

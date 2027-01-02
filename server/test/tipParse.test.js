@@ -215,3 +215,18 @@ test('each bet gets the boost on its own line; one that covers every bet applies
   // what the AI found is kept when the text says nothing
   assert.equal(reconcile([sel('Haaland anytime', { boost: 0.4 })], 'Haaland anytime 2/1').bets[0].boost, 0.4);
 });
+
+test('a bet builder read as just its match title is labelled a builder and flagged to check', () => {
+  // A forwarded post: the slip picture lists three selections under "Bournemouth v Aston Villa 2.60", the caption says Bet Builder @ 3.40 boosted.
+  const text = 'Bournemouth v Aston Villa\n\nBet Builder @ 3.40 (Bet365 - Boosted)\n\nOnly place with the 50% boost!';
+  const read = bet({ selection: 'Bournemouth v Aston Villa', event: 'Bournemouth v Aston Villa', sport: 'Football', bet_type: 'Single', odds: 2.6, boost: 0.5 });
+  const r = reconcile([read], text);
+  assert.equal(r.bets[0].bet_type, 'Bet builder', 'the post says bet builder');
+  assert.equal(r.bets[0].odds, 2.6, 'the 2.60 price and 50% boost are kept, not replaced by the boosted 3.40');
+  assert.equal(r.bets[0].boost, 0.5);
+  assert.equal(r.ambiguous, true, 'only the match was read, so a person should check it');
+});
+test('a real pick is not mistaken for a bare match', () => {
+  assert.equal(reconcile([bet({ selection: 'Arsenal to win', event: 'Arsenal v Chelsea', bet_type: 'Single', odds: 2 })], 'Arsenal to win @ 2.0 1u').ambiguous, false);
+  assert.equal(reconcile([bet({ selection: 'Saka to score / Arsenal win', event: 'Arsenal v Chelsea', bet_type: 'Bet builder', odds: 3.8, legs: [{ selection: 'Saka to score', odds: 0 }, { selection: 'Arsenal win', odds: 0 }] })], 'Bet builder @ 3.8 1u').ambiguous, false);
+});
