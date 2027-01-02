@@ -25,18 +25,28 @@ export async function tg(method, payload = {}) {
   if (!res.ok || !data.ok) {
     const err = new Error(data.description || `Telegram ${method} failed (${res.status})`);
     err.status = res.status;
+    err.retryAfter = Number(data.parameters?.retry_after) || 0; // Telegram's "too many, wait N seconds"
     throw err;
   }
   return data.result;
 }
 
 // Send a message; never throws (a blocked bot or a deleted chat must not break the caller).
+// A passing hiccup (a timeout, a dropped connection, Telegram saying "wait a moment" or having a bad second) is tried
+// again, so a bet that was saved still gets its confirmation. A real refusal (blocked bot, deleted chat) is not retried.
+const RETRY_DELAYS = [600, 2000];
+const transient = (e) => e.status == null || e.status === 429 || e.status >= 500;
 export async function say(chatId, text, extra = {}) {
-  try {
-    return await tg('sendMessage', { chat_id: chatId, text, disable_web_page_preview: true, ...extra });
-  } catch (e) {
-    console.error('[telegram] send failed:', e.message);
-    return null;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await tg('sendMessage', { chat_id: chatId, text, disable_web_page_preview: true, ...extra });
+    } catch (e) {
+      if (attempt >= RETRY_DELAYS.length || !transient(e)) {
+        console.error('[telegram] send failed:', e.message);
+        return null;
+      }
+      await new Promise((r) => setTimeout(r, Math.min(5000, Math.max(RETRY_DELAYS[attempt], (e.retryAfter || 0) * 1000))));
+    }
   }
 }
 
