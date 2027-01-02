@@ -20,7 +20,7 @@ import trackerRoutes from './routes/trackers.js';
 import settingsRoutes from './routes/settings.js';
 import shareRoutes from './routes/share.js';
 import communityRoutes from './routes/community.js';
-import telegramRoutes from './routes/telegram.js';
+import telegramRoutes, { telegramIdle } from './routes/telegram.js';
 import { setupTelegram } from './lib/telegram.js';
 import { expireTips, remindSettle } from './lib/telegramBot.js';
 import pushRoutes from './routes/push.js';
@@ -159,7 +159,7 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: 'Something went wrong' });
 });
 
-app.listen(config.port, () => {
+const server = app.listen(config.port, () => {
   console.log(`Betbooks API running on http://localhost:${config.port}`);
   // Push notifications: nudge people about bets that are still open (checked every 10 minutes).
   setInterval(() => { remindOpenBets().catch((e) => console.error('[push] reminders failed:', e.message)); }, 10 * 60_000).unref();
@@ -178,3 +178,16 @@ app.listen(config.port, () => {
     setInterval(sweep, config.telegram.sweepMs).unref();
   }
 });
+
+// A new version going live stops this one. Finish the tips the bot is in the middle of reading first
+// (otherwise Telegram has already been told "got it" and the tip is silently lost), then exit.
+let stopping = false;
+async function shutDown() {
+  if (stopping) return;
+  stopping = true;
+  server.close();
+  await telegramIdle(25_000);
+  process.exit(0);
+}
+process.on('SIGTERM', shutDown);
+process.on('SIGINT', shutDown);

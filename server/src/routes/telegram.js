@@ -14,8 +14,17 @@ const router = Router();
 router.post('/webhook', (req, res) => {
   if (!telegramEnabled || req.get('x-telegram-bot-api-secret-token') !== webhookSecret) return res.sendStatus(401);
   res.sendStatus(200);
-  handleUpdate(req.body || {}).catch((e) => console.error('[telegram] update failed:', e));
+  // Remembered while it runs, so a restart (a new version going live) can wait for it instead of losing the tip.
+  const job = handleUpdate(req.body || {}).catch((e) => console.error('[telegram] update failed:', e)).finally(() => inFlight.delete(job));
+  inFlight.add(job);
 });
+
+const inFlight = new Set();
+// Resolves when every tip being read has finished, or after `ms`, whichever is first.
+export function telegramIdle(ms = 25_000) {
+  if (!inFlight.size) return Promise.resolve();
+  return Promise.race([Promise.allSettled([...inFlight]), new Promise((r) => setTimeout(r, ms).unref?.())]);
+}
 
 // ---- signed-in: connect, status, missed tips ------------------------------------------------
 router.use(requireAuth);
