@@ -91,7 +91,7 @@ function OfferSheet({ offer, bookmakers, onClose, onSaved, onDeleted }) {
 
   return createPortal(
     <div className="modal-overlay" onMouseDown={() => !busy && onClose()}>
-      <form className="modal of-sheet" onMouseDown={(e) => e.stopPropagation()} onSubmit={save} aria-label={editing ? 'Edit offer' : 'Add an offer'}>
+      <form className="modal slip of-sheet" onMouseDown={(e) => e.stopPropagation()} onSubmit={save} aria-label={editing ? 'Edit offer' : 'Add an offer'}>
         <div className="row spread" style={{ marginBottom: 14 }}>
           <h2 style={{ margin: 0, fontSize: 20 }}>{editing ? 'Edit offer' : 'Add an offer'}</h2>
           <button type="button" className="sm-close" onClick={onClose} aria-label="Close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
@@ -161,22 +161,27 @@ function OfferSheet({ offer, bookmakers, onClose, onSaved, onDeleted }) {
 }
 
 // ---------------------------------------------------------------- one row
+// The date it runs out sits in the margin, like the dates on My bets.
 function OfferRow({ o, currency, onOpen, onUsed, onBet }) {
   const ex = expiry(o);
-  const k = KINDS.find((x) => x.key === o.kind) || KINDS[2];
   const live = o.status === 'active' && !o.expired;
+  const day = live || o.expired ? o.expiresOn : (o.usedAt || '').slice(0, 10);
   const sub = [o.bookmaker, o.kind !== 'other' ? o.note : ''].filter(Boolean).join(' · ');
+  const d = day ? new Date(day + 'T12:00:00') : null;
   return (
-    <div className={'of-row' + (live ? '' : ' of-dim')} role="button" tabIndex={0} onClick={() => onOpen(o)} onKeyDown={(e) => e.key === 'Enter' && onOpen(o)}>
-      <span className="di-ic"><Icon name={k.icon} size={18} /></span>
-      <span className="of-main">
-        <span className="of-title">{titleOf(o, currency)}</span>
-        <span className="of-sub">{sub && <>{sub}<i> · </i></>}<b className={'of-ex of-' + ex.tone}>{ex.text}</b></span>
-      </span>
+    <div className={`of-row of-${live ? ex.tone : 'old'}`}>
+      <button type="button" className="of-tap" onClick={() => onOpen(o)}>
+        <span className="lb-day">{d ? <><b>{d.getDate()}</b><i>{d.toLocaleDateString('en-GB', { month: 'short' }).slice(0, 3)}</i></> : <b aria-hidden="true">–</b>}</span>
+        <span className="of-main">
+          <span className="of-title">{titleOf(o, currency)}</span>
+          {sub && <span className="of-sub">{sub}</span>}
+        </span>
+        <span className="of-ex">{ex.tone === 'muted' && live && d ? `${o.daysLeft} days left` : ex.text}</span>
+      </button>
       {live && (
-        <span className="of-acts" onClick={(e) => e.stopPropagation()}>
-          {o.kind === 'boost' && <button type="button" className="of-btn of-primary" onClick={() => onBet(o)}>Place bet</button>}
-          <button type="button" className="of-btn" onClick={() => onUsed(o)}>Used</button>
+        <span className="of-acts">
+          {o.kind === 'boost' && <button type="button" className="btn-ghost btn-sm of-place" onClick={() => onBet(o)}>Place bet</button>}
+          <button type="button" className="btn-ghost btn-sm" onClick={() => onUsed(o)}>Mark used</button>
         </span>
       )}
     </div>
@@ -258,19 +263,20 @@ export default function Offers() {
       {data && (
         <>
           {summary.activeCount > 0 && (
-            <div className="of-summary">
-              <div><span>Free bets to use</span><b>{money(summary.freeBetTotal, currency)}</b></div>
-              <div><span>Active offers</span><b>{summary.activeCount}</b></div>
-              <div className={summary.expiringSoon ? 'of-hot' : ''}><span>Running out soon</span><b>{summary.expiringSoon}</b></div>
+            <div className="card pf-hero of-sum">
+              <div className="pf-net"><span>Free bets to use</span><b>{money(summary.freeBetTotal, currency)}</b></div>
+              <div className="pf-stats">
+                <div><span>Active offers</span><b>{summary.activeCount}</b></div>
+                <div><span>Running out soon</span><b className={summary.expiringSoon ? 'of-soon' : ''}>{summary.expiringSoon}</b></div>
+              </div>
             </div>
           )}
 
           {live.length === 0 && old.length === 0 ? (
             <div className="card of-empty">
-              <span className="di-ic"><Icon name="gift" size={22} /></span>
               <h2>No offers yet</h2>
               <p>Add the free bets and boosts you’ve been given. We’ll show what’s running out first, and remind you the day before.</p>
-              <button type="button" className="btn-primary" onClick={() => setSheet('new')}>+ Add your first offer</button>
+              <button type="button" className="btn-primary" onClick={() => setSheet('new')}>+ Add an offer</button>
             </div>
           ) : (
             <>
@@ -285,7 +291,7 @@ export default function Offers() {
               {old.length > 0 && (
                 <>
                   <button type="button" className="of-old-toggle" onClick={() => setShowOld((v) => !v)} aria-expanded={showOld}>
-                    Used or expired · {old.length}
+                    Used or expired <span>{old.length}</span>
                     <Icon name="chevron" size={16} className={showOld ? 'of-open' : ''} />
                   </button>
                   {showOld && (

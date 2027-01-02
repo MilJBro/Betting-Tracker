@@ -6,14 +6,14 @@ import Icon from './Icon.jsx';
 import { sportLayout } from '../sportLayout.js';
 import { ewReturns } from '../settle.js';
 
-// The status picker: tappable boxes (Won / Pending / Lost / Cashed out, plus
-// Placed for each-way bets).
+// The result picker. Same words as My bets.
 const STATUS_BOXES = [
-  { key: 'won', letter: 'W', label: 'Won' },
-  { key: 'placed', letter: 'Pl', label: 'Placed', ewOnly: true }, // each-way: placed but didn't win
-  { key: 'pending', letter: 'P', label: 'Pending' },
-  { key: 'lost', letter: 'L', label: 'Lost' },
-  { key: 'cashout', letter: 'C', label: 'Cashed out' },
+  { key: 'pending', label: 'Open' },
+  { key: 'won', label: 'Won' },
+  { key: 'placed', label: 'Placed', ewOnly: true }, // each-way: placed but didn't win
+  { key: 'lost', label: 'Lost' },
+  { key: 'cashout', label: 'Cashed out' },
+  { key: 'void', label: 'Void', voidOnly: true }, // only offered on a bet that is already void (settling as void is done from My bets)
 ];
 // Each-way place-terms fractions (the place part pays at this fraction of odds).
 const EW_FRACTIONS = ['1/5', '1/4', '1/3', '1/2', '1/6'];
@@ -43,7 +43,7 @@ const blank = () => ({
 // Winnings-boost options offered near the Return field (e.g. bet365's 25% / 50%
 // bet builder boost). Stored as a fraction of the profit to add.
 const BOOSTS = [
-  { v: 0, label: 'None' },
+  { v: 0, label: 'No boost' },
   { v: 0.25, label: '+25%' },
   { v: 0.3, label: '+30%' },
   { v: 0.5, label: '+50%' },
@@ -99,9 +99,11 @@ const EDITABLE_FIELDS = [
 // The return the form works out for a bet: stake back plus profit (a winnings
 // boost adds to the profit part only). Each-way depends on the outcome: won =
 // Win + Place parts, placed = Place part, lost = nothing. `p` is the stake box
-// (per part when each-way) and `d` the decimal odds. null when not computable.
+// (per part when each-way) and `d` the decimal odds. null when not computable,
+// which includes a cash-out: only the person knows what they were paid.
 function autoReturn({ d, p, status, eachWay, ewFraction, boost }) {
-  if (!(d > 0 && p > 0)) return null;
+  if (!(d > 0 && p > 0) || status === 'cashout') return null;
+  if (status === 'void') return Math.round(p * (eachWay ? 2 : 1) * 100) / 100; // stake back, no more
   if (eachWay) {
     const r = ewReturns(p, d, ewFraction, boost);
     return status === 'placed' ? r.place : status === 'lost' ? 0 : r.win;
@@ -311,6 +313,15 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
     return auto == null || Math.abs(saved - auto) > Math.max(0.02, Math.abs(auto) * 0.01);
   });
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const statusOptions = STATUS_BOXES.filter((s) => form.status === s.key || (s.ewOnly ? eachWay : s.voidOnly ? initial?.status === 'void' : true));
+  // A return typed in for a win isn't what a cash-out paid, nor the other way round, so crossing between them starts again.
+  const setStatus = (s) => {
+    if ((form.status === 'cashout') !== (s === 'cashout')) {
+      setPayoutTouched(false);
+      set('payout', '');
+    }
+    set('status', s);
+  };
 
   const show = (k) => fields[k] !== false;
   // For people who follow tipsters this sits at the top of the form; otherwise it's further down.
@@ -321,6 +332,18 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
     </div>
   );
   const unitLabel = usesUnits ? ' (units)' : '';
+
+  // The line at the foot of the slip: what comes back, and the profit or loss in it.
+  const [returnOpen, setReturnOpen] = useState(false);
+  const returnBox = form.status === 'cashout' || (show('payout') && (returnOpen || payoutTouched));
+  const slipTotal = () => {
+    const out = (Number(form.stake) || 0) * (eachWay && kind === 'single' ? 2 : 1);
+    if (!(out > 0) || (form.status !== 'lost' && (form.payout === '' || form.payout == null))) return null;
+    const back = form.status === 'lost' ? 0 : Number(form.payout) || 0;
+    const fmt = (v, signed) => (usesUnits ? `${signed && v > 0 ? '+' : ''}${Math.round(v * 100) / 100}u` : money(v, currency, { signed }));
+    return { label: { pending: 'Returns if it wins', lost: 'Returns', cashout: 'Cashed out for' }[form.status] || 'Returned', back: fmt(back), profit: fmt(back - out, true), up: back - out };
+  };
+  const total = slipTotal();
 
   const accaOdds = useMemo(() => combinedOdds(legs, oddsFormat), [legs, oddsFormat]);
 
@@ -348,6 +371,7 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
   function missingBit() {
     const stakeN = Number(form.stake);
     if (!(stakeN > 0)) return 'Enter your stake.';
+    if (form.status === 'cashout' && (form.payout === '' || form.payout == null)) return 'Enter the amount you cashed out for.';
     if (kind === 'acca') {
       // A selection whose odds can't be read would quietly be left out of the price, so stop and say which one.
       const bad = legs.findIndex((l) => (l.selection || '').trim() && !(parseOdds(l.odds, oddsFormat) > 1));
@@ -497,11 +521,12 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
     setOtherSport(false);
     setTagInput('');
     setPayoutTouched(false);
+    setReturnOpen(false);
   }
 
   return createPortal(
     <div className="modal-overlay" ref={overlayRef} onMouseDown={onClose}>
-      <div className="modal" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="modal slip" onMouseDown={(e) => e.stopPropagation()}>
         <div className="row spread" style={{ marginBottom: 12, flexWrap: 'nowrap', gap: 8 }}>
           <h2 style={{ margin: 0, fontSize: 20, whiteSpace: 'nowrap' }}>{isEdit ? 'Edit bet' : 'Add a bet'}</h2>
           <div className="row slip-tools" style={{ gap: 6, flexWrap: 'nowrap' }}>
@@ -606,14 +631,19 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
         )}
 
         <form onSubmit={submit} className="betform" onFocusCapture={onFieldFocus}>
-          <div className="grid-2 betgrid">
-            <div className="field">
-              <label>Date</label>
-              <input type="date" value={form.placed_at} onChange={(e) => set('placed_at', e.target.value)} />
+          {/* Bet kind: single, a multiple (double / treble / accumulator, by how many selections) or a bet builder */}
+          <div className="field">
+            <div className="seg-group" role="group" aria-label="Bet type">
+              <button type="button" className={kind === 'single' ? 'seg on' : 'seg'} onClick={() => setKind('single')}>Single</button>
+              <button type="button" className={kind === 'acca' ? 'seg on' : 'seg'} onClick={() => setKind('acca')}>Multiple</button>
+              <button type="button" className={kind === 'builder' ? 'seg on' : 'seg'} onClick={() => setKind('builder')}>Bet builder</button>
             </div>
+          </div>
+
+          <div className="grid-2 betgrid">
             {show('sport') && (
               <div className="field">
-                <label>Sport / Category</label>
+                <label>Sport</label>
                 <select
                   value={otherSport ? '__other__' : sportOption}
                   onChange={(e) => {
@@ -639,19 +669,13 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
                 )}
               </div>
             )}
+            <div className="field">
+              <label>Date</label>
+              <input type="date" value={form.placed_at} onChange={(e) => set('placed_at', e.target.value)} />
+            </div>
           </div>
 
           {tipsterFirst && tipsterField}
-
-          {/* Bet kind: single, a multiple (double / treble / accumulator, by how many selections) or a bet builder */}
-          <div className="field">
-            <label>Bet type</label>
-            <div className="seg-group">
-              <button type="button" className={kind === 'single' ? 'seg on' : 'seg'} onClick={() => setKind('single')}>Single</button>
-              <button type="button" className={kind === 'acca' ? 'seg on' : 'seg'} onClick={() => setKind('acca')}>Multiple</button>
-              <button type="button" className={kind === 'builder' ? 'seg on' : 'seg'} onClick={() => setKind('builder')}>Bet builder</button>
-            </div>
-          </div>
 
           {/* Event — a single and a bet builder are both on one game */}
           {kind !== 'acca' && show('event') && (
@@ -670,9 +694,9 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
               <div className="field">
                 <label>{kind === 'builder' ? 'Game' : 'Event'}</label>
                 <div className="team-vs">
-                  <input value={home} onChange={(e) => setHome(e.target.value)} aria-label="Home team" autoComplete="off" />
+                  <input value={home} onChange={(e) => setHome(e.target.value)} aria-label="Home team" placeholder="Home" autoComplete="off" />
                   <span className="vs">v</span>
-                  <input value={away} onChange={(e) => setAway(e.target.value)} aria-label="Away team" autoComplete="off" />
+                  <input value={away} onChange={(e) => setAway(e.target.value)} aria-label="Away team" placeholder="Away" autoComplete="off" />
                 </div>
               </div>
             ) : (
@@ -761,7 +785,7 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
                       <button
                         type="button" className="btn-ghost btn-sm leg-x"
                         onClick={() => removeLeg(i)} disabled={legs.length <= 1} title="Remove"
-                      >✕</button>
+                      aria-label="Remove selection"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
                     </div>
                   ))}
                 </div>
@@ -812,7 +836,7 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
                     <button
                       type="button" className="btn-ghost btn-sm leg-x"
                       onClick={() => removeLeg(i)} disabled={legs.length <= 1} title="Remove"
-                    >✕</button>
+                      aria-label="Remove selection"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
                   </div>
                 ))}
               </div>
@@ -824,20 +848,6 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
               </div>
             </div>
           )}
-
-          {show('bookmaker') && (
-            <div className="field">
-              <label>Bookmaker</label>
-              <input
-                value={form.bookmaker}
-                onChange={(e) => set('bookmaker', e.target.value)}
-                aria-label="Bookmaker"
-                autoComplete="off"
-              />
-            </div>
-          )}
-
-          {!tipsterFirst && tipsterField}
 
           {show('stake') && (
               <div className="field">
@@ -903,76 +913,63 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
                 )}
               </div>
             )}
-            <div className="grid-2 betgrid">
-              {show('status') && (
-                <div className="field">
-                  <label>
-                    Status
-                    {form.status && (
-                      <span className={`status-sel st-${form.status}`}>
-                        {STATUS_BOXES.find((s) => s.key === form.status)?.label}
-                      </span>
-                    )}
-                  </label>
-                  <div className="status-boxes" role="group" aria-label="Status" style={{ gridTemplateColumns: `repeat(${STATUS_BOXES.filter((s) => !s.ewOnly || eachWay || form.status === s.key).length}, minmax(0, 38px))` }}>
-                    {STATUS_BOXES.filter((s) => !s.ewOnly || eachWay || form.status === s.key).map((s) => (
-                      <button
-                        key={s.key}
-                        type="button"
-                        className={`st-box st-${s.key} ${form.status === s.key ? 'on' : ''}`}
-                        onClick={() => set('status', s.key)}
-                        aria-pressed={form.status === s.key}
-                        aria-label={s.label}
-                        title={s.label}
-                      >
-                        {s.letter}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {show('payout') && (
-                <div className="field">
-                  <label>Return{unitLabel}</label>
-                  {usesUnits ? (
-                    <input
-                      type="number" step="0.01" min="0" value={form.payout ?? ''}
-                      onChange={(e) => { set('payout', e.target.value); setPayoutTouched(e.target.value !== ''); }}
-                      aria-label="Payout or return"
-                    />
-                  ) : (
-                    <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-                      <span className="muted" style={{ fontWeight: 700 }}>{currencySymbol(currency)}</span>
-                      <input
-                        type="number" step="0.01" min="0" value={form.payout ?? ''}
-                        onChange={(e) => { set('payout', e.target.value); setPayoutTouched(e.target.value !== ''); }}
-                        aria-label="Payout or return"
-                        style={{ flex: 1 }}
-                      />
-                    </div>
-                  )}
-                  {payoutHint() && (
-                    <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>{payoutHint()}</div>
-                  )}
-                </div>
-              )}
-            </div>
+          <div className="grid-2 betgrid">
+            {show('bookmaker') && (
+              <div className="field">
+                <label>Bookmaker</label>
+                <input
+                  value={form.bookmaker}
+                  onChange={(e) => set('bookmaker', e.target.value)}
+                  aria-label="Bookmaker"
+                  autoComplete="off"
+                />
+              </div>
+            )}
+            {show('payout') && (
+              <div className="field">
+                <label>Winnings boost</label>
+                <select value={Number(form.boost) || 0} onChange={(e) => { set('boost', Number(e.target.value)); if (form.status !== 'cashout') setPayoutTouched(false); }} aria-label="Winnings boost">
+                  {boostOptions(form.boost).map((b) => <option key={b.v} value={b.v}>{b.label}</option>)}
+                </select>
+              </div>
+            )}
+          </div>
 
-          {show('payout') && (
+          {!tipsterFirst && tipsterField}
+
+          {show('status') && (
             <div className="field">
-              <label>Winnings boost</label>
-              <div className="seg-group">
-                {boostOptions(form.boost).map((b) => (
-                  <button
-                    key={b.v}
-                    type="button"
-                    className={(Number(form.boost) || 0) === b.v ? 'seg on' : 'seg'}
-                    onClick={() => { set('boost', b.v); setPayoutTouched(false); }}
-                  >
-                    {b.label}
-                  </button>
+              <label>Result</label>
+              <div className="seg-group slip-status" role="group" aria-label="Result">
+                {statusOptions.map((s) => (
+                  <button key={s.key} type="button" className={`seg st-${s.key}${form.status === s.key ? ' on' : ''}`} aria-pressed={form.status === s.key} onClick={() => setStatus(s.key)}>{s.label}</button>
                 ))}
               </div>
+            </div>
+          )}
+          {returnBox && (
+            <div className="field">
+              <label>{form.status === 'cashout' ? 'Cashed out for' : 'Return'}{unitLabel}</label>
+              {usesUnits ? (
+                <input
+                  type="number" step="0.01" min="0" value={form.payout ?? ''}
+                  onChange={(e) => { set('payout', e.target.value); setPayoutTouched(e.target.value !== ''); }}
+                  aria-label="Payout or return"
+                />
+              ) : (
+                <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+                  <span className="muted" style={{ fontWeight: 700 }}>{currencySymbol(currency)}</span>
+                  <input
+                    type="number" step="0.01" min="0" value={form.payout ?? ''}
+                    onChange={(e) => { set('payout', e.target.value); setPayoutTouched(e.target.value !== ''); }}
+                    aria-label="Payout or return"
+                    style={{ flex: 1 }}
+                  />
+                </div>
+              )}
+              {payoutHint() && (
+                <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>{payoutHint()}</div>
+              )}
             </div>
           )}
 
@@ -999,16 +996,23 @@ export default function BetForm({ initial, isEdit, onScan, scanQuota, fields, st
           )}
 
           {formError && <div className="error-banner" role="alert" style={{ marginTop: 8 }}>{formError}</div>}
-          <div className="row spread" style={{ marginTop: 8 }}>
-            {!isEdit ? (
-              <button type="button" className="btn-ghost" onClick={clearForm}>Clear</button>
-            ) : <span />}
-            <div className="row" style={{ gap: 8 }}>
-              <button type="button" className="btn-ghost" onClick={onClose}>Cancel</button>
-              <button type="submit" className="btn-primary" disabled={saving}>
-                {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Add bet'}
-              </button>
+          <div className="slip-foot">
+            <div className="slip-total" aria-live="polite">
+              {total ? (
+                <>
+                  <span>{total.label}</span>
+                  <b>{total.back}</b>
+                  <span>
+                    <i className={total.up > 0 ? 'pos' : total.up < 0 ? 'neg' : ''}>{total.profit}</i>
+                    {show('payout') && !returnBox && form.status !== 'lost' && <button type="button" onClick={() => setReturnOpen(true)}>Change</button>}
+                  </span>
+                </>
+              ) : <span>{form.status === 'cashout' ? 'Enter what you cashed out for' : 'Add a stake and odds to see the return'}</span>}
             </div>
+            {!isEdit && <button type="button" className="slip-clear" onClick={clearForm}>Clear</button>}
+            <button type="submit" className="btn-primary" disabled={saving}>
+              {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Add bet'}
+            </button>
           </div>
         </form>
       </div>

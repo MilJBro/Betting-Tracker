@@ -108,10 +108,10 @@ function EachWay() {
       <PctIn label="Winnings boost (optional)" value={boost} onChange={setBoost} />
       {r ? (
         <Rows rows={[
-          ['Total stake', gbp(r.outlay)],
-          ['If it wins: return', gbp(r.win), '', true], ['Profit', gbp(r.winProfit), tone(r.winProfit)],
-          ['If it only places: return', gbp(r.place)], ['Profit', gbp(r.placeProfit), tone(r.placeProfit)],
+          ['Return if it wins', gbp(r.win), '', true], ['Profit if it wins', gbp(r.winProfit), tone(r.winProfit)],
+          ['Return if it only places', gbp(r.place)], ['Profit if it only places', gbp(r.placeProfit), tone(r.placeProfit)],
           ['If it loses', gbp(r.loseProfit), 'neg'],
+          ['Total stake', gbp(r.outlay)],
         ]} />
       ) : <Empty />}
     </>
@@ -276,9 +276,9 @@ export function CalculatorsIndex() {
       <div className="card calc-list">
         {CALCULATORS.map((c) => (
           <Link key={c.slug} to={`/calculators/${c.slug}`} className="calc-item">
-            <span className="di-ic"><Icon name={c.icon} size={18} /></span>
+            <Icon name={c.icon} size={18} className="calc-ic" />
             <span className="di-main"><span className="di-name">{c.name}</span><span className="di-sub">{c.blurb}</span></span>
-            <Icon name="chevron" size={16} className="sm-chev" />
+            <Icon name="chevron" size={16} className="calc-go" />
           </Link>
         ))}
       </div>
@@ -299,10 +299,11 @@ export function CalculatorPage() {
       <Link to="/calculators" className="calc-back"><Icon name="chevron" size={16} className="calc-back-ic" /> Calculators</Link>
       <div className="page-head calc-head"><h1>{calc.name}</h1></div>
       <div className="card calc-card"><Comp key={calc.slug} /></div>
-      <h2 className="calc-h2">How it works</h2>
-      {calc.how.map((t, i) => <p key={i} className="calc-p">{t}</p>)}
+      <section className="calc-how">
+        <h2 className="calc-h2">How it works</h2>
+        {calc.how.map((t, i) => <p key={i} className="calc-p">{t}</p>)}
+      </section>
       <Promo />
-      {user && <Link to="/calculators" className="btn-ghost calc-backbtn"><Icon name="chevron" size={16} className="calc-back-ic" /> Back to calculators</Link>}
       {!user && (
         <>
           <h2 className="calc-h2">More calculators</h2>
