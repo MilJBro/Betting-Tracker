@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip,
+  ResponsiveContainer, AreaChart, Area, CartesianGrid, ReferenceLine, XAxis, YAxis, Tooltip,
 } from 'recharts';
 import { api } from '../api.js';
 import { useSettings } from '../context/SettingsContext.jsx';
@@ -37,21 +37,30 @@ function rangeToFilters(key) {
   return f;
 }
 
-function Bars({ rows, currency, staking }) {
-  const max = Math.max(1, ...rows.map((r) => Math.abs(r.profit)));
+// One line per sport, bookmaker and so on. Every bar starts from the same £0 line: losses run left, wins run right.
+function SplitRows({ rows, currency, staking }) {
+  const hi = Math.max(0, ...rows.map((r) => r.profit));
+  const lo = Math.min(0, ...rows.map((r) => r.profit));
+  const span = hi - lo || 1;
+  const zero = (-lo / span) * 100;
   return (
-    <div className="stack" style={{ gap: 12 }}>
-      {rows.map((r) => (
-        <div key={r.label}>
-          <div className="row spread" style={{ fontSize: 13.5 }}>
-            <span style={{ fontWeight: 600 }}>{r.label} <span className="muted" style={{ fontWeight: 500 }}>· {r.bets} · {r.winRate}% WR</span></span>
-            <span className={r.profit > 0 ? 'pos' : r.profit < 0 ? 'neg' : 'muted'} style={{ fontWeight: 700 }}>
-              {formatStake(r.profit, currency, staking, { signed: true, units: r.profitU })} <span className="muted" style={{ fontWeight: 500 }}>({r.roi}%)</span>
+    <div className="sp-rows">
+      {rows.map((r) => {
+        const w = (Math.abs(r.profit) / span) * 100;
+        return (
+          <div key={r.label} className="sp-row">
+            <span className="sp-name"><b>{r.label}</b><span className="muted">{r.bets} bet{r.bets === 1 ? '' : 's'}, {r.winRate}% won</span></span>
+            <span className="sp-bar" aria-hidden="true">
+              <i className="sp-zero" style={{ left: `${zero}%` }} />
+              <i className={r.profit >= 0 ? 'w' : 'l'} style={{ left: `${r.profit >= 0 ? zero : zero - w}%`, width: `${w}%` }} />
+            </span>
+            <span className="sp-amt">
+              <b className={r.profit > 0 ? 'pos' : r.profit < 0 ? 'neg' : 'muted'}>{formatStake(r.profit, currency, staking, { signed: true, units: r.profitU })}</b>
+              <span className="muted">{r.roi}% ROI</span>
             </span>
           </div>
-          <div className="bar"><i style={{ width: `${Math.max(4, (Math.abs(r.profit) / max) * 100)}%`, background: r.profit >= 0 ? 'var(--win)' : 'var(--loss)' }} /></div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -97,8 +106,8 @@ export default function Analytics() {
   const [meta, setMeta] = useState(() => getCached(cacheKey)?.meta ?? { pro: false, options: { sports: [], tipsters: [], bookmakers: [] } });
   const [loading, setLoading] = useState(() => !getCached(cacheKey));
   const [showFilters, setShowFilters] = useState(false);
-  const [breakTab, setBreakTab] = useState(null); // null = breakdown collapsed
-  const [recentMode, setRecentMode] = useState('7d');
+  const [breakTab, setBreakTab] = useState('sport');
+  const [recentMode, setRecentMode] = useState('30d');
 
   const currency = settings?.currency || 'GBP';
   const staking = settings?.staking;
@@ -151,11 +160,10 @@ export default function Analytics() {
   // dashboard's headline numbers (profit, ROI, win rate, chart) stay free.
   if (ent && !ent.pro) {
     return (
-      <div className="main">
+      <div className="main perf">
         <div className="perf-head"><h1>Performance</h1></div>
         {preview?.available && <PerfPreview groups={preview.groups} onUnlock={() => navigate('/pricing')} />}
         <div className="card analytics-lock">
-          <div className="al-ic"><Icon name="lock" size={26} /></div>
           <h2>Unlock your full stats</h2>
           <p className="muted">Go beyond the dashboard headlines and see exactly where your edge is.</p>
           <ul className="al-list">
@@ -173,7 +181,7 @@ export default function Analytics() {
     );
   }
 
-  if (loading) return <div className="main"><Spinner /></div>;
+  if (loading) return <div className="main perf"><Spinner /></div>;
 
   const pro = meta.pro;
   const anyFilter = Boolean(filters.sport || filters.tipster);
@@ -186,7 +194,6 @@ export default function Analytics() {
       <div className="perf-controls">
         {pro ? (
           <label className="range-pill">
-            <Icon name="calendar" size={15} />
             <select value={range} onChange={(e) => applyRange(e.target.value)}>
               {RANGES.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
             </select>
@@ -238,7 +245,7 @@ export default function Analytics() {
   const hasData = a && a.overall.bets > 0;
   if (!hasData) {
     return (
-      <div className="main">
+      <div className="main perf">
         {header}
         {filterPanel}
         <div className="card empty">
@@ -265,29 +272,28 @@ export default function Analytics() {
   // Cumulative daily trend for the hero sparkline.
   let run = 0;
   const trend = (a.daily || []).map((d) => { run += d.profit; return { date: d.date, cum: Number(run.toFixed(2)) }; });
-  const up = o.profit >= 0;
+  // Green above £0, red below. The line and the fill cover different heights, so each needs its own £0 point.
+  const cums = trend.map((d) => d.cum);
+  const split = (top, low) => (top <= 0 ? 0 : low >= 0 ? 1 : top / (top - low));
+  const zeroLine = split(Math.max(...cums), Math.min(...cums));
+  const zeroFill = split(Math.max(0, ...cums), Math.min(0, ...cums));
+  const shortDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
   // Breakdown dimensions (only those with data).
   const breakdowns = [
     a.bySport?.length ? { key: 'sport', label: 'Sport', rows: a.bySport.map((s) => ({ ...s, label: s.sport })) } : null,
     a.byBookmaker?.length ? { key: 'bookmaker', label: 'Bookmaker', rows: a.byBookmaker.map((s) => ({ ...s, label: s.bookmaker })) } : null,
     a.byOddsBand?.length ? { key: 'odds', label: 'Odds', rows: a.byOddsBand.map((x) => ({ ...x, label: x.band })) } : null,
-    a.byDay?.some((d) => d.bets > 0) ? { key: 'day', label: 'Day', rows: a.byDay.filter((d) => d.bets > 0).map((d) => ({ ...d, label: d.day })) } : null,
+    a.byDay?.some((d) => d.bets > 0) ? { key: 'day', label: 'Weekday', rows: a.byDay.filter((d) => d.bets > 0).map((d) => ({ ...d, label: d.day })) } : null,
     a.byTipster?.length ? { key: 'tipster', label: 'Tipster', rows: a.byTipster.map((t) => ({ ...t, label: t.tipster })) } : null,
   ].filter(Boolean);
-  const activeBreak = breakdowns.find((b) => b.key === breakTab);
-  const toggleBreak = () => setBreakTab((t) => (t ? null : (breakdowns[0]?.key || null)));
-  const openBreak = (key) => setBreakTab((t) => (t === key ? null : key));
-
-  const bestSport = a.bySport?.find((s) => s.profit > 0) || a.bySport?.[0];
-  const bestBook = a.byBookmaker?.find((s) => s.profit > 0) || a.byBookmaker?.[0];
+  const activeBreak = breakdowns.find((b) => b.key === breakTab) || breakdowns[0];
 
   // Wins/losses bar + units bar fills.
   const decisive = o.wins + o.losses;
   const winFill = decisive ? (o.wins / decisive) * 100 : 0;
-  const unitFill = Math.max(6, Math.min(100, 50 + o.roi)); // profit tips it past the midpoint
 
-  // ---- Recent performance squares ------------------------------------------
+  // ---- Profit by day ------------- ------------------------------------------
   const dailyMap = new Map((a.daily || []).map((d) => [d.date, d]));
   let squares;
   if (recentMode === 'all') {
@@ -302,172 +308,113 @@ export default function Analytics() {
       squares.push({ key, entry: dailyMap.get(key), label: n === 7 ? d.toLocaleDateString(undefined, { weekday: 'short' }) : '' });
     }
   }
-  const sqClass = (entry) => {
-    if (!entry || !entry.bets) return 'sq';
-    if (entry.profit > 0) return 'sq win';
-    if (entry.profit < 0) return 'sq loss';
-    return 'sq flat';
-  };
+  const dayMax = Math.max(1, ...squares.map((s) => Math.max(0, s.entry?.profit || 0)));
+  const dayMin = Math.min(-1, ...squares.map((s) => Math.min(0, s.entry?.profit || 0)));
+  const daySpan = dayMax - dayMin;
 
   return (
-    <div className="main">
+    <div className="main perf">
       {header}
       {filterPanel}
 
-      {/* Net profit hero + headline rates. */}
-      <div className="card perf-hero">
-        <div className="ph-top">
-          <div className="ph-figures">
-            <span className="ph-label">Net profit</span>
-            <span className={`ph-big ${pcls(o.profit)}`}>{heroBig}</span>
-            {heroSub && <span className={`ph-sub ${pcls(o.profit)}`}>{heroSub}</span>}
-          </div>
-          {trend.length >= 2 && (
-            <div className="ph-chart">
-              <ResponsiveContainer width="100%" height={92}>
-                <AreaChart data={trend} margin={{ top: 6, right: 2, bottom: 0, left: 2 }}>
-                  <defs>
-                    <linearGradient id="phFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={up ? 'var(--win)' : 'var(--loss)'} stopOpacity={0.35} />
-                      <stop offset="100%" stopColor={up ? 'var(--win)' : 'var(--loss)'} stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis dataKey="date" hide />
-                  <YAxis hide domain={['dataMin', 'dataMax']} />
-                  <Tooltip
-                    contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontSize: 12 }}
-                    labelFormatter={() => ''}
-                    formatter={(v) => [money(v, currency, { signed: true }), 'Balance']}
-                  />
-                  <Area type="monotone" dataKey="cum" stroke={up ? 'var(--win)' : 'var(--loss)'} strokeWidth={2.5} fill="url(#phFill)" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          )}
+      {/* The headline: profit, how it got there, and the rates behind it. */}
+      <div className="card pf-hero">
+        <div className="pf-net">
+          <span>Net profit</span>
+          <b className={pcls(o.profit)}>{heroBig}</b>
+          {heroSub && <i className={pcls(o.profit)}>{heroSub}</i>}
         </div>
-        <div className="ph-stats">
-          <div><span className="k">ROI</span><span className={`v ${pcls(o.roi)}`}>{o.roi}%</span></div>
-          <div><span className="k">Win rate</span><span className="v">{o.winRate}%</span></div>
-          <div><span className="k">Avg stake</span><span className="v">{formatStake(avgStake, currency, staking, { units: avgStakeU })}</span></div>
-          <div><span className="k">Settled bets</span><span className="v">{o.bets}</span></div>
+        <div className="pf-stats">
+          <div><span>ROI</span><b className={pcls(o.roi)}>{o.roi}%</b></div>
+          <div><span>Win rate</span><b>{o.winRate}%</b></div>
+          <div><span>Avg stake</span><b>{formatStake(avgStake, currency, staking, { units: avgStakeU })}</b></div>
+          <div><span>Settled</span><b>{o.bets}</b></div>
         </div>
-      </div>
-
-      {/* Performance breakdown + trends. */}
-      <div className="card perf-card">
-        <button type="button" className="perf-card-head" onClick={toggleBreak}>
-          <span className="pch-title"><Icon name="analytics" size={18} /> Performance breakdown</span>
-          <Icon name="chevron" size={16} className={breakTab ? 'flip' : ''} />
-        </button>
-
-        <div className="brk-row">
-          <span className="brk-ic"><Icon name="trophy" size={17} /></span>
-          <div className="brk-mid">
-            <div className="brk-label">Wins vs Losses</div>
-            <div className="bar"><i style={{ width: `${Math.max(4, winFill)}%`, background: 'var(--win)' }} /></div>
-          </div>
-          <div className="brk-val">
-            <span className="v">{o.wins}W / {o.losses}L</span>
-            <span className="s">{o.winRate}% win rate</span>
-          </div>
-        </div>
-
-        {showUnits && (
-          <div className="brk-row">
-            <span className="brk-ic u">u</span>
-            <div className="brk-mid">
-              <div className="brk-label">Units</div>
-              <div className="bar"><i style={{ width: `${unitFill}%`, background: up ? 'var(--win)' : 'var(--loss)' }} /></div>
-            </div>
-            <div className="brk-val">
-              <span className={`v ${pcls(o.profit)}`}>{units(o.profitU || 0, { signed: true })}</span>
-              <span className="s">Net units</span>
-            </div>
-          </div>
-        )}
-
-        {bestSport && (
-          <button type="button" className="brk-row tap" onClick={() => openBreak('sport')}>
-            <span className="brk-ic"><Icon name="ball" size={17} /></span>
-            <div className="brk-mid">
-              <div className="brk-top">
-                <span className="brk-label">Profit by Sport</span>
-                <span className={`brk-amt ${pcls(o.profit)}`}>{formatStake(o.profit, currency, staking, { signed: true, units: o.profitU })} <Icon name="chevron" size={13} className="rt" /></span>
-              </div>
-              <div className="brk-sub">Best: {bestSport.sport} ({formatStake(bestSport.profit, currency, staking, { signed: true, units: bestSport.profitU })})</div>
-            </div>
-          </button>
-        )}
-
-        {bestBook && (
-          <button type="button" className="brk-row tap" onClick={() => openBreak('bookmaker')}>
-            <span className="brk-ic"><Icon name="bank" size={17} /></span>
-            <div className="brk-mid">
-              <div className="brk-top">
-                <span className="brk-label">Profit by Bookmaker</span>
-                <span className={`brk-amt ${pcls(o.profit)}`}>{formatStake(o.profit, currency, staking, { signed: true, units: o.profitU })} <Icon name="chevron" size={13} className="rt" /></span>
-              </div>
-              <div className="brk-sub">Best: {bestBook.bookmaker} ({formatStake(bestBook.profit, currency, staking, { signed: true, units: bestBook.profitU })})</div>
-            </div>
-          </button>
-        )}
-
-        {activeBreak && (
-          <div className="brk-detail">
-            {breakdowns.length > 1 && (
-              <div className="seg-group" style={{ marginBottom: 14 }}>
-                {breakdowns.map((b) => (
-                  <button key={b.key} type="button" className={activeBreak.key === b.key ? 'seg on' : 'seg'} onClick={() => setBreakTab(b.key)}>{b.label}</button>
-                ))}
-              </div>
-            )}
-            <Bars rows={activeBreak.rows} currency={currency} staking={staking} />
+        {trend.length >= 2 && (
+          <div className="pf-chart">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={trend} margin={{ top: 8, right: 4, bottom: 0, left: -12 }}>
+                <defs>
+                  <linearGradient id="pfLine" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset={zeroLine} stopColor="var(--win)" /><stop offset={zeroLine} stopColor="var(--loss)" />
+                  </linearGradient>
+                  <linearGradient id="pfFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset={0} stopColor="var(--win)" stopOpacity={0.3} /><stop offset={zeroFill} stopColor="var(--win)" stopOpacity={0.04} />
+                    <stop offset={zeroFill} stopColor="var(--loss)" stopOpacity={0.04} /><stop offset={1} stopColor="var(--loss)" stopOpacity={0.3} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid stroke="var(--border)" strokeOpacity={0.55} vertical={false} />
+                <XAxis dataKey="date" stroke="var(--muted)" fontSize={11} tickLine={false} axisLine={false} tickFormatter={shortDate} minTickGap={40} />
+                <YAxis stroke="var(--muted)" fontSize={11} tickLine={false} axisLine={false} width={46} />
+                <Tooltip
+                  contentStyle={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--text)', fontSize: 12 }}
+                  labelFormatter={shortDate}
+                  formatter={(v) => [money(v, currency, { signed: true }), 'Profit']}
+                />
+                <ReferenceLine y={0} stroke="var(--text)" strokeOpacity={0.55} />
+                <Area type="monotone" dataKey="cum" stroke="url(#pfLine)" strokeWidth={2.25} fill="url(#pfFill)" />
+              </AreaChart>
+            </ResponsiveContainer>
           </div>
         )}
       </div>
 
-      {/* Betting trends. */}
-      <div className="card perf-card">
-        <div className="perf-card-head static">
-          <span className="pch-title"><Icon name="trend" size={18} /> Betting trends</span>
-        </div>
-        <div className="trend-split">
-          <div className="trend-box">
-            <div className="tb-head"><Icon name="link" size={15} /> Streaks</div>
-            <div className="tb-pair">
-              <div><span className="k">Best streak</span><span className="v pos">{a.streaks.longestWin}W</span></div>
-              <div><span className="k">Worst streak</span><span className="v neg">{a.streaks.longestLoss}L</span></div>
-            </div>
-          </div>
-          <div className="trend-box">
-            <div className="tb-head"><Icon name="trophy" size={15} /> Biggest moves</div>
-            <div className="tb-pair">
-              <div><span className="k">Biggest win</span><span className="v pos">{ap(a.biggestWin, { signed: true, units: a.biggestWinU }).main}</span></div>
-              <div><span className="k">Biggest loss</span><span className="v neg">{ap(a.biggestLoss, { signed: true, units: a.biggestLossU }).main}</span></div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Recent performance. */}
-      <div className="card perf-card">
-        <div className="perf-card-head static">
-          <span className="pch-title"><Icon name="calendar" size={17} /> Recent performance</span>
-          <div className="seg-mini">
-            {['7d', '30d', 'all'].map((m) => (
-              <button key={m} type="button" className={recentMode === m ? 'on' : ''} onClick={() => setRecentMode(m)}>{m === 'all' ? 'ALL' : m.toUpperCase()}</button>
+      {/* Where the profit and loss comes from. */}
+      {activeBreak && (
+        <section className="card pf-card">
+          <h2>Where you win and lose</h2>
+          <div className="lg-tabs" role="group" aria-label="Break down by">
+            {breakdowns.map((b) => (
+              <button key={b.key} type="button" className={activeBreak.key === b.key ? 'on' : ''} aria-pressed={activeBreak.key === b.key} onClick={() => setBreakTab(b.key)}>{b.label}</button>
             ))}
           </div>
-        </div>
-        <div className={`sq-grid ${recentMode === '7d' ? 'week' : ''}`}>
-          {squares.length === 0 && <span className="muted" style={{ fontSize: 13 }}>No activity yet.</span>}
-          {squares.map((s) => (
-            <div key={s.key} className="sq-cell">
-              <div className={sqClass(s.entry)} title={s.entry ? `${s.key}: ${money(s.entry.profit, currency, { signed: true })}` : s.key} />
-              {s.label && <span className="sq-lab">{s.label}</span>}
+          <SplitRows rows={activeBreak.rows} currency={currency} staking={staking} />
+        </section>
+      )}
+
+      <div className="pf-two">
+        {/* Results: won against lost, runs and extremes. */}
+        <section className="card pf-card">
+          <h2>Results</h2>
+          <div className="pf-wl">
+            <div><span><b>{o.wins}</b> won</span><span><b>{o.losses}</b> lost</span></div>
+            {decisive > 0 && <div className="pf-wlbar" aria-hidden="true"><i style={{ width: `${winFill}%` }} /></div>}
+          </div>
+          <dl className="pf-list">
+            {showUnits && <div><dt>Profit in units</dt><dd className={pcls(o.profit)}>{units(o.profitU || 0, { signed: true })}</dd></div>}
+            <div><dt>Biggest win</dt><dd className="pos">{ap(a.biggestWin, { signed: true, units: a.biggestWinU }).main}</dd></div>
+            <div><dt>Biggest loss</dt><dd className="neg">{ap(a.biggestLoss, { signed: true, units: a.biggestLossU }).main}</dd></div>
+            <div><dt>Longest winning run</dt><dd>{a.streaks.longestWin} bet{a.streaks.longestWin === 1 ? '' : 's'}</dd></div>
+            <div><dt>Longest losing run</dt><dd>{a.streaks.longestLoss} bet{a.streaks.longestLoss === 1 ? '' : 's'}</dd></div>
+          </dl>
+        </section>
+
+        {/* Profit by day: up for a winning day, down for a losing one. */}
+        <section className="card pf-card pf-daycard">
+          <div className="pf-cardhead">
+            <h2>Profit by day</h2>
+            <div className="pf-pick" role="group" aria-label="Days shown">
+              {['7d', '30d', 'all'].map((m) => (
+                <button key={m} type="button" className={recentMode === m ? 'on' : ''} aria-pressed={recentMode === m} onClick={() => setRecentMode(m)}>{m === '7d' ? '7 days' : m === '30d' ? '30 days' : 'All'}</button>
+              ))}
             </div>
-          ))}
-        </div>
+          </div>
+          <div className={`pf-days m${recentMode}`}>
+            <i className="pf-dayzero" style={{ top: `${(dayMax / daySpan) * 100}%` }} />
+            {squares.map((s) => {
+              const v = s.entry?.profit || 0;
+              return (
+                <span key={s.key} className="pf-day" title={s.entry ? `${shortDate(s.key)}: ${money(v, currency, { signed: true })}` : `${shortDate(s.key)}: no settled bets`}>
+                  {s.entry && <i className={v > 0 ? 'w' : v < 0 ? 'l' : 'f'} style={{ top: `${((v > 0 ? dayMax - v : dayMax) / daySpan) * 100}%`, height: `${(Math.abs(v) / daySpan) * 100}%` }} />}
+                </span>
+              );
+            })}
+          </div>
+          <div className="pf-daylabs">
+            {recentMode === '7d' ? squares.map((s) => <span key={s.key}>{s.label}</span>)
+              : squares.length > 0 && <><span>{shortDate(squares[0].key)}</span><span>{recentMode === '30d' ? 'Today' : shortDate(squares[squares.length - 1].key)}</span></>}
+          </div>
+        </section>
       </div>
     </div>
   );

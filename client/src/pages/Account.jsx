@@ -78,19 +78,25 @@ function initialsOf(name) {
   return (name || '?').slice(0, 2).toUpperCase();
 }
 
-// A settings card that stays closed until its header is tapped.
-function SetCard({ id, icon, title, desc, badge, open, onToggle, children }) {
+// A settings row that opens in place. `value` is the current choice, so most things can be read without opening them.
+function SetCard({ id, icon, title, desc, value, badge, open, onToggle, children }) {
   return (
-    <div id={id ? 'set-' + id : undefined} className={`card set-card collapsible${open ? ' open' : ''}`} style={{ scrollMarginTop: 80 }}>
-      <button type="button" className="set-head set-head-btn" onClick={onToggle} aria-expanded={open}>
-        <span className="set-ic"><Icon name={icon} size={18} /></span>
-        <div className="set-head-txt"><strong>{title}</strong><span className="muted">{desc}</span></div>
+    <div id={id ? 'set-' + id : undefined} className={`set-item${open ? ' open' : ''}`} style={{ scrollMarginTop: 80 }}>
+      <button type="button" className="set-line" onClick={onToggle} aria-expanded={open}>
+        <Icon name={icon} size={18} />
+        <span className="set-line-txt"><strong>{title}</strong>{desc && <span className="muted">{desc}</span>}</span>
         {badge}
+        {value && <span className="set-val">{value}</span>}
         <Icon name="chevron" size={16} className={`sr-chev ${open ? 'open' : ''}`} />
       </button>
       {open && <div className="set-body">{children}</div>}
     </div>
   );
+}
+
+// A titled card of settings rows.
+function SetGroup({ title, children }) {
+  return <section className="set-group"><h2>{title}</h2><div className="card">{children}</div></section>;
 }
 
 // What a guest sees instead of the full account page: how to keep their bets, or log in to an account they already have.
@@ -377,7 +383,7 @@ function MemberAccount() {
   const profitCls = stats && stats.netProfit > 0 ? 'pos' : stats && stats.netProfit < 0 ? 'neg' : '';
 
   return (
-    <div className="main">
+    <div className="main acct">
       {/* Profile hero */}
       <div className="card acct-hero">
         <div className="ah-top">
@@ -406,98 +412,26 @@ function MemberAccount() {
         </div>
 
         <div className="ah-stats">
-          <div><span className="ah-ic"><Icon name="trophy" size={16} /></span><span className="k">Total Profit</span><span className={`v ${profitCls}`}>{stats ? amountParts(stats.netProfit, currency, staking, { signed: true, units: stats.netProfitU }).main : '—'}</span></div>
-          <div><span className="ah-ic"><Icon name="target" size={16} /></span><span className="k">Win Rate</span><span className="v">{stats ? `${stats.winRate}%` : '—'}</span></div>
-          <div><span className="ah-ic"><Icon name="ticket" size={16} /></span><span className="k">Total Bets</span><span className="v">{stats ? stats.totalBets : '—'}</span></div>
-          <div><span className="ah-ic"><Icon name="calendar" size={16} /></span><span className="k">Joined</span><span className="v sm">{joinedShort}</span></div>
+          <div><span className="k">Profit</span><span className={`v ${profitCls}`}>{stats ? amountParts(stats.netProfit, currency, staking, { signed: true, units: stats.netProfitU }).main : '—'}</span></div>
+          <div><span className="k">Win rate</span><span className="v">{stats ? `${stats.winRate}%` : '—'}</span></div>
+          <div><span className="k">Bets</span><span className="v">{stats ? stats.totalBets : '—'}</span></div>
+          <div><span className="k">Joined</span><span className="v">{joinedShort}</span></div>
         </div>
       </div>
 
+      <div className="set-cols">
+        <div>
+        <SetGroup title="Betting">
       {/* Telegram: forward tips to the bot, first in the list because it's the headline feature */}
       {tg?.enabled && (
-        <SetCard id="telegram" icon="send" title="Telegram" desc={tg.linked ? 'Connected. Send tips to the bot.' : 'Track tips sent to you on Telegram.'}
+        <SetCard id="telegram" icon="send" title="Telegram" desc={tg.linked ? '' : 'Send tips and slips to the bot'} value={!tg.linked ? 'Set up' : tg.missed > 0 ? '' : 'Connected'}
           badge={tg.missed > 0 ? <span className="badge" style={{ textTransform: 'none', background: 'color-mix(in srgb, var(--loss) 20%, transparent)', color: 'var(--loss)' }}>{tg.missed} missed</span> : null}
           open={isOpen('telegram')} onToggle={() => toggleSet('telegram')}>
           <TelegramSettings onChange={setTg} />
         </SetCard>
       )}
-
-      {/* Account settings */}
-      <SetCard id="account" icon="account" title="Account settings" desc="Update your personal details and preferences." open={isOpen('account')} onToggle={() => toggleSet('account')}>
-
-        <button type="button" className="set-row" onClick={() => toggle('personal')}>
-          <span className="sr-ic"><Icon name="account" size={17} /></span>
-          <div className="sr-txt"><strong>Personal information</strong><span className="muted">Name and email</span></div>
-          <Icon name="chevron" size={16} className={`sr-chev ${expanded === 'personal' ? 'open' : ''}`} />
-        </button>
-        {expanded === 'personal' && (
-          <div className="set-panel">
-            <div className="row spread"><span className="muted">Name</span><span className="row" style={{ gap: 8 }}><strong>{username}</strong><button type="button" className="linklike" onClick={openNameEdit}>Edit</button></span></div>
-            <div className="row spread" style={{ marginTop: 8 }}><span className="muted">Email</span><strong>{email}</strong></div>
-            {joined && <div className="row spread" style={{ marginTop: 8 }}><span className="muted">Member since</span><strong>{formatDate(joined)}</strong></div>}
-          </div>
-        )}
-
-        <button type="button" className="set-row" onClick={() => toggle('password')}>
-          <span className="sr-ic"><Icon name="lock" size={17} /></span>
-          <div className="sr-txt"><strong>Change password</strong><span className="muted">Keep your account secure</span></div>
-          <Icon name="chevron" size={16} className={`sr-chev ${expanded === 'password' ? 'open' : ''}`} />
-        </button>
-        {expanded === 'password' && (
-          <div className="set-panel">
-            {pwMsg && <div className={pwMsg.type === 'ok' ? 'success-banner' : 'error-banner'}>{pwMsg.text}</div>}
-            <form onSubmit={changePassword}>
-              <div className="field">
-                <label>Current password</label>
-                <PasswordInput value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} autoComplete="current-password" ariaLabel="Current password" required />
-              </div>
-              <div className="grid-2">
-                <div className="field">
-                  <label>New password</label>
-                  <PasswordInput value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} placeholder="At least 8 characters" autoComplete="new-password" ariaLabel="New password" required />
-                </div>
-                <div className="field">
-                  <label>Confirm new password</label>
-                  <PasswordInput value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} autoComplete="new-password" ariaLabel="Confirm new password" required />
-                </div>
-              </div>
-              <button type="submit" className="btn-primary" disabled={pwBusy}>{pwBusy ? 'Updating…' : 'Update password'}</button>
-            </form>
-          </div>
-        )}
-      </SetCard>
-
-      {/* Display preferences */}
-      <SetCard id="display" icon="monitor" title="Display preferences" desc="Choose what you want to see in your app." open={isOpen('display')} onToggle={() => toggleSet('display')}>
-
-        <div className="set-subhead">Appearance<span className="muted">Light or dark theme</span></div>
-        <div className="seg-group" style={{ marginBottom: 6, maxWidth: 260 }}>
-          {[{ k: 'dark', label: 'Dark' }, { k: 'light', label: 'Light' }].map((o) => (
-            <button key={o.k} type="button" className={`seg ${(settings?.theme?.mode || 'dark') === o.k ? 'on' : ''}`}
-              onClick={() => update({ theme: { ...settings.theme, mode: o.k } })}>{o.label}</button>
-          ))}
-        </div>
-
-        <div className="set-subhead" style={{ marginTop: 14 }}>Accent colour<span className="muted">Personalise the highlight colour across your app</span></div>
-        <div className="swatch-row">
-          {ACCENTS.map((c) => (
-            <button
-              key={c.value}
-              type="button"
-              className={`swatch ${accent.toLowerCase() === c.value.toLowerCase() ? 'on' : ''}`}
-              style={{ background: c.value }}
-              onClick={() => update({ theme: { ...settings.theme, primary: c.value } })}
-              aria-label={c.name}
-              title={c.name}
-            >
-              {accent.toLowerCase() === c.value.toLowerCase() && <Icon name="check" size={16} />}
-            </button>
-          ))}
-        </div>
-      </SetCard>
-
       {/* Units */}
-      <SetCard id="units" icon="coins" title="Units" desc="Choose what 1 unit is worth and how amounts are shown." open={isOpen('units')} onToggle={() => toggleSet('units')}>
+      <SetCard id="units" icon="coins" title="Units" value={Number(staking?.unitSize) > 0 ? `1u = ${money(staking.unitSize, currency)}` : 'Not set'} open={isOpen('units')} onToggle={() => toggleSet('units')}>
 
         <div className="set-subhead">Show stakes &amp; profit as<span className="muted">Applies everywhere in the app</span></div>
         <div className="seg-group" style={{ marginBottom: 6 }}>
@@ -562,9 +496,8 @@ function MemberAccount() {
           </div>
         )}
       </SetCard>
-
       {/* App preferences */}
-      <SetCard id="app" icon="gear" title="App preferences" desc="Fine tune your experience." open={isOpen('app')} onToggle={() => toggleSet('app')}>
+      <SetCard id="app" icon="gear" title="Betting defaults" value={`${ODDS_OPTS.find((x) => x.key === (settings?.oddsFormat || 'decimal'))?.label}, ${currency}`} open={isOpen('app')} onToggle={() => toggleSet('app')}>
 
         <div className="pref-row">
           <span className="sr-ic"><Icon name="calendar" size={17} /></span>
@@ -588,37 +521,104 @@ function MemberAccount() {
           </select>
         </div>
       </SetCard>
+        </SetGroup>
+        <SetGroup title="App">
+      {/* Display preferences */}
+      <SetCard id="display" icon="monitor" title="Appearance" value={<>{(settings?.theme?.mode || 'dark') === 'light' ? 'Light' : 'Dark'}<i className="set-dot" style={{ background: accent }} /></>} open={isOpen('display')} onToggle={() => toggleSet('display')}>
 
-      {/* Sharing & community: public page, and the community directory */}
-      <SetCard id="sharing" icon="share" title={FEATURES.community ? 'Sharing & community' : 'Sharing'} desc={FEATURES.community ? 'Your public page, and who can find you.' : 'Your public page.'} open={isOpen('sharing')} onToggle={() => toggleSet('sharing')}>
-        <SharingSettings />
+        <div className="set-subhead">Theme</div>
+        <div className="seg-group" style={{ marginBottom: 6, maxWidth: 260 }}>
+          {[{ k: 'dark', label: 'Dark' }, { k: 'light', label: 'Light' }].map((o) => (
+            <button key={o.k} type="button" className={`seg ${(settings?.theme?.mode || 'dark') === o.k ? 'on' : ''}`}
+              onClick={() => update({ theme: { ...settings.theme, mode: o.k } })}>{o.label}</button>
+          ))}
+        </div>
+
+        <div className="set-subhead" style={{ marginTop: 14 }}>Accent colour<span className="muted">Personalise the highlight colour across your app</span></div>
+        <div className="swatch-row">
+          {ACCENTS.map((c) => (
+            <button
+              key={c.value}
+              type="button"
+              className={`swatch ${accent.toLowerCase() === c.value.toLowerCase() ? 'on' : ''}`}
+              style={{ background: c.value }}
+              onClick={() => update({ theme: { ...settings.theme, primary: c.value } })}
+              aria-label={c.name}
+              title={c.name}
+            >
+              {accent.toLowerCase() === c.value.toLowerCase() && <Icon name="check" size={16} />}
+            </button>
+          ))}
+        </div>
       </SetCard>
-
       {/* Notifications on this device */}
-      <SetCard id="notifications" icon="bell" title="Notifications" desc="Get a nudge on this device when bets need settling." open={isOpen('notifications')} onToggle={() => toggleSet('notifications')}>
+      <SetCard id="notifications" icon="bell" title="Notifications" desc="Reminders on this device" open={isOpen('notifications')} onToggle={() => toggleSet('notifications')}>
         <PushSettings />
       </SetCard>
-
       {/* Emails: account emails (password resets etc.) always send; tips/reminders can be switched off */}
-      <SetCard id="emails" icon="account" title="Emails" desc="Choose which emails we send you." open={isOpen('emails')} onToggle={() => toggleSet('emails')}>
+      <SetCard id="emails" icon="mail" title="Emails" value={tipsEmail === null ? '' : tipsEmail ? 'Tips and reminders' : 'Account only'} open={isOpen('emails')} onToggle={() => toggleSet('emails')}>
         {tipsEmail === null ? (
           <div className="muted" style={{ fontSize: 13 }}>Loading…</div>
         ) : (
           <Toggle label="Tips and reminders" description="An occasional nudge to keep your bets up to date. Account emails, like password resets, are always sent." checked={tipsEmail} onChange={setTips} />
         )}
       </SetCard>
+      {/* Sharing & community: public page, and the community directory */}
+      <SetCard id="sharing" icon="share" title={FEATURES.community ? 'Sharing & community' : 'Sharing'} desc="Your public page" open={isOpen('sharing')} onToggle={() => toggleSet('sharing')}>
+        <SharingSettings />
+      </SetCard>
+        </SetGroup>
+        </div>
+        <div>
+        <SetGroup title="Account">
+      {/* Account settings */}
+      <SetCard id="account" icon="account" title="Your details" desc="Name, email and password" open={isOpen('account')} onToggle={() => toggleSet('account')}>
 
-      {/* Owner only: see the app exactly as a free user does */}
-      {user?.isAdmin && (
-        <SetCard id="preview" icon="eye" title="Owner: preview as a free user" desc={ent?.preview ? 'On: you are seeing the free plan' : 'Off: you have Pro'} open={isOpen('preview')} onToggle={() => toggleSet('preview')}>
-          <PreviewToggle />
-        </SetCard>
-      )}
+        <button type="button" className="set-row" onClick={() => toggle('personal')}>
+          <span className="sr-ic"><Icon name="account" size={17} /></span>
+          <div className="sr-txt"><strong>Personal information</strong><span className="muted">Name and email</span></div>
+          <Icon name="chevron" size={16} className={`sr-chev ${expanded === 'personal' ? 'open' : ''}`} />
+        </button>
+        {expanded === 'personal' && (
+          <div className="set-panel">
+            <div className="row spread"><span className="muted">Name</span><span className="row" style={{ gap: 8 }}><strong>{username}</strong><button type="button" className="linklike" onClick={openNameEdit}>Edit</button></span></div>
+            <div className="row spread" style={{ marginTop: 8 }}><span className="muted">Email</span><strong>{email}</strong></div>
+            {joined && <div className="row spread" style={{ marginTop: 8 }}><span className="muted">Member since</span><strong>{formatDate(joined)}</strong></div>}
+          </div>
+        )}
 
+        <button type="button" className="set-row" onClick={() => toggle('password')}>
+          <span className="sr-ic"><Icon name="lock" size={17} /></span>
+          <div className="sr-txt"><strong>Change password</strong><span className="muted">Keep your account secure</span></div>
+          <Icon name="chevron" size={16} className={`sr-chev ${expanded === 'password' ? 'open' : ''}`} />
+        </button>
+        {expanded === 'password' && (
+          <div className="set-panel">
+            {pwMsg && <div className={pwMsg.type === 'ok' ? 'success-banner' : 'error-banner'}>{pwMsg.text}</div>}
+            <form onSubmit={changePassword}>
+              <div className="field">
+                <label>Current password</label>
+                <PasswordInput value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} autoComplete="current-password" ariaLabel="Current password" required />
+              </div>
+              <div className="grid-2">
+                <div className="field">
+                  <label>New password</label>
+                  <PasswordInput value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} placeholder="At least 8 characters" autoComplete="new-password" ariaLabel="New password" required />
+                </div>
+                <div className="field">
+                  <label>Confirm new password</label>
+                  <PasswordInput value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} autoComplete="new-password" ariaLabel="Confirm new password" required />
+                </div>
+              </div>
+              <button type="submit" className="btn-primary" disabled={pwBusy}>{pwBusy ? 'Updating…' : 'Update password'}</button>
+            </form>
+          </div>
+        )}
+      </SetCard>
       {/* Plan & billing — kept a clear, standard route so cancelling stays
           easy to find (as the law and Stripe require), just not the most
           prominent thing on the page. */}
-      <SetCard id="plan" icon="trophy" title="Plan &amp; billing" desc={isPro ? (ent?.comped ? 'Pro (owner account)' : sub?.cancelling && subDate ? `Pro until ${subDate}` : 'Manage or cancel your subscription.') : 'Upgrade to unlock everything.'} badge={<span className={`badge ${isPro ? 'won' : ''}`} style={{ textTransform: 'none' }}>{isPro ? 'Pro' : 'Free'}</span>} open={isOpen('plan')} onToggle={() => toggleSet('plan')}>
+      <SetCard id="plan" icon="trophy" title="Plan and billing" desc={isPro ? (ent?.comped ? '' : sub?.cancelling && subDate ? `Pro until ${subDate}` : 'Manage or cancel') : 'See what Pro adds'} value={isPro ? 'Pro' : 'Free'} open={isOpen('plan')} onToggle={() => toggleSet('plan')}>
         {planMsg && <div className="muted" style={{ fontSize: 13, margin: '4px 2px 8px' }}>{planMsg}</div>}
         {!isPro ? (
           <div style={{ padding: '4px 2px 2px' }}>
@@ -649,9 +649,8 @@ function MemberAccount() {
           </div>
         )}
       </SetCard>
-
       {/* Data & security */}
-      <SetCard id="data" icon="lock" title="Data &amp; security" desc="Your data and where you’re signed in." open={isOpen('data')} onToggle={() => toggleSet('data')}>
+      <SetCard id="data" icon="lock" title="Data and security" desc="Export, or log out everywhere" open={isOpen('data')} onToggle={() => toggleSet('data')}>
         <div className="tog-row"><span className="sr-ic"><Icon name="log" size={17} /></span>
           <div className="sr-txt"><strong>Export my data</strong><span className="muted">All your bets and settings as JSON</span></div>
           <button className="btn-ghost btn-sm" onClick={exportData}>Export</button>
@@ -661,9 +660,16 @@ function MemberAccount() {
           <button className="btn-ghost btn-sm" onClick={logoutEverywhere}>Log out all</button>
         </div>
       </SetCard>
-
+      {/* Owner only: see the app exactly as a free user does */}
+      {user?.isAdmin && (
+        <SetCard id="preview" icon="eye" title="View as a free user" desc="Owner only" value={ent?.preview ? 'On' : 'Off'} open={isOpen('preview')} onToggle={() => toggleSet('preview')}>
+          <PreviewToggle />
+        </SetCard>
+      )}
+        </SetGroup>
+        <SetGroup title="Support">
       {/* Responsible gambling */}
-      <SetCard id="rg" icon="target" title="Responsible gambling" desc="Betting should be fun and within your means." open={isOpen('rg')} onToggle={() => toggleSet('rg')}>
+      <SetCard id="rg" icon="target" title="Responsible gambling" desc="Free, confidential support" open={isOpen('rg')} onToggle={() => toggleSet('rg')}>
         <div className="stack" style={{ gap: 8, marginTop: 4 }}>
           <a className="row spread" href="https://www.begambleaware.org/" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none', color: 'inherit' }}>
             <span style={{ fontWeight: 600 }}>BeGambleAware</span><span className="muted" style={{ fontSize: 13 }}>Advice & support →</span>
@@ -680,28 +686,19 @@ function MemberAccount() {
         </div>
         <p className="muted" style={{ fontSize: 12, marginBottom: 0, marginTop: 12 }}>You must be 18+ to gamble. When the fun stops, stop.</p>
       </SetCard>
-
-      {/* Log out */}
-      <button type="button" className="card logout-row" onClick={signOut}>
-        <span className="sr-ic"><Icon name="logout" size={18} /></span>
-        <span className="logout-txt">Log out</span>
-        <Icon name="chevron" size={16} style={{ transform: 'rotate(-90deg)', color: 'var(--muted)' }} />
+        </SetGroup>
+        <div className="card set-end">
+      <button type="button" className="set-line" onClick={signOut}>
+        <Icon name="logout" size={18} />
+        <span className="set-line-txt"><strong>Log out</strong></span>
       </button>
-
-      {/* Danger zone */}
-      <div className="card" style={{ borderColor: 'var(--loss)', marginTop: 16 }}>
-        <h3 className="section-title" style={{ color: 'var(--loss)' }}>Danger zone</h3>
-        {!confirming ? (
-          <div className="row spread" style={{ flexWrap: 'wrap', gap: 10 }}>
-            <div>
-              <div style={{ fontWeight: 600 }}>Delete account</div>
-              <div className="muted" style={{ fontSize: 13 }}>Permanently removes your account and all bets. This cannot be undone.</div>
-            </div>
-            <button className="btn-danger" onClick={() => setConfirming(true)}>Delete account</button>
-          </div>
-        ) : (
-          <form onSubmit={deleteAccount}>
-            <p style={{ marginTop: 0 }}>Enter your password to confirm permanent deletion.</p>
+      <div className={`set-item${confirming ? ' open' : ''}`}>
+        <button type="button" className="set-line danger" onClick={() => { setConfirming(!confirming); setDelPw(''); setDelErr(''); }} aria-expanded={confirming}>
+          <Icon name="trash" size={18} />
+          <span className="set-line-txt"><strong>Delete account</strong></span>
+        </button>
+        {confirming && <div className="set-body"><form onSubmit={deleteAccount}>
+            <p style={{ marginTop: 0, fontSize: 14 }}>This permanently removes your account and every bet in it. It can’t be undone. Enter your password to confirm.</p>
             {delErr && <div className="error-banner">{delErr}</div>}
             <div className="field">
               <PasswordInput value={delPw} onChange={(e) => setDelPw(e.target.value)} placeholder="Your password" autoComplete="current-password" ariaLabel="Password" required />
@@ -710,8 +707,10 @@ function MemberAccount() {
               <button type="button" className="btn-ghost" onClick={() => { setConfirming(false); setDelPw(''); setDelErr(''); }}>Cancel</button>
               <button type="submit" className="btn-danger" disabled={busy}>{busy ? 'Deleting…' : 'Permanently delete'}</button>
             </div>
-          </form>
-        )}
+          </form></div>}
+      </div>
+        </div>
+        </div>
       </div>
 
       <p className="muted" style={{ textAlign: 'center', fontSize: 12, marginTop: 20 }}>
