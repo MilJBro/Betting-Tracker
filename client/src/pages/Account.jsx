@@ -357,8 +357,8 @@ function MemberAccount() {
   const [delPw, setDelPw] = useState('');
   const [delErr, setDelErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [confirmEverywhere, setConfirmEverywhere] = useState(false);
   async function logoutEverywhere() {
-    if (!confirm('Sign out of every device, including this one?')) return;
     try { await api.post('/auth/logout-all'); } catch {}
     signOut();
   }
@@ -657,9 +657,13 @@ function MemberAccount() {
         </div>
         <div className="tog-row"><span className="sr-ic"><Icon name="logout" size={17} /></span>
           <div className="sr-txt"><strong>Log out everywhere</strong><span className="muted">Sign out of all devices</span></div>
-          <button className="btn-ghost btn-sm" onClick={logoutEverywhere}>Log out all</button>
+          <button className="btn-ghost btn-sm" onClick={() => setConfirmEverywhere(true)}>Log out all</button>
         </div>
       </SetCard>
+      {confirmEverywhere && (
+        <ConfirmDialog title="Log out everywhere?" text="You’ll be signed out of every device, including this one. You can log back in any time."
+          confirmLabel="Log out all" icon="logout" onConfirm={logoutEverywhere} onCancel={() => setConfirmEverywhere(false)} />
+      )}
       {/* Owner only: see the app exactly as a free user does */}
       {user?.isAdmin && (
         <SetCard id="preview" icon="eye" title="View as a free user" desc="Owner only" value={ent?.preview ? 'On' : 'Off'} open={isOpen('preview')} onToggle={() => toggleSet('preview')}>

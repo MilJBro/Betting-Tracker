@@ -186,18 +186,6 @@ export default function Dashboard() {
     } catch (e) { toast(e.message, 'error'); } finally { setDelBusy(false); }
   }
 
-  // Delete the bet opened in the details sheet (asks first, same as the My bets page).
-  async function removeBet(bet) {
-    if (!confirm('Delete this bet?')) return;
-    try {
-      await api.del(`/bets/${bet.id}`);
-      setPreview(null);
-      invalidateData(); // refresh this page and any cached lists
-      toast('Bet deleted');
-    } catch (e) {
-      toast(e.message, 'error');
-    }
-  }
 
   // Straight after onboarding ("Add my first bet"), open the Add-bet slip once.
   useEffect(() => {
@@ -667,7 +655,7 @@ export default function Dashboard() {
           oddsFormat={settings.oddsFormat || 'decimal'}
           profit={SETTLED.includes(preview.status) ? betProfit(preview) : null}
           onEdit={() => { setPreview(null); navigate('/bets'); }}
-          onDelete={() => removeBet(preview)}
+          onDelete={() => { const b = preview; setPreview(null); setDelBet(b); }}
           onClose={() => setPreview(null)}
         />
       )}

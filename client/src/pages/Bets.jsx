@@ -372,7 +372,7 @@ export default function Bets() {
   }
 
   const waiting = () => toast('That bet is still waiting to send. You can change it once you’re back online.');
-  // Swiped-to-delete bets are confirmed with an in-app dialog.
+  // Deleting a bet (swipe, or the Delete button in its details) is confirmed with an in-app dialog.
   const [delBet, setDelBet] = useState(null);
   const [delBusy, setDelBusy] = useState(false);
   async function confirmSwipeDelete() {
@@ -384,18 +384,6 @@ export default function Bets() {
       await load();
       toast('Bet deleted');
     } catch (e) { toast(e.message, 'error'); } finally { setDelBusy(false); }
-  }
-
-  async function remove(id) {
-    if (String(id).startsWith('q-')) return waiting();
-    if (!confirm('Delete this bet?')) return;
-    try {
-      await api.del(`/bets/${id}`);
-      await load();
-      toast('Bet deleted');
-    } catch (e) {
-      toast(e.message, 'error');
-    }
   }
 
   // Quick-settle a pending bet without opening the form. The payout is worked
@@ -708,7 +696,7 @@ export default function Bets() {
           oddsFormat={oddsFormat}
           profit={profitOf(preview)}
           onEdit={() => { openEdit(preview); setPreview(null); }}
-          onDelete={() => { const id = preview.id; setPreview(null); remove(id); }}
+          onDelete={() => { const b = preview; setPreview(null); if (String(b.id).startsWith('q-')) return waiting(); setDelBet(b); }}
           onClose={() => setPreview(null)}
         />
       )}
